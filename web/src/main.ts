@@ -6,9 +6,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { PLASMA, buildReactor } from './view/reactor'
 import { FINAL_F } from './view/glsl'
-import { COUNT, IonLayer } from './view/ionLayer'
+import { IonLayer } from './view/ionLayer'
 import { drawStrip, IonStats, RobotTablet, ShotTablet } from './console/displays'
-import { Plant, dotWeight, fromDial, showKnob, slowed, time, toDial, type Alarm, type Knob, type Switch } from './console/plant'
+import { Plant, dotWeight, fromDial, power, showKnob, slowed, time, toDial, type Alarm, type Knob, type Switch } from './console/plant'
+import { loadGfx, settingsSheet } from './console/gfx'
 import { Party } from './console/party'
 import { Robot } from './console/robot'
 import { buildRoom, canvasTex } from './console/room'
@@ -19,11 +20,12 @@ import './style.css'
 
 const q = new URLSearchParams(location.search), still = q.has('still'), blind = q.has('blind') // blind = run everything but the drawing, for tests
 const canvas = document.querySelector('canvas')!, status = document.getElementById('status')!
+const gfx = loadGfx(q.get('gfx'), q.has('phone') ? true : undefined)
 let renderer: THREE.WebGLRenderer
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }) }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: gfx.msaa > 0, powerPreference: 'high-performance' }) }
 catch (e) { status.className = 'fail'; status.textContent = 'This browser has 3D graphics (WebGL) turned off, so the control room cannot be drawn.'; throw e }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
-const { scene, uniforms, robot: model, headlamp } = buildReactor()
+const { scene, uniforms, robot: model, headlamp, metalDetail } = buildReactor()
 const ions = new IonLayer(); scene.add(ions.group)
 const room = buildRoom(renderer), robot = new Robot(), archive = new Archive(() => refresh(), !still), plant = new Plant(archive), monitor = new ExperimentMonitor(), research = new Research(() => refresh(), !still && !blind), party = new Party(), stats = new IonStats(), left = new ShotTablet(), right = new RobotTablet()
 plant.records = () => research.records; plant.onwin = (big) => { party.start(big); status.textContent = `${plant.win!.title}. ${plant.win!.sub}` }; room.scene.add(party.group)
@@ -43,7 +45,7 @@ function pipeline(aspect: number, barrel: number) {
   const c = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); c.renderToScreen = false; c.setPixelRatio(1)
   const pass = new RenderPass(scene, CAMS[0].cam), final = new ShaderPass(finalMat(aspect, barrel))
   c.addPass(pass); c.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.65, 0.95)); c.addPass(final)
-  return { c, pass, final }
+  return { c, pass, final, bloom: c.passes[1] }
 }
 const feed = pipeline(ASPECT, 0.12), pane = pipeline(1, 0)
 const hdr = new THREE.WebGLRenderTarget(400, 250, { type: THREE.HalfFloatType, samples: 4 })
@@ -51,7 +53,7 @@ const thumbQuad = new FullScreenQuad(finalMat(ASPECT, 0.12)), thumbs = CAMS.slic
 
 let active = Math.min(+(q.get('cam') ?? 1) - 1, ROV), breakUp = 0, detail = 1, lean = 0, leanGoal = 0, turn = 0, turnGoal = 0, coverOpen = false, lampTest = 0
 let glowOn = true, level = 0, view: View = archive.view(0), shaped = -1
-const steps = { main: +(q.get('steps') ?? 80), thumb: 44 }
+const steps = { main: 80, thumb: 44 }, view0 = { x: 0, y: 0, w: innerWidth, h: innerHeight }
 function lens(cam: THREE.PerspectiveCamera, px: number, march: number) { cam.updateMatrixWorld(); uniforms.uVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); ions.uniforms.uPx.value = px; uniforms.uSteps.value = march }
 function aim(i: number, px: number, march: number) {
   const { cam } = CAMS[i]
@@ -60,7 +62,7 @@ function aim(i: number, px: number, march: number) {
 }
 function drawMain() { feed.pass.camera = aim(active, feed.c.renderTarget1.height, steps.main); feed.c.render(); room.main.mat.uniforms.feed.value = feed.c.readBuffer.texture }
 function drawThumb(i: number) {
-  const cam = aim(i, 250, steps.thumb); renderer.setRenderTarget(hdr); renderer.clear(); renderer.render(scene, cam)
+  const cam = aim(i, hdr.height, steps.thumb); renderer.setRenderTarget(hdr); renderer.clear(); renderer.render(scene, cam)
   const m = thumbQuad.material as THREE.ShaderMaterial; m.uniforms.tDiffuse.value = hdr.texture; m.uniforms.uTime.value = uniforms.uTime.value
   renderer.setRenderTarget(thumbs[i]); thumbQuad.render(renderer); renderer.setRenderTarget(null)
 }
@@ -82,6 +84,7 @@ const osd = canvasTex(1280, 800, () => {}); room.main.mat.uniforms.over.value = 
 const two = (n: number) => String(n).padStart(2, '0')
 function drawOsd() {
   osd.redraw((g, w, h) => {
+    if (gfx.phone) { drawOsdBig(g, w, h); return }
     const d = new Date(), s = view.shot, r = view.r; g.font = `700 30px ${FONT}`
     text(g, active === ROV ? 'ROV  INSPECTION ROBOT' : `CAM ${active + 1}  ${CAMS[active].name}`, 46, 68)
     text(g, still ? '00:00:00' : `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`, w - 46, 68, 'right')
@@ -100,11 +103,19 @@ function drawOsd() {
     }
   })
 }
-function drawDesk() {
+function drawOsdBig(g: CanvasRenderingContext2D, w: number, h: number) {
+  const s = view.shot, r = view.r; g.font = `700 50px ${FONT}`; text(g, active === ROV ? 'ROBOT' : `CAM ${active + 1} ${CAMS[active].name}`, 40, 84)
+  if (view.plasma && s && r) { text(g, `${view.live ? 'SHOT' : 'REPLAY'} ${s.id}`, w - 40, 84, 'right'); if (active !== ROV) { text(g, `T+ ${time(r.t).join(' ')}`, w - 40, h - 44, 'right'); g.font = `700 36px ${FONT}`; text(g, view.live ? slowed(r.slow) : `${archive.speed}x`, w - 40, h - 100, 'right'); if (glowOn) text(g, 'GLOW: ARTWORK', 40, h - 44) } } else text(g, 'NO PLASMA', w - 40, 84, 'right')
+  if (active === ROV) { const { plasma, wall } = robot.gaps(); g.font = `700 42px ${FONT}`; text(g, `WALL ${wall.toFixed(1)} cm`, 40, 150); if (ions.on) text(g, `PLASMA ${plasma.toFixed(1)} cm`, 40, 204) }
+}
+function drawDesk(all = false) {
   const t = uniforms.uTime.value; stats.update(ions, t)
-  room.strip.redraw((g, w, h) => drawStrip(g, w, h, plant, view))
-  room.tabs[0].redraw((g, w, h) => left.draw(g, w, h, plant, view)); room.tabs[1].redraw((g, w, h) => right.draw(g, w, h, robot, active, ions, stats, dotWeight(view.shot?.p ?? plant.set, COUNT)))
-  room.exp.redraw((g, w, h) => monitor.draw(g, w, h, archive, view, plant, research))
+  look()
+  if (all || sees(room.strip.mesh)) room.strip.redraw((g, w, h) => drawStrip(g, w, h, plant, view))
+  if (all || sees(room.tabs[0].mesh)) room.tabs[0].redraw((g, w, h) => left.draw(g, w, h, plant, view))
+  if (all || sees(room.tabs[1].mesh)) room.tabs[1].redraw((g, w, h) => right.draw(g, w, h, robot, active, ions, stats, dotWeight(view.shot?.p ?? plant.set, ions.set.count)))
+  if (all || sees(room.exp.mesh)) room.exp.redraw((g, w, h) => (gfx.phone ? monitor.drawBig(g, w, h, archive, view, plant, research) : monitor.draw(g, w, h, archive, view, plant, research)))
+  hud()
   for (const [id, set] of room.alarms) { const a = plant.lit.get(id as Alarm); set(lampTest > 0 || a === 'seen' || (a === 'new' && (still || t % 0.8 < 0.5))) } // about one flash a second
   for (const [id, set] of room.switches) set(plant.sw[id as Switch])
   room.buttons.get('fire')!.lit(!plant.next && !plant.running)
@@ -127,10 +138,48 @@ function follow(dt: number, now: number) {
   ions.follow(view.plasma && s ? ionsAt(s, view.w) : null, now); uniforms.uFog.value = glowOn ? 0.4 * level : 0
 }
 
+// ---- draw only what the operator can see
+const frustum = new THREE.Frustum(), sees = (m: THREE.Mesh) => frustum.intersectsObject(m)
+function look() { frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)) }
+
+// ---- phone buttons around the screen
+const $ = (id: string) => document.getElementById(id)!, html = (s: string) => s.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;')); let hudWas = ''
+function hud() {
+  if (!gfx.phone) return
+  const r = view.plasma ? view.r!.now : null, [a] = view.live || !view.plasma ? plant.status : ['Replay'], lit = [...plant.lit.keys()].filter((k) => k !== 'net' && k !== 'hypo' && k !== 'out')
+  const h = plant.win && plant.running ? `<b class="good">${html(plant.win.title)}</b>in the model` : `<b${lit.length ? ' class="warn"' : ''}>${html(a)}</b>${r ? `${r.T.toPrecision(3)} keV<br>net ${power(r.net).join(" ")}` : 'No plasma'}`
+  if (h !== hudWas) { hudWas = h; $('hud').innerHTML = h }
+  const k = $('main-key'), t = plant.running ? 'SCRAM' : plant.next ? 'Start up' : 'Fire'; if (k.textContent !== t) { k.textContent = t; k.className = t === 'SCRAM' ? 'hot' : 'hot go' }
+}
+/** A button that answers to the finger itself: browsers can swallow the click that follows a drag. */
+function press(el: HTMLElement, f: () => void) {
+  let from: [number, number] | null = null, done = 0
+  el.addEventListener('pointerdown', (e) => (from = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]))
+  el.addEventListener('pointerup', (e) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 24) { done = performance.now(); f() } from = null })
+  el.addEventListener('click', () => { if (performance.now() - done > 700) f() })
+}
+let place0 = 'room'
+/** Zoom to a part of the panel, back to the whole room, or round to the window. */
+function goTo(where: string) {
+  place0 = where; zoom = 1; mid.set(0.5, 0.5); turnGoal = where === 'window' ? 1 : 0
+  const m = room.sections[where]; if (m) { focus = m; leanGoal = 1 } else leanGoal = 0
+  if (where !== 'reactor') document.body.classList.remove('flying'); else if (active === ROV) document.body.classList.add('flying')
+  refresh()
+}
+document.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => press(b, () => { if (b.dataset.go === 'robot' && place0 === 'robot') { act('cam4'); goTo('reactor') } else goTo(b.dataset.go!) }))
+press($('main-key'), () => { if (plant.running) act('scramnow'); else if (plant.next) act('quick'); else { act('fire'); if (place0 === 'room' || place0 === 'setup' || place0 === 'knobs' || place0 === 'switches') goTo('reactor') } })
+press($('cam-key'), () => { act('cam' + (place0 === 'reactor' ? (active + 1) % 5 : active)); goTo('reactor') })
+press($('suggest-key'), () => { monitor.big = 'list'; act('exp:suggest'); goTo('data') })
+for (const id of ['fly', 'look'] as const) { const el = $(id), dot = el.querySelector('i')!, set = (x: number, y: number) => { room.sticks[id].x = x; room.sticks[id].y = y; dot.style.transform = `translate(${x * 32}px,${y * 32}px)` }
+  const move = (e: PointerEvent) => { const b = el.getBoundingClientRect(), x = (e.clientX - b.x - b.width / 2) / 42, y = (e.clientY - b.y - b.height / 2) / 42, k = Math.max(1, Math.hypot(x, y)); set(x / k, y / k) }
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); move(e) }); el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) move(e) }); for (const n of ['pointerup', 'pointercancel'] as const) el.addEventListener(n, () => set(0, 0)) }
+document.querySelectorAll<HTMLElement>('[data-hold]').forEach((b) => { b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); held.add(b.dataset.hold!) }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => held.delete(b.dataset.hold!)) })
+
 // ---- controls
 const lit = (id: string, on: boolean) => room.buttons.get(id)!.lit(on)
 function refresh() {
   for (let i = 0; i < 5; i++) lit('cam' + i, i === active)
+  document.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.go === place0)))
   room.small.forEach((s, i) => (s.tally!.emissiveIntensity = i === active ? 3 : 0))
   lit('ions', ions.wanted); lit('fog', glowOn); lit('energy', ions.uniforms.uEnergy.value > 0); lit('lamp', robot.lamp); lit('window', turnGoal > 0); lit('sound', !party.muted)
   drawOsd(); drawDesk()
@@ -138,7 +187,7 @@ function refresh() {
 const held = new Set<string>(), pressed = new Map<string, number>()
 function act(id: string) {
   pressed.set(id, 0.14)
-  if (id.startsWith('cam')) { const i = +id[3]; if (i !== active) { active = i; breakUp = 1; status.textContent = `Now showing ${CAMS[i].name.toLowerCase()} camera` } }
+  if (id.startsWith('cam')) { const i = +id[3]; if (i !== active) { active = i; document.body.classList.toggle('flying', i === ROV && place0 === 'reactor'); breakUp = 1; status.textContent = `Now showing ${CAMS[i].name.toLowerCase()} camera` } }
   if (id.startsWith('exp:')) monitor.press(id.slice(4), archive, plant, research)
   if (id.startsWith('sw:')) plant.toggle(id.slice(3) as Switch)
   switch (id) {
@@ -152,7 +201,7 @@ function act(id: string) {
     case 'ack': plant.ack(); break
     case 'test': lampTest = 1.5; break
     case 'sound': party.muted = !party.muted; break
-    case 'window': turnGoal = turnGoal ? 0 : 1; leanGoal = 0; break
+    case 'window': turnGoal = turnGoal ? 0 : 1; leanGoal = 0; place0 = turnGoal ? 'window' : 'room'; break
     case 'cover': coverOpen = !coverOpen; break
     case 'scram': if (coverOpen) plant.scram(); else coverOpen = true; break
     case 'scramnow': coverOpen = true; plant.scram(); break
@@ -163,10 +212,10 @@ document.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.addEventLi
 const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
 const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space'))) return
+  if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLInputElement || (e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space')))) return
   if (e.code === 'Space') e.preventDefault()
   if (KEYS[e.code] && !e.repeat) act(KEYS[e.code])
-  if (e.code === 'Escape') { leanGoal = 0; turnGoal = 0; refresh() }
+  if (e.code === 'Escape') { if (!$('gfx').hasAttribute('open')) goTo('room') }
   if (e.code === 'KeyZ') { if (lean < 0.02) focus = room.main.mesh; leanGoal = leanGoal ? 0 : 1 }
   if (FLY.includes(e.code)) { held.add(e.code); e.preventDefault(); if (active !== ROV) act('cam4') }
 })
@@ -174,26 +223,43 @@ addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', 
 
 const eye = new THREE.PerspectiveCamera(50, 1, 0.05, 20), ray = new THREE.Raycaster(), head = new THREE.Vector2(), headNow = new THREE.Vector2()
 let focus: THREE.Mesh = room.main.mesh
-const hitAll = (e: { clientX: number; clientY: number }) => { ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), eye); return ray.intersectObjects(room.pick, false)[0] }
-type Grab = { id: string; x: number; y: number; moved: boolean; from: number }
+const hitAll = (e: { clientX: number; clientY: number }) => { ray.setFromCamera(new THREE.Vector2(((e.clientX - view0.x) / view0.w) * 2 - 1, 1 - ((e.clientY - view0.y) / view0.h) * 2), eye); return ray.intersectObjects(room.pick, false)[0] }
+const sectionAt = () => ray.intersectObjects(Object.values(room.sections), false)[0]?.object // uses the ray hitAll just cast
+type Grab = { id: string; x: number; y: number; moved: boolean; from: number; then?: () => void }
+// two fingers zoom and pan the whole picture; so does the mouse wheel
+let zoom = 1, pinch: { d: number; z: number; at: THREE.Vector2 } | null = null; const mid = new THREE.Vector2(0.5, 0.5), fingers = new Map<number, { x: number; y: number }>()
+const spot = (x: number, y: number) => new THREE.Vector2((x - view0.x) / view0.w, (y - view0.y) / view0.h)
+const hold = () => { const e = 0.5 / zoom; mid.set(THREE.MathUtils.clamp(mid.x, e, 1 - e), THREE.MathUtils.clamp(mid.y, e, 1 - e)) }
+/** Zoom to z keeping the picture point `at` under the screen point `s`. */
+const zoomTo = (z: number, at: THREE.Vector2, s: THREE.Vector2) => { zoom = THREE.MathUtils.clamp(z, 1, 6); mid.set(at.x - (s.x - 0.5) / zoom, at.y - (s.y - 0.5) / zoom); hold() }
+const under = (s: THREE.Vector2) => new THREE.Vector2(mid.x + (s.x - 0.5) / zoom, mid.y + (s.y - 0.5) / zoom)
+const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), s: spot((a.x + b.x) / 2, (a.y + b.y) / 2) } }
 const grabs = new Map<number, Grab>()
 canvas.addEventListener('pointerdown', (e) => {
+  const touch = e.pointerType !== 'mouse'
+  if (touch) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { const { d, s } = pair(); pinch = { d, z: zoom, at: under(s) }; for (const id of ['fly', 'look'] as const) room.sticks[id].x = room.sticks[id].y = 0; grabs.clear(); return } if (fingers.size > 2) return }
   const h = hitAll(e), o = h?.object as THREE.Mesh | undefined
-  const grab = (id: string, from = 0) => { canvas.setPointerCapture(e.pointerId); grabs.set(e.pointerId, { id, x: e.clientX, y: e.clientY, moved: false, from }) }
-  if (leanGoal && o !== focus) { leanGoal = 0; return }
+  const grab = (id: string, from = 0, then?: () => void) => { canvas.setPointerCapture(e.pointerId); grabs.set(e.pointerId, { id, x: e.clientX, y: e.clientY, moved: false, from, then }) }
+  // on a touch screen things happen when the finger lifts, so a pinch never presses a button
+  const run = (f: () => void) => { if (touch) grab('tap', turnGoal, f); else f() }
+  if (gfx.phone && !leanGoal && !turnGoal && zoom < 1.7) { // from the seat everything is too small to work, so a tap zooms in
+    const cam = room.small.findIndex((k) => k.mesh === o), m = sectionAt(), name = Object.keys(room.sections).find((k) => room.sections[k] === m)
+    grab('head', 0, o === room.pane ? () => goTo('window') : cam >= 0 ? () => { act('cam' + cam); goTo('reactor') } : name ? () => goTo(name) : undefined); return
+  }
+  if (leanGoal && !focus.userData.section && o !== focus && !gfx.phone) { goTo('room'); return }
   if (!o) { grab('head', turnGoal); return }
   const pad = room.tabs.findIndex((d) => d.mesh === o)
   if (pad >= 0) { // the first tap leans in, further taps work the screen
-    if (!leanGoal) { focus = o; leanGoal = 1; return }
-    const u = h!.uv!.x, v = 1 - h!.uv!.y, { pw, ph } = room.tabs[pad]
+    if (!leanGoal) { run(() => goTo(pad ? 'robot' : 'setup')); return }
+    run(() => { const u = h!.uv!.x, v = 1 - h!.uv!.y, { pw, ph } = room.tabs[pad]
     if (pad === 0) left.tap(u, v, pw, ph, plant); else { const c = right.tap(u, v, pw, ph); if (c >= 0) act('cam' + c) }
-    drawDesk(); return
+    drawDesk() }); return
   }
   if (o === room.exp.mesh) {
-    if (!leanGoal) { focus = o; leanGoal = 1; return }
+    if (!leanGoal) { run(() => goTo('data')); return }
     const what = monitor.at(h!.uv!.x, 1 - h!.uv!.y, room.exp.pw, room.exp.ph)
     if (what?.startsWith('open:')) { grab(what); return }
-    if (what === 'scrub') { grab('scrub'); monitor.scrub(h!.uv!.x, room.exp.pw, archive) } else if (what) act('exp:' + what); else grab('back')
+    if (what === 'scrub') { grab('scrub'); monitor.scrub(h!.uv!.x, room.exp.pw, archive) } else if (what) run(() => { act('exp:' + what); drawDesk() }); else grab('back')
     drawDesk(); return
   }
   let id = o.userData.act as string | undefined
@@ -202,10 +268,11 @@ canvas.addEventListener('pointerdown', (e) => {
   const s = room.small.findIndex((k) => k.mesh === o); if (s >= 0) id = 'cam' + s
   if (!id) return
   grab(id, id.startsWith('knob:') ? toDial(id.slice(5) as Knob, plant.set[id.slice(5) as Knob]) : turnGoal)
-  if (['fly', 'look', 'up', 'down'].includes(id)) { if (active !== ROV) act('cam4') } else if (id !== 'screen' && id !== 'head' && !id.startsWith('knob:')) act(id)
+  if (['fly', 'look', 'up', 'down'].includes(id)) { if (active !== ROV) act('cam4') } else if (id !== 'screen' && id !== 'head' && !id.startsWith('knob:')) { grabs.delete(e.pointerId); run(() => act(id!)) }
 })
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse') head.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+  if (e.pointerType === 'mouse') head.set(((e.clientX - view0.x) / view0.w) * 2 - 1, 1 - ((e.clientY - view0.y) / view0.h) * 2)
+  if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const { d, s } = pair(); zoomTo((pinch.z * d) / pinch.d, pinch.at, s); return } }
   const g = grabs.get(e.pointerId)
   if (!g) { if (e.pointerType === 'mouse') { const o = hitAll(e)?.object; canvas.style.cursor = o?.userData.act?.startsWith?.('knob:') ? 'ns-resize' : o ? 'pointer' : 'grab' } return }
   const dx = e.clientX - g.x, dy = e.clientY - g.y
@@ -213,16 +280,19 @@ canvas.addEventListener('pointermove', (e) => {
   if (g.id === 'fly' || g.id === 'look') { const k = Math.max(1, Math.hypot(dx, dy) / 60); room.sticks[g.id].x = dx / 60 / k; room.sticks[g.id].y = dy / 60 / k }
   if (g.id.startsWith('knob:')) { const k = g.id.slice(5) as Knob; plant.change(k, fromDial(k, g.from + (dx - dy) / (e.shiftKey ? 1600 : 320))) }
   if (g.id === 'scrub') { const h = hitAll(e); if (h?.object === room.exp.mesh) { monitor.scrub(h.uv!.x, room.exp.pw, archive); drawDesk() } }
-  if (g.id === 'head' && Math.abs(dx) > 40) turnGoal = dx > 0 ? 1 : 0
+  if (zoom > 1 && ['head', 'back', 'tap'].includes(g.id) && g.moved) { mid.x -= e.movementX / view0.w / zoom; mid.y -= e.movementY / view0.h / zoom; hold() }
+  else if (g.id === 'head' && !leanGoal && Math.abs(dx) > 40) { turnGoal = dx > 0 ? 1 : 0; place0 = turnGoal ? 'window' : 'room' }
   if (g.id === 'screen' && active === ROV) { robot.yaw += e.movementX * 0.003; robot.pitch = THREE.MathUtils.clamp(robot.pitch + e.movementY * 0.003, -1.35, 1.35) }
 })
-canvas.addEventListener('wheel', (e) => { const id = hitAll(e)?.object.userData.act as string | undefined; if (!id?.startsWith('knob:')) return; e.preventDefault(); const k = id.slice(5) as Knob; plant.change(k, fromDial(k, toDial(k, plant.set[k]) - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.01))) }, { passive: false })
+canvas.addEventListener('wheel', (e) => { const id = hitAll(e)?.object.userData.act as string | undefined; e.preventDefault(); if (!id?.startsWith('knob:')) { const s = spot(e.clientX, e.clientY); zoomTo(zoom * Math.exp(-e.deltaY * 0.0015), under(s), s); return } const k = id.slice(5) as Knob; plant.change(k, fromDial(k, toDial(k, plant.set[k]) - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.01))) }, { passive: false })
 const release = (e: PointerEvent) => {
+  fingers.delete(e.pointerId); if (pinch) { if (!fingers.size) pinch = null; return }
   const g = grabs.get(e.pointerId); if (!g) return; grabs.delete(e.pointerId)
   if (g.id === 'fly' || g.id === 'look') room.sticks[g.id].x = room.sticks[g.id].y = 0
-  if (g.id === 'screen' && !g.moved && e.type === 'pointerup') { if (lean < 0.02) focus = room.main.mesh; leanGoal = leanGoal ? 0 : 1 }
+  if (!g.moved && e.type === 'pointerup') g.then?.()
+  if (g.id === 'screen' && !g.moved && e.type === 'pointerup' && !(gfx.phone && leanGoal)) goTo(leanGoal ? 'room' : 'reactor')
   if (g.id.startsWith('open:') && !g.moved && e.type === 'pointerup') { const a = document.createElement('a'); a.href = g.id.slice(5); a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove() }
-  if (g.id === 'back' && !g.moved) leanGoal = 0
+  if (g.id === 'back' && !g.moved && !gfx.phone) goTo('room')
   if (g.id === 'head') refresh()
 }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release)
@@ -238,7 +308,7 @@ function flyRobot(dt: number) {
 }
 const smooth = (x: number) => x * x * (3 - 2 * x)
 function place() { // the operator's eyes
-  const asp = innerWidth / innerHeight, tall = asp < 1.25, w = room.WIN
+  const asp = view0.w / view0.h, tall = asp < 1.25, w = room.WIN
   const seat = tall ? new THREE.Vector3(0, 1.62, 1.62) : new THREE.Vector3(0, 1.62, 1.24), aimAt = tall ? new THREE.Vector3(0, 1.22, -0.6) : new THREE.Vector3(0, 1.36, -0.7)
   const k = smooth(lean), t = smooth(turn), fov0 = tall ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(0.42 / asp, 0.4))) : 58, fov = THREE.MathUtils.lerp(fov0, tall ? 76 : 62, t)
   const { width: fw, height: fh } = (focus.geometry as THREE.PlaneGeometry).parameters, centre = focus.getWorldPosition(new THREE.Vector3())
@@ -248,17 +318,26 @@ function place() { // the operator's eyes
   const d0 = aimAt.lerp(centre, k).sub(eye.position), d1 = new THREE.Vector3(w.x, w.y, w.z).sub(eye.position), a0 = Math.atan2(d0.x, -d0.z), a1 = Math.atan2(d1.x, -d1.z)
   const yaw = THREE.MathUtils.lerp(a0, a1, t) + headNow.x * 0.09 * (1 - k), pitch = THREE.MathUtils.lerp(Math.atan2(d0.y, Math.hypot(d0.x, d0.z)), Math.atan2(d1.y, Math.hypot(d1.x, d1.z)), t) + headNow.y * 0.04 * (1 - k)
   eye.translateX(0); eye.position.x += headNow.x * 0.07 * (1 - k) * (1 - t); eye.position.z -= headNow.x * 0.32 * t; eye.position.y += headNow.y * (0.03 + 0.12 * t) * (1 - k)
-  eye.fov = fov; eye.aspect = asp; eye.updateProjectionMatrix(); eye.lookAt(eye.position.clone().add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)))); eye.updateMatrixWorld()
+  eye.fov = fov; eye.aspect = asp; if (zoom > 1.001) eye.setViewOffset(view0.w, view0.h, (mid.x - 0.5 / zoom) * view0.w, (mid.y - 0.5 / zoom) * view0.h, view0.w / zoom, view0.h / zoom); else { eye.clearViewOffset(); eye.updateProjectionMatrix() } eye.lookAt(eye.position.clone().add(new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)))); eye.updateMatrixWorld()
 }
 function size() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * (detail < 0.7 ? 0.75 : 1)); renderer.setSize(innerWidth, innerHeight, false)
-  const w = Math.round(1120 * detail); feed.c.setSize(w, Math.round(w / ASPECT))
-  const pr = Math.min(1500 / Math.max(innerWidth, innerHeight), renderer.getPixelRatio()) * detail; pane.c.setSize(Math.round(innerWidth * pr), Math.round(innerHeight * pr))
-  pane.final.uniforms.uAspect.value = innerWidth / innerHeight; renderer.getDrawingBufferSize(room.paneMat.uniforms.uRes.value)
+  document.body.classList.toggle('phone', gfx.phone); const b = canvas.getBoundingClientRect(); Object.assign(view0, { x: b.x, y: b.y, w: Math.max(b.width, 1), h: Math.max(b.height, 1) })
+  renderer.setPixelRatio(Math.min(devicePixelRatio, gfx.sharp) * (detail < 0.75 ? 0.8 : 1)); renderer.setSize(view0.w, view0.h, false)
+  const w = Math.round(gfx.feed * detail); feed.c.setSize(w, Math.round(w / ASPECT))
+  const pr = Math.min((gfx.feed * 1.34) / Math.max(view0.w, view0.h), renderer.getPixelRatio()) * detail; pane.c.setSize(Math.round(view0.w * pr), Math.round(view0.h * pr))
+  pane.final.uniforms.uAspect.value = view0.w / view0.h; renderer.getDrawingBufferSize(room.paneMat.uniforms.uRes.value)
 }
-addEventListener('resize', size); size()
+function applyGfx() {
+  steps.main = q.has('steps') ? +q.get('steps')! : Math.max(12, Math.round(gfx.steps * detail)); steps.thumb = Math.min(44, Math.round(gfx.steps * 0.7))
+  metalDetail(gfx.metal); for (const l of room.extra) l.visible = gfx.lights; room.scene.environmentIntensity = gfx.lights ? 0.13 : 0.17; ions.setCount(gfx.ions)
+  const th = gfx.feed >= 800 ? 400 : 256; for (const t of [hdr, ...thumbs]) t.setSize(th, Math.round(th / ASPECT))
+  for (const p of [feed, pane]) { p.bloom.enabled = gfx.bloom; for (const t of [p.c.renderTarget1, p.c.renderTarget2]) if (t.samples !== gfx.msaa) { t.samples = gfx.msaa; t.dispose() } }
+  if (hdr.samples !== gfx.msaa) { hdr.samples = gfx.msaa; hdr.dispose() } size(); refresh()
+}
+const sheet = settingsSheet(gfx, () => { detail = 1; applyGfx() }); $('gear').addEventListener('click', sheet.open); $('gear-key').addEventListener('click', sheet.open)
+new ResizeObserver(size).observe(canvas); addEventListener('resize', size)
 
-let osdAge = 0, deskAge = 0, tick = 0
+let osdAge = 0, deskAge = 0, tick = 0, thumbAt = 0
 function frame(t: number, dt: number) {
   uniforms.uTime.value = t; feed.final.uniforms.uTime.value = pane.final.uniforms.uTime.value = t
   plant.step(dt); follow(dt, t); party.step(dt); uniforms.uPower.value = level * (1 + 0.035 * Math.sin(t * 5.1) * Math.sin(t * 2.3))
@@ -271,29 +350,37 @@ function frame(t: number, dt: number) {
   room.cover.rotation.x += ((coverOpen ? -1.9 : 0) - room.cover.rotation.x) * (1 - Math.exp(-dt * 12))
   for (const [id, b] of room.buttons) { const p = (pressed.get(id) ?? 0) - dt; pressed.set(id, p); b.cap.position.z = b.z - (p > 0 ? 0.007 : 0) }
   lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5))
-  if ((osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
-  if ((deskAge += dt) > 0.2) { deskAge = 0; drawDesk() }
-  drawDials(); place(); if (blind) { room.scene.updateMatrixWorld(); return }
-  if (turn < 0.95) { if (tick++ % 3 === 0 && lean < 0.9) drawThumb(Math.floor(tick / 3) % 4); drawMain() }
+  place(); look()
+  if (sees(room.main.mesh) && (osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
+  if ((deskAge += dt) > (gfx.phone ? 0.4 : 0.2)) { deskAge = 0; drawDesk() }
+  drawDials(); if (blind) { room.scene.updateMatrixWorld(); return }
+  if (turn < 0.95) { if (gfx.thumbs && t - thumbAt > gfx.thumbs) { const n = [0, 1, 2, 3].map((k) => (tick + k) % 4).find((k) => sees(room.small[k].mesh)); if (n !== undefined) { drawThumb(n); tick = n + 1; thumbAt = t } } if (sees(room.main.mesh) && (lean < 0.95 || focus === room.main.mesh || focus.userData.section)) drawMain() }
   if (turn > 0.02) drawWindow()
   renderer.render(room.scene, eye)
 }
-room.scene.updateMatrixWorld(true); refresh()
-if (q.has('test')) Object.assign(window, { __desk: { room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] } } })
+room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
+if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
+if (q.has('test')) Object.assign(window, { __desk: { gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire() }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
   if (q.has('pad')) { focus = room.tabs[+q.get('pad')!].mesh; lean = leanGoal = 1 } if (q.has('lean')) lean = leanGoal = 1
   if (q.has('exp')) { focus = room.exp.mesh; lean = leanGoal = 1 }
+  if (q.has('go')) { goTo(q.get('go')!); lean = leanGoal; turn = turnGoal } if (q.has('big')) monitor.big = q.get('big') as typeof monitor.big
+  if (q.has('zoom')) zoomTo(+q.get('zoom')!, new THREE.Vector2(0.5, 0.5), new THREE.Vector2(0.5, 0.5))
   if (q.has('research')) monitor.page = 'research'
   if (q.has('look')) turn = turnGoal = 1
   if (q.has('tab')) { left.tab = +q.get('tab')!; right.tab = +q.get('tab')! }
-  const shoot = () => { follow(0, 9); if (plant.win) { party.start(true); party.step(3.6) } level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
+  const shoot = () => { follow(0, 9); if (plant.win) { party.start(true); party.step(3.6) } level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(true); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
   let n = 0; const wait = +(q.get('wait') ?? 5), go = () => { if (q.has('fire')) { plant.step(0.1); follow(0, n * 0.1) } if (n++ < Math.max(wait, 12)) setTimeout(go, 30); else shoot() }; go()
 } else if (blind) { let t = 0; setInterval(() => frame((t += 0.05), 0.05), 20) } else {
-  let last = performance.now(), slow = 0, n = 0
+  let last = performance.now(), slow = 0, n = -20, shown = 0
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min((now - last) / 1000, 0.1); last = now; frame(now / 1000, dt)
-    slow += dt; if (++n === 45) { const ms = (slow / n) * 1000; if (ms > 24) { if (steps.main > 38) steps.main -= 14; else if (detail > 0.45) { detail *= 0.82; size() } } slow = 0; n = 0 }
+    if (now - last < 1000 / gfx.fps - 4) return
+    const real = (now - last) / 1000; last = now; frame(now / 1000, Math.min(real, 0.1))
+    if (n >= 0) slow += real
+    if (++n === 30) { // every 30 frames: report the speed, and ease off if it is falling behind
+      const ms = (slow / n) * 1000; shown = 1000 / ms; sheet.fps(`${shown.toFixed(0)} frames a second${detail < 0.99 ? `, eased to ${(detail * 100).toFixed(0)}%` : ''}`)
+      if (gfx.auto && ms > (1000 / gfx.fps) * 1.35 && ms < 1500 && !document.hidden && detail > 0.4) { detail *= 0.84; steps.main = Math.max(12, Math.round(gfx.steps * detail)); size() } slow = 0; n = 0 }
   })
 }

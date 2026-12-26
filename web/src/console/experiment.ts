@@ -9,13 +9,14 @@ type G = CanvasRenderingContext2D
 const F = '"Barlow","DIN Alternate","Roboto","Segoe UI",system-ui,sans-serif'
 const INK = '#eef3f5', DIM = '#93a1a8', LINE = '#263036', BG = '#090d0f', PANEL = '#12191d', HOT = '#ff5c9d', ICE = '#8fd0ff', AMBER = '#ffb648', GOOD = '#7fe3a8', BAD = '#ff7a6a'
 const SX = 460, BAR = { x: SX + 30, y: 868, w: 1080, h: 26 }
+const PAGES = [['now', 'Numbers'], ['graphs', 'Graphs'], ['list', 'Shots'], ['records', 'Records'], ['learned', 'Learned'], ['papers', 'Papers']] as const
 const sci = (v: number) => { const [m, e] = v.toExponential(1).split('e'); return `${m}×10${[...String(+e)].map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c])).join('')}` }
 type Hit = { x: number; y: number; w: number; h: number; id: string }
 const word = (s: ShotRecord) => ({ fizzle: 'Heat leak', radiative: 'Radiative', beta: 'Beta limit', scram: 'SCRAM', net: 'Net power', held: 'Held', running: 'Burning', steady: 'Steady' })[s.verdict]
 const tone = (s: ShotRecord) => (s.verdict === 'net' ? GOOD : s.verdict === 'held' || s.verdict === 'scram' || s.verdict === 'running' ? INK : AMBER)
 
 export class ExperimentMonitor {
-  private hits: Hit[] = []; scroll = 0; page: 'shots' | 'research' = 'shots'; from = 0; private sure = 0
+  private hits: Hit[] = []; scroll = 0; page: 'shots' | 'research' = 'shots'; from = 0; big: (typeof PAGES)[number][0] = 'now'; graph = 0; private k = 1; private sure = 0
   private put(g: G, s: string, x: number, y: number, px: number, c = INK, a: CanvasTextAlign = 'left', w = 600, max?: number) { g.font = `${w} ${px}px ${F}`; g.textAlign = a; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(s, x, y, max) }
   private key(g: G, id: string, s: string, x: number, y: number, w: number, h: number, on = false, off = false) {
     g.fillStyle = on ? '#dfe7ea' : '#1c272d'; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); const c = on ? '#0a0e10' : off ? '#4b575e' : INK, cx = x + w / 2, cy = y + h / 2; g.fillStyle = c
@@ -69,7 +70,7 @@ export class ExperimentMonitor {
     void plant
   }
   draw(g: G, w: number, h: number, a: Archive, v: View, plant: Plant, R: Research) {
-    this.hits = []; g.fillStyle = BG; g.fillRect(0, 0, w, h)
+    this.k = 1; this.hits = []; g.fillStyle = BG; g.fillRect(0, 0, w, h)
     if (this.page === 'research') { this.research(g, w, h, a, plant, R); return }
     // history
     this.put(g, 'Shots', 28, 62, 44); this.key(g, 'research', R.claims.length ? 'Research !' : 'Research', SX - 208, 24, 184, 52)
@@ -114,19 +115,81 @@ export class ExperimentMonitor {
       this.put(g, `${plant.paused ? 'Paused' : 'Recording'}, T+ ${time(r.t).join(' ')}`, x0 + 376, by + 32, 34, HOT); const next = plant.records().filter((q) => q.seconds > r.t).sort((p, q) => p.seconds - q.seconds)[0]
       this.put(g, calm ? (next ? `Next record: ${time(next.seconds).join(' ')}, ${next.holder}` : 'Past every record on file') : 'Fast forward unlocks once the plasma holds steady', x0 + 376, by + 64, 25, DIM, 'left', 600, W - 380); return
     }
-    BAR.x = x0; BAR.w = W; g.fillStyle = '#233037'; g.beginPath(); g.roundRect(x0, BAR.y, W, 14, 7); g.fill(); const f = d ? a.pos / d : 0; g.fillStyle = HOT; g.beginPath(); g.roundRect(x0, BAR.y, Math.max(14, W * f), 14, 7); g.fill()
+    BAR.x = x0; BAR.w = W; BAR.y = 868; g.fillStyle = '#233037'; g.beginPath(); g.roundRect(x0, BAR.y, W, 14, 7); g.fill(); const f = d ? a.pos / d : 0; g.fillStyle = HOT; g.beginPath(); g.roundRect(x0, BAR.y, Math.max(14, W * f), 14, 7); g.fill()
     for (const e of s.events) { g.fillStyle = AMBER; g.fillRect(x0 + (W * e.w) / (d || 1) - 3, BAR.y - 8, 6, 30) } g.fillStyle = INK; g.beginPath(); g.arc(x0 + W * f, BAR.y + 7, 17, 0, 7); g.fill(); this.hits.push({ x: x0 - 20, y: BAR.y - 24, w: W + 40, h: 62, id: 'scrub' })
     let kx = x0; const k = (id: string, t: string, kw: number, on = false) => { this.key(g, id, t, kx, by, kw, 66, on); kx += kw + 8 }
     k('prevframe', '|<', 72); k('rewind', '<<', 80, a.playing && a.speed < 0); k('play', a.playing ? '||' : '>', 100, a.playing); k('forward', '>>', 80, a.playing && a.speed > 1); k('nextframe', '>|', 72); k('slower', 'Slower', 116)
     this.put(g, `${a.speed}x`, kx + 12, by + 30, 30, INK); this.put(g, `T+ ${time(r.t).join(' ')}`, kx + 12, by + 60, 24, DIM, 'left', 600, x0 + W - 404 - kx)
     kx = x0 + W - 388; k('clone', 'Reuse', 116); k('star', s.star ? 'Unstar' : 'Star', 116, s.star); k('delete', this.sure ? 'Sure?' : 'Delete', 126, !!this.sure)
   }
+  /** Phone layout: the same figures, one page at a time, at twice the size. */
+  drawBig(g: G, w: number, h: number, a: Archive, v: View, plant: Plant, R: Research) {
+    this.k = 2; this.hits = []; g.save(); g.scale(2, 2); w /= 2; h /= 2; g.fillStyle = BG; g.fillRect(0, 0, w, h)
+    PAGES.forEach(([id, n], i) => this.key(g, 'big:' + id, id === 'papers' && R.claims.length ? n + ' !' : n, 6 + i * 132, 6, 126, 50, this.big === id))
+    const card = (x: number, y: number, W: number, H: number) => { g.fillStyle = PANEL; g.beginPath(); g.roundRect(x, y, W, H, 9); g.fill() }, s = v.shot, r = v.r
+    const none = (t: string) => this.wrap(g, t, 24, 130, w - 48, 34, 5, DIM)
+    if (this.big === 'now') {
+      if (!s || !r) none('No shots yet. Pick a preset under Set up, press Start up, then Fire.')
+      else {
+        const n = r.now, pw = (x: number) => power(x).join(' '), over = !v.live || !a.running
+        this.put(g, `Shot ${s.id}  ${s.name}`, 12, 88, 28, INK, 'left', 600, 330); this.put(g, `${v.live ? '' : 'Replay, '}${over ? word(s).toLowerCase() : r.ending === 'steady' ? 'holding steady' : 'burning'}`, 352, 88, 26, over ? tone(s) : HOT, 'left', 600, 240); this.put(g, s.p.turbulence < 0.1 ? 'Hypothetical' : 'Toy model', w - 12, 88, 24, s.p.turbulence < 0.1 ? AMBER : DIM, 'right')
+        const C: [string, string, string?][] = [['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['Fusion power', pw(n.fusion)], ['Heating', pw(n.heat)], ['Net power', pw(n.net), n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK], ['Hold time', time(n.tau).join(' '), ICE], ['Needed', time(n.tauNeeded).join(' '), AMBER], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q', s.bestQ.toPrecision(2)], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK]]
+        C.forEach(([l, t, c], i) => { const x = 8 + (i % 4) * 197, y = 102 + Math.floor(i / 4) * 102; card(x, y, 191, 94); this.put(g, l, x + 12, y + 33, 25, DIM, 'left', 600, 168); this.put(g, t, x + 12, y + 76, 34, c ?? INK, 'left', 600, 168) })
+      }
+    } else if (this.big === 'graphs') {
+      if (!s || !r) none('Graphs appear when you fire a shot.')
+      else {
+        const pw = (x: number) => power(x).join(' '); this.graph %= 3
+        if (this.graph === 0) this.chart(g, 8, 64, w - 16, 344, `Shot ${s.id}: temperature, keV`, s, r, [{ f: (q) => q.now.T, c: HOT }], { fmt: (x) => x.toPrecision(3) })
+        if (this.graph === 1) this.chart(g, 8, 64, w - 16, 344, `Shot ${s.id}: hold time (log scale)`, s, r, [{ f: (q) => q.now.tau, c: ICE, name: 'got' }, { f: (q) => q.now.tauNeeded, c: AMBER, name: 'need' }], { log: true, fmt: (x) => time(x).join(' ') })
+        if (this.graph === 2) this.chart(g, 8, 64, w - 16, 344, `Shot ${s.id}: net electricity`, s, r, [{ f: (q) => q.now.net, c: '#c9d6db' }], { fmt: pw })
+        this.put(g, 'Tap for next graph', w / 2 + 40, 393, 24, DIM, 'center'); this.hits.push({ x: 8, y: 64, w: w - 16, h: 344, id: 'graph' })
+      }
+    } else if (this.big === 'list') {
+      const list = [...a.shots].reverse(), rows = 4, idea = plant.idea && !a.running; this.scroll = Math.max(0, Math.min(this.scroll, list.length - rows))
+      if (idea) { card(8, 64, w - 16, 96); this.put(g, `Next: ${showKnob('B', plant.set.B)}, ${showKnob('radius', plant.set.radius)}, ${showKnob('T0', plant.set.T0)}`, 22, 94, 27, GOOD, 'left', 600, w - 44); this.wrap(g, plant.idea, 22, 122, w - 44, 23, 2) } else if (!list.length) none('Every shot is saved here.')
+      const n = idea ? 3 : rows, top = idea ? 168 : 64
+      list.slice(this.scroll, this.scroll + n).forEach((q, i) => { const y = top + i * 84, on = q === a.picked; g.fillStyle = on ? '#2b3b44' : PANEL; g.beginPath(); g.roundRect(8, y, w - 16, 78, 9); g.fill(); this.hits.push({ x: 8, y, w: w - 16, h: 78, id: 'pick:' + q.id }); this.put(g, String(q.id), 24, y + 50, 36, DIM, 'left', 600, 60); this.put(g, q.name + (q.star ? '  ★' : ''), 96, y + 35, 28, INK, 'left', 600, 340); this.put(g, q.wins?.length ? q.wins.at(-1)! : word(q), 96, y + 67, 26, q.wins?.length ? AMBER : tone(q)); const d = new Date(q.date); this.put(g, `${d.getDate()}/${d.getMonth() + 1}  ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, w - 24, y + 35, 25, DIM, 'right'); this.put(g, `peak ${q.peakT.toPrecision(3)} keV, best Q ${q.bestQ.toPrecision(2)}`, w - 24, y + 67, 24, DIM, 'right', 600, 380) })
+      this.key(g, 'suggest', 'Suggest next', 8, 424, 230, 68, false, a.running); this.key(g, 'newer', 'Newer', w - 288, 424, 136, 68, false, this.scroll === 0); this.key(g, 'older', 'Older', w - 144, 424, 136, 68, false, this.scroll >= list.length - rows); if (a.running) this.key(g, 'live', 'Go live', 250, 424, 200, 68, v.live)
+    } else if (this.big === 'records') {
+      const best = Math.max(0, ...a.shots.filter((q) => q.verdict === 'net' || q.verdict === 'held').map((q) => q.recs.at(-1)!.t))
+      ;[...R.records.map((q) => [q.label, q.seconds > 999 ? q.seconds.toLocaleString('en') + ' s' : time(q.seconds).join(' '), q.holder, q.note, q.url, best > q.seconds ? 'Passed in the model' : q.when]), [GAIN.label, GAIN.value, GAIN.holder, GAIN.note, GAIN.url, GAIN.when]].forEach(([l, t, who, note, url, right], i) => { const y = 64 + i * 143; card(8, y, w - 16, 135); this.put(g, l, 22, y + 32, 25, DIM); this.put(g, right, w - 22, y + 32, 24, right.startsWith('Passed') ? GOOD : DIM, 'right'); this.put(g, t, 22, y + 80, 44); g.font = `600 44px ${F}`; const x = 40 + g.measureText(t).width; this.put(g, who, x, y + 78, 27, INK, 'left', 600, w - 24 - x); this.put(g, note, 22, y + 117, 24, DIM, 'left', 600, w - 44); this.hits.push({ x: 8, y, w: w - 16, h: 135, id: 'open:' + url }) })
+    } else if (this.big === 'learned') {
+      const l = learn(a.shots), g0 = a.shots.filter((q) => q.guess).slice(-10)
+      if (!l) none('Nothing yet. After each shot it works out how fast heat leaks, then predicts the next one.')
+      else {
+        this.put(g, `From ${l.shots} ${l.shots === 1 ? 'shot' : 'shots'}: doubling this changes hold time by`, 14, 92, 27, DIM, 'left', 600, w - 28)
+        NAMES.forEach((n, i) => { const x = 8 + (i % 2) * 394, y = 106 + Math.floor(i / 2) * 62, f = 2 ** -l.k[i]; card(x, y, 386, 56); this.put(g, n[0].toUpperCase() + n.slice(1), x + 16, y + 38, 28, DIM); this.put(g, l.tested[i] ? `${f >= 10 ? f.toFixed(0) : f.toPrecision(2)} x` : 'untried', x + 370, y + 38, 30, l.tested[i] ? INK : DIM, 'right') })
+        this.put(g, g0.length ? 'How far off each prediction was' : 'Fire a second shot to see how well it predicts', 14, 266, 27, DIM); const bw = (w - 16) / 10, H = 150
+        g0.forEach((q, i) => { const e = Math.abs(q.guess!.tau / q.first.tau - 1) * 100, bh = Math.max(5, Math.min(1, e / 100) * H), x = 8 + i * bw; g.fillStyle = e < 25 ? GOOD : AMBER; g.beginPath(); g.roundRect(x, 484 - bh, bw - 8, bh, [6, 6, 0, 0]); g.fill(); this.put(g, e > 999 ? '>999%' : e.toFixed(0) + '%', x + (bw - 8) / 2, 474 - bh, 25, INK, 'center', 600, bw - 4) })
+      }
+    } else {
+      let y = 104; const c = R.claims[0], d = R.lib.fetched ? new Date(R.lib.fetched) : null
+      this.put(g, `${R.problem ? 'No live updates here. ' : ''}${d ? `List from ${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${d.getFullYear()}` : 'No list yet'}`, 14, 90, 24, R.problem ? AMBER : DIM, 'left', 600, w - 28)
+      if (c) { g.fillStyle = '#33270f'; g.beginPath(); g.roundRect(8, y, w - 16, 170, 9); g.fill(); this.put(g, `Possible new record: ${time(c.seconds).join(' ')}`, 22, y + 36, 29, AMBER); this.wrap(g, c.quote, 22, y + 68, w - 44, 23, 2); this.key(g, 'open:' + c.url, 'Read paper', 22, y + 108, 200, 54); this.key(g, 'accept', 'Accept', 232, y + 108, 170, 54); this.key(g, 'ignore', 'Ignore', 412, y + 108, 170, 54); y += 178 }
+      const rows = Math.floor((418 - y) / 103), list = R.lib.papers; this.from = Math.max(0, Math.min(this.from, list.length - rows))
+      list.slice(this.from, this.from + rows).forEach((p, i) => { const yy = y + i * 103; card(8, yy, w - 16, 96); this.wrap(g, p.title, 22, yy + 30, w - 44, 25, 2, INK, 1.15); this.put(g, `${p.date}   ${/arxiv/i.test(p.venue + p.url) ? 'arXiv, not peer reviewed' : p.venue}`, 22, yy + 86, 22, DIM, 'left', 600, w - 44); this.hits.push({ x: 8, y: yy, w: w - 16, h: 96, id: 'open:' + p.url }) })
+      this.key(g, 'pnewer', 'Newer', 8, 424, 180, 68, false, this.from === 0); this.key(g, 'polder', 'Older', 196, 424, 180, 68, false, this.from >= list.length - rows); this.key(g, 'refresh', R.busy ? 'Checking' : 'Check now', w - 228, 424, 220, 68, false, R.busy)
+    }
+    if ((this.big === 'now' || this.big === 'graphs') && s && r) {
+      if (v.live) { if (a.running) { const calm = r.ending === 'steady'; this.key(g, 'livepause', plant.paused ? '>' : '||', 8, 424, 110, 68, plant.paused); this.key(g, 'livefast', '>>', 126, 424, 110, 68, plant.boost > 1, !calm); this.key(g, 'liveslow', 'Slower', 244, 424, 130, 68, false, plant.boost === 1); this.put(g, `T+ ${time(r.t).join(' ')}${plant.boost > 1 ? `, ${plant.boost.toLocaleString('en')}x` : ''}`, 390, 456, 30, HOT, 'left', 600, 400); this.put(g, calm ? 'Steady: fast forward is on' : 'Fast forward needs a steady plasma', 390, 487, 23, DIM, 'left', 600, 400) } }
+      else {
+        const d = duration(s), f = d ? a.pos / d : 0; BAR.x = 24; BAR.w = w - 48; BAR.y = 416; g.fillStyle = '#233037'; g.fillRect(24, 416, BAR.w, 8); g.fillStyle = HOT; g.fillRect(24, 416, BAR.w * f, 8); g.fillStyle = INK; g.beginPath(); g.arc(24 + BAR.w * f, 420, 12, 0, 7); g.fill(); this.hits.push({ x: 0, y: 404, w, h: 32, id: 'scrub' })
+        let x = 8; const k = (id: string, t: string, kw: number, on = false) => { this.key(g, id, t, x, 438, kw, 56, on); x += kw + 6 }
+        k('prevframe', '|<', 62); k('rewind', '<<', 66, a.playing && a.speed < 0); k('play', a.playing ? '||' : '>', 84, a.playing); k('forward', '>>', 66, a.playing && a.speed > 1); k('nextframe', '>|', 62); this.put(g, `${a.speed}x`, x + 4, 462, 24); this.put(g, time(r.t).join(' '), x + 4, 489, 22, DIM, 'left', 600, 92); x += 102; k('clone', 'Reuse', 104); k('star', s.star ? 'Unstar' : 'Star', 92, s.star); k('delete', this.sure ? 'Sure?' : 'Delete', 98, !!this.sure)
+      }
+    }
+    if (plant.win && v.live) { g.fillStyle = AMBER; g.beginPath(); g.roundRect(6, 4, w - 12, 90, 10); g.fill(); this.put(g, plant.win.title, 22, 48, 42, '#1d1200', 'left', 700); this.put(g, plant.win.sub, 22, 80, 24, '#1d1200', 'left', 600, w - 44) }
+    g.restore()
+  }
   /** u, v from the top left. */
-  at(u: number, v: number, w: number, h: number) { const x = u * w, y = v * h; return this.hits.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h)?.id }
-  scrub(u: number, w: number, a: Archive) { a.seek((u * w - BAR.x) / BAR.w) }
+  at(u: number, v: number, w: number, h: number) { const x = (u * w) / this.k, y = (v * h) / this.k; return this.hits.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h)?.id }
+  scrub(u: number, w: number, a: Archive) { a.seek(((u * w) / this.k - BAR.x) / BAR.w) }
   press(id: string, a: Archive, plant: Plant, R: Research) {
     if (id !== 'delete') this.sure = 0
-    if (id.startsWith('pick:')) { const s = a.shots.find((q) => q.id === +id.slice(5)); if (s) a.pick(s) }
+    if (id.startsWith('big:')) this.big = id.slice(4) as typeof this.big
+    if (id === 'graph') this.graph++
+    if (id.startsWith('pick:')) { this.big = this.big === 'list' ? 'now' : this.big; const s = a.shots.find((q) => q.id === +id.slice(5)); if (s) a.pick(s) }
     switch (id) {
       case 'live': a.goLive(); break
       case 'research': this.page = 'research'; break

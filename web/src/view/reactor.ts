@@ -9,16 +9,28 @@ export function rng(seed: number) {
 type V3 = [number, number, number]
 class Batch {
   m: THREE.Matrix4[] = []; tint: number[] = []; mat: number[] = []
-  constructor(public geo: THREE.BufferGeometry) {}
+  constructor(public geo: THREE.BufferGeometry, public light?: THREE.BufferGeometry) {}
   add(m: THREE.Matrix4, tint: V3, rough: number, metal = 1, emis = 0) { this.m.push(m); this.tint.push(...tint); this.mat.push(rough, metal, emis) }
   build(material: THREE.Material) {
     const g = this.geo.clone()
     g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(this.tint), 3))
     g.setAttribute('aMat', new THREE.InstancedBufferAttribute(new Float32Array(this.mat), 3))
     const mesh = new THREE.InstancedMesh(g, material, this.m.length)
+    if (this.light) { const l = this.light.clone(); l.setAttribute('aTint', g.attributes.aTint); l.setAttribute('aMat', g.attributes.aMat); mesh.userData = { full: g, light: l } }
     this.m.forEach((m, i) => mesh.setMatrixAt(i, m)); mesh.frustumCulled = false
     return mesh
   }
+}
+/** A bevelled plate with only the faces that can be seen from inside: 18 triangles instead of 300 to 588. */
+function plateGeo(w: number, h: number, d: number, b: number) {
+  const X = w / 2, Y = h / 2, Z = d / 2, P: number[] = [], N: number[] = []
+  const quad = (n: V3, ...v: V3[]) => { for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...v[i]); N.push(...n) } }, q = Math.SQRT1_2
+  quad([0, 0, 1], [-X + b, -Y + b, Z], [X - b, -Y + b, Z], [X - b, Y - b, Z], [-X + b, Y - b, Z])
+  for (const s of [1, -1]) {
+    quad([s * q, 0, q], [s * (X - b), -Y + b, Z], [s * X, -Y, Z - b], [s * X, Y, Z - b], [s * (X - b), Y - b, Z]); quad([s, 0, 0], [s * X, -Y, Z - b], [s * X, -Y, -Z], [s * X, Y, -Z], [s * X, Y, Z - b])
+    quad([0, s * q, q], [X - b, s * (Y - b), Z], [X, s * Y, Z - b], [-X, s * Y, Z - b], [-X + b, s * (Y - b), Z]); quad([0, s, 0], [X, s * Y, Z - b], [X, s * Y, -Z], [-X, s * Y, -Z], [-X, s * Y, Z - b])
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((P.length / 3) * 2).fill(0), 2)); return g
 }
 /** Frame on the wall: local x along the vessel, y around it, z pointing inward. */
 function wall(x: number, th: number, r: number, size: V3 = [1, 1, 1], tilt: V3 = [0, 0, 0]) {
@@ -40,11 +52,11 @@ export function buildReactor() {
   }
   const metal = new THREE.ShaderMaterial({ uniforms, vertexShader: METAL_V, fragmentShader: METAL_F, side: THREE.DoubleSide })
 
-  const tile = new Batch(new RoundedBoxGeometry(PITCH * 0.955, DTH * 0.955, 0.05, 2, 0.011))
-  const block = new Batch(new RoundedBoxGeometry(1, 1, 1, 3, 0.13)), box = new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.06))
-  const bolt = new Batch(new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2)), disc = new Batch(new THREE.CylinderGeometry(1, 1, 1, 40).rotateX(Math.PI / 2))
+  const tile = new Batch(new RoundedBoxGeometry(PITCH * 0.955, DTH * 0.955, 0.05, 2, 0.011), plateGeo(PITCH * 0.955, DTH * 0.955, 0.05, 0.007))
+  const block = new Batch(new RoundedBoxGeometry(1, 1, 1, 3, 0.13), plateGeo(1, 1, 1, 0.09)), box = new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.06), new THREE.BoxGeometry(1, 1, 1))
+  const bolt = new Batch(new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2), new THREE.CylinderGeometry(1, 1, 1, 5).rotateX(Math.PI / 2)), disc = new Batch(new THREE.CylinderGeometry(1, 1, 1, 40).rotateX(Math.PI / 2))
   const ring = new Batch(new THREE.TorusGeometry(1, 0.13, 14, 56)), pipe = new Batch(new THREE.CylinderGeometry(1, 1, 1, 10).rotateZ(Math.PI / 2))
-  const hoop = new Batch(new THREE.TorusGeometry(1, 0.012, 10, 180).rotateY(Math.PI / 2))
+  const hoop = new Batch(new THREE.TorusGeometry(1, 0.012, 10, 180).rotateY(Math.PI / 2), new THREE.TorusGeometry(1, 0.012, 5, 72).rotateY(Math.PI / 2))
   const steel = (k = 1): V3 => { const g = (0.5 + 0.3 * rand()) * k, w = rand() * 0.05; return [g + w, g + 0.015, g + 0.03 - w * 0.4] }
   const dark: V3 = [0.035, 0.036, 0.04], copper: V3 = [0.85, 0.44, 0.25]
 
@@ -127,7 +139,7 @@ export function buildReactor() {
     disc.add(at(WR + 0.138, WZ + 0.455, [0.011, 0.011, 0.03]), [0.5, 0.5, 0.5], 0.3)
   }
   // outside of the machine: shell plates, stiffeners, field coils, pipework
-  const shell = new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.02)), OR = 1.3
+  const shell = new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.02), new THREE.BoxGeometry(1, 1, 1)), OR = 1.3
   for (let k = -7; k <= 7; k++) for (let i = 0; i < 28; i++) {
     const th = (i / 28) * 6.283; if (Math.abs(k) <= 1 && (i <= 3 || i >= 25)) continue
     shell.add(wall(k * 0.62, th, OR, [0.612, (OR * 6.283) / 28 * 1.0, 0.03]), [0.33, 0.35, 0.37], 0.34)
@@ -138,7 +150,7 @@ export function buildReactor() {
   front.add(new THREE.Matrix4().makeTranslation(0, 0, 1.26), [0.3, 0.32, 0.34], 0.36)
   for (const sx of [-1, 1]) for (let i = 0; i < 15; i++) { bolt.add(new THREE.Matrix4().makeTranslation(sx * 0.875, -0.88 + i * 0.1257, 1.32).scale(new THREE.Vector3(0.018, 0.018, 0.03)), [0.6, 0.6, 0.58], 0.25) }
   for (const sy of [-1, 1]) for (let i = 0; i < 13; i++) bolt.add(new THREE.Matrix4().makeTranslation(-0.75 + i * 0.125, sy * 0.895, 1.32).scale(new THREE.Vector3(0.018, 0.018, 0.03)), [0.6, 0.6, 0.58], 0.25)
-  const coil = new Batch(new THREE.TorusGeometry(1.5, 0.03, 12, 160).rotateY(Math.PI / 2))
+  const coil = new Batch(new THREE.TorusGeometry(1.5, 0.03, 12, 160).rotateY(Math.PI / 2), new THREE.TorusGeometry(1.5, 0.03, 5, 48).rotateY(Math.PI / 2))
   for (const x of [-3.2, -2.2, -1.22, 1.22, 2.2, 3.2]) {
     for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) coil.add(new THREE.Matrix4().makeScale(1, 1 + b * 0.04, 1 + b * 0.04).setPosition(x + (a - 1.5) * 0.062, 0, 0), copper, 0.28)
     for (let i = 0; i < 12; i++) for (const s of [-1, 1]) block.add(wall(x + s * 0.16, (i / 12) * 6.283 + 0.13, 1.56, [0.05, 0.16, 0.34]), [0.36, 0.38, 0.4], 0.3)
@@ -165,5 +177,6 @@ export function buildReactor() {
   part(new THREE.CylinderGeometry(0.8, 1, 1, 20), [0.7854, 2.356, 3.927, 5.498].map((a) => [[Math.cos(a) * 0.062, 0, Math.sin(a) * 0.062], [0, 0, 0], [0.0095, 0.03, 0.0095], grey, 0.25] as [V3, V3, V3, V3, number]))
   part(new THREE.SphereGeometry(1, 16, 12), [[[-0.024, 0.014, -0.034], [0, 0, 0], [0.006, 0.006, 0.005], [1, 1, 1], 0.2, 1], [[0.024, 0.014, -0.034], [0, 0, 0], [0.006, 0.006, 0.005], [1, 1, 1], 0.2, 1]])
   scene.add(robot)
-  return { scene, uniforms, robot, headlamp: lamps[5] }
+  const metalDetail = (full: boolean) => scene.traverse((o) => { if (o instanceof THREE.InstancedMesh && o.userData.light) o.geometry = full ? o.userData.full : o.userData.light })
+  return { metalDetail, scene, uniforms, robot, headlamp: lamps[5] }
 }

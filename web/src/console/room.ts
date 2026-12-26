@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng } from '../view/reactor'
 
 const FONT = '"Barlow Condensed","Roboto Condensed","DIN Alternate","Arial Narrow",Arial,sans-serif'
@@ -38,7 +39,7 @@ export interface Stick { group: THREE.Group; x: number; y: number }
 export function buildRoom(renderer: THREE.WebGLRenderer) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x040506)
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.13
-  const rand = rng(21), pick: THREE.Object3D[] = []
+  const rand = rng(21), pick: THREE.Object3D[] = [], extra: THREE.Light[] = []
 
   // worn paint: grime, fine scratches, chipped spots
   const wear = canvasTex(1024, 1024, (g, w) => {
@@ -49,7 +50,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   }).t
   wear.colorSpace = THREE.NoColorSpace; wear.wrapS = wear.wrapT = THREE.RepeatWrapping
   const paint = (c: number, rough = 0.75, metal = 0.25) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, roughnessMap: wear, bumpMap: wear, bumpScale: 0.35 })
-  const M = { body: paint(0x3b4246, 0.62, 0.45), dark: paint(0x23282a, 0.8), black: paint(0x0c0d0e, 0.6, 0.1), steel: paint(0xa8adae, 0.45, 1), rubber: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85 }) }
+  const M = { body: paint(0x3b4246, 0.62, 0.45), dark: paint(0x23282a, 0.8), black: paint(0x0c0d0e, 0.6, 0.1), steel: paint(0xa8adae, 0.45, 1), rubber: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.85 }), white: new THREE.MeshStandardMaterial({ color: 0xe8eae4 }) }
 
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, p: number[], parent: THREE.Object3D = scene, r: number[] = [0, 0, 0]) => {
     const o = new THREE.Mesh(geo, m); o.position.set(p[0], p[1], p[2]); o.rotation.set(r[0], r[1], r[2]); o.castShadow = o.receiveShadow = true; parent.add(o); return o
@@ -100,7 +101,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     })
     add(new THREE.TorusGeometry(0.066, 0.0075, 14, 60), M.black, [x, 0.02, 0.009], fascia)
     add(new THREE.CircleGeometry(0.066, 60), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.6 }), [x, 0.02, 0.007], fascia)
-    const n = new THREE.Group(); n.position.set(x, 0.02, 0.011); n.rotation.z = (215 * Math.PI) / 180; fascia.add(n)
+    const n = new THREE.Group(); n.userData.live = true; n.position.set(x, 0.02, 0.011); n.rotation.z = (215 * Math.PI) / 180; fascia.add(n)
     add(box(0.058, 0.0028, 0.0016, 0.0005), new THREE.MeshStandardMaterial({ color: 0xff3a24, emissive: 0xff2a14, emissiveIntensity: 0.8, roughness: 0.5 }), [0.02, 0, 0], n)
     needles[name] = (v) => { n.rotation.z = ((215 - 250 * THREE.MathUtils.clamp(dial(v), 0, 1)) * Math.PI) / 180 }
     add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 24), M.black, [x, 0.02, 0.013], fascia, [Math.PI / 2, 0, 0])
@@ -127,7 +128,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     const x = 0.58 + (i % 4) * 0.17, y = 0.048 - (i >> 2) * 0.094, c = { r: '#ff4a36', a: '#ffb02e', g: '#5fe08f' }[col]!
     const face = (on: boolean): Draw => (g, w, h) => { g.fillStyle = on ? c : '#0d1113'; g.fillRect(0, 0, w, h); g.fillStyle = on ? '#0a0505' : '#7d8a90'; g.font = `700 50px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a, w / 2, h / 2 + 2, w - 20) }
     const t = canvasTex(302, 150, face(false)); let was = false
-    add(box(0.163, 0.087, 0.012, 0.004), M.black, [x, y, 0.005], fascia); add(new THREE.PlaneGeometry(0.151, 0.075), new THREE.MeshStandardMaterial({ map: t.t, emissiveMap: t.t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }), [x, y, 0.0115], fascia)
+    add(box(0.163, 0.087, 0.012, 0.004), M.black, [x, y, 0.005], fascia); const tileFace = add(new THREE.PlaneGeometry(0.151, 0.075), new THREE.MeshStandardMaterial({ map: t.t, emissiveMap: t.t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }), [x, y, 0.0115], fascia); tileFace.userData.act = 'ack'; pick.push(tileFace)
     alarms.set(id, (on) => { if (on !== was) { was = on; t.redraw(face(on)) } })
   })
 
@@ -146,7 +147,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     const key = canvasTex(256, Math.round((256 * h) / w), paintKey(false))
     const mat = new THREE.MeshStandardMaterial({ color: 0x55585a, map: key.t, emissiveMap: key.t, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.35 })
     const side = new THREE.MeshPhysicalMaterial({ color: 0x15181a, roughness: 0.35, clearcoat: 0.4 })
-    const cap = add(box(w, h, 0.024, 0.005), side, [x, y, 0.019], desk)
+    const cap = add(box(w, h, 0.024, 0.005), side, [x, y, 0.019], desk); cap.userData.live = true
     const top = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, h * 0.92), mat); top.position.z = 0.0123; cap.add(top)
     cap.userData.act = top.userData.act = id; pick.push(cap, top); buttons.set(id, { cap, lit: (on) => key.redraw(paintKey(on)), z: 0.019 })
   }
@@ -158,7 +159,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   const makeStick = (x: number, name: string, sub: string, id: string): Stick => {
     add(new THREE.CylinderGeometry(0.072, 0.076, 0.012, 48), M.black, [x, -0.095, 0.006], desk, [Math.PI / 2, 0, 0])
     add(new THREE.TorusGeometry(0.064, 0.004, 10, 60), M.steel, [x, -0.095, 0.013], desk)
-    const group = new THREE.Group(); group.position.set(x, -0.095, 0.01); desk.add(group)
+    const group = new THREE.Group(); group.userData.live = true; group.position.set(x, -0.095, 0.01); desk.add(group)
     for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(0.046 - i * 0.0075, 0.007, 10, 40), M.rubber, [0, 0, 0.006 + i * 0.007], group)
     add(new THREE.CylinderGeometry(0.0075, 0.009, 0.07, 20), M.steel, [0, 0, 0.05], group, [Math.PI / 2, 0, 0])
     const knob = add(new THREE.LatheGeometry([[0, 0], [0.013, 0.001], [0.017, 0.012], [0.0195, 0.03], [0.024, 0.044], [0.0245, 0.052], [0.021, 0.0585], [0, 0.056]].map(([a, b]) => new THREE.Vector2(a, b)), 40), M.rubber, [0, 0, 0.075], group, [Math.PI / 2, 0, 0])
@@ -178,7 +179,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   add(box(0.25, 0.25, 0.008, 0.003), new THREE.MeshStandardMaterial({ map: haz, roughness: 0.65 }), [0.94, 0.12, 0.006], desk).geometry = new THREE.BoxGeometry(0.25, 0.25, 0.008)
   add(new THREE.CylinderGeometry(0.078, 0.082, 0.03, 48), M.black, [0.94, 0.12, 0.02], desk, [Math.PI / 2, 0, 0])
   add(new THREE.LatheGeometry([[0, 0.04], [0.045, 0.037], [0.062, 0.028], [0.066, 0.014], [0.064, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 60), new THREE.MeshPhysicalMaterial({ color: 0xb0120b, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3, side: THREE.DoubleSide }), [0.94, 0.12, 0.034], desk, [Math.PI / 2, 0, 0])
-  const cover = new THREE.Group(); cover.position.set(0.94, 0.22, 0.02); desk.add(cover)
+  const cover = new THREE.Group(); cover.userData.live = true; cover.position.set(0.94, 0.22, 0.02); desk.add(cover)
   const lid = add(box(0.19, 0.19, 0.085, 0.012), new THREE.MeshPhysicalMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.2, roughness: 0.08, depthWrite: false }), [0, -0.1, 0.035], cover); lid.castShadow = false
   const mush = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.09, 20), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); mush.rotation.x = Math.PI / 2; mush.position.set(0.94, 0.12, 0.05); desk.add(mush)
   lid.userData.act = 'cover'; mush.userData.act = 'scram'; pick.push(lid, mush)
@@ -188,8 +189,8 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   const knobs = new Map<string, (dial: number, text: string) => void>()
   ;[['B', 'FIELD'], ['radius', 'RADIUS'], ['heat', 'HEATING'], ['turbulence', 'TURBULENCE']].forEach(([id, n], i) => {
     const x = -1.195 + i * 0.106, y = 0.17
-    for (let j = 0; j < 11; j++) { const a = ((-60 + j * 30) * Math.PI) / 180; add(new THREE.BoxGeometry(0.0022, j % 5 ? 0.007 : 0.012, 0.001), new THREE.MeshStandardMaterial({ color: 0xe8eae4 }), [x + 0.045 * Math.cos(a), y + 0.045 * Math.sin(a), 0.0045], desk, [0, 0, a + Math.PI / 2]) }
-    const g = new THREE.Group(); g.position.set(x, y, 0.004); desk.add(g)
+    for (let j = 0; j < 11; j++) { const a = ((-60 + j * 30) * Math.PI) / 180; add(new THREE.BoxGeometry(0.0022, j % 5 ? 0.007 : 0.012, 0.001), M.white, [x + 0.045 * Math.cos(a), y + 0.045 * Math.sin(a), 0.0045], desk, [0, 0, a + Math.PI / 2]) }
+    const g = new THREE.Group(); g.userData.live = true; g.position.set(x, y, 0.004); desk.add(g)
     const k = new THREE.Shape(); for (let j = 0; j <= 96; j++) { const a = (j / 96) * 6.2832, q = 0.032 + 0.0014 * Math.cos(a * 16); j ? k.lineTo(q * Math.cos(a), q * Math.sin(a)) : k.moveTo(q, 0) }
     add(new THREE.ExtrudeGeometry(k, { depth: 0.026, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3 }), M.rubber, [0, 0, 0], g)
     add(new THREE.CylinderGeometry(0.022, 0.023, 0.005, 40), M.steel, [0, 0, 0.03], g, [Math.PI / 2, 0, 0])
@@ -204,7 +205,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   ;['pumps', 'cryo', 'bank', 'gas', 'heaters'].forEach((id, i) => {
     const x = -1.2 + i * 0.084, y = -0.04
     add(box(0.05, 0.085, 0.01, 0.003), M.black, [x, y, 0.006], desk); add(new THREE.CylinderGeometry(0.011, 0.012, 0.012, 24), M.steel, [x, y, 0.015], desk, [Math.PI / 2, 0, 0])
-    const g = new THREE.Group(); g.position.set(x, y, 0.016); g.rotation.x = 0.5; desk.add(g)
+    const g = new THREE.Group(); g.userData.live = true; g.position.set(x, y, 0.016); g.rotation.x = 0.5; desk.add(g)
     add(new THREE.CylinderGeometry(0.0068, 0.0042, 0.046, 16), M.steel, [0, 0, 0.023], g, [Math.PI / 2, 0, 0])
     const lamp = new THREE.MeshStandardMaterial({ color: 0x0f2416, emissive: 0x46ff86, emissiveIntensity: 0, roughness: 0.25 }); add(new THREE.SphereGeometry(0.0085, 16, 10), lamp, [x, y + 0.058, 0.006], desk)
     label(id.toUpperCase(), 0.0165, [x, y - 0.062, 0.0045], desk); ghost(new THREE.BoxGeometry(0.08, 0.13, 0.07), [x, y, 0.035], 'sw:' + id)
@@ -241,12 +242,25 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   const spill = new THREE.SpotLight(0xff5a9a, 0, 6, 1.25, 0.6, 1.6); spill.position.set(WIN.x - 0.25, WIN.y, WIN.z); spill.target.position.set(0.6, 0.7, -0.1); scene.add(spill, spill.target)
   const flood = new THREE.SpotLight(0xdfeaff, 7, 5, 0.75, 0.9, 1.8); flood.position.set(-0.4, 2.9, 0.9); flood.target.position.set(WIN.x, WIN.y + 0.1, WIN.z); scene.add(flood, flood.target)
   const led = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0x9fcfff })); led.position.set(0, 0.338, 0.004); desk.add(led)
-  for (const x of [-0.95, 0, 0.95]) { const l = new THREE.PointLight(0x9fcfff, 0.16, 1.6, 1.8); l.position.set(x, 1.17, -0.8); scene.add(l) }
+  for (const x of [-0.95, 0, 0.95]) { const l = new THREE.PointLight(0x9fcfff, 0.16, 1.6, 1.8); extra.push(l); l.position.set(x, 1.17, -0.8); scene.add(l) }
   // light: one warm desk lamp overhead, the glow of the screens, a cool rim from the hall
   const key = new THREE.SpotLight(0xffdcb0, 17, 6, 0.62, 0.75, 2); key.position.set(-0.55, 2.75, 0.55); key.target.position.set(0, 0.9, -0.3); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.004; key.shadow.camera.near = 0.5; key.shadow.camera.far = 5; key.shadow.radius = 4; scene.add(key, key.target)
   const glow = new THREE.PointLight(0xff5a9a, 0.75, 4, 1.6); glow.position.set(0, 1.42, -0.55); scene.add(glow)
-  for (const s of [-1, 1]) { const l = new THREE.PointLight(0xff8ab8, 0.14, 2.5, 1.8); l.position.set(s * 0.92, 1.5, -0.6); scene.add(l) }
+  for (const s of [-1, 1]) { const l = new THREE.PointLight(0xff8ab8, 0.14, 2.5, 1.8); extra.push(l); l.position.set(s * 0.92, 1.5, -0.6); scene.add(l) }
   const rim = new THREE.PointLight(0x7fa8ff, 5, 7, 1.8); rim.position.set(2.6, 2.6, -1.1); scene.add(rim)
   for (const d of tabs) pick.push(d.mesh)
-  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow }
+  // zoom targets: invisible plates over each part of the panel
+  const plate = (w: number, h: number, p: number[], parent: THREE.Object3D) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial()); o.position.set(p[0], p[1], p[2]); o.visible = false; o.userData.section = true; parent.add(o); return o }
+  const sections: Record<string, THREE.Mesh> = { reactor: main.mesh, data: exp.mesh, setup: tabs[0].mesh, robot: tabs[1].mesh, strip: strip.mesh, knobs: plate(0.45, 0.2, [-1.036, 0.186, 0.03], desk), switches: plate(0.44, 0.17, [-1.032, -0.045, 0.03], desk),
+    keys: plate(0.42, 0.12, [-0.597, -0.2, 0.03], desk), gauges: plate(0.76, 0.2, [-0.86, 0, 0.02], fascia), alarms: plate(0.7, 0.2, [0.835, 0, 0.02], fascia), fly: plate(0.74, 0.55, [0, 0.01, 0.03], desk), ack: plate(0.6, 0.12, [0.7, -0.2, 0.03], desk), scram: plate(0.34, 0.34, [0.95, 0.1, 0.03], desk) }
+  // everything that never moves and shares a paint is joined into one piece, which cuts hundreds of draw calls
+  scene.updateMatrixWorld(true)
+  const groups = new Map<string, THREE.Mesh[]>(), moves = (o: THREE.Object3D | null): boolean => !!o && (!!o.userData.live || moves(o.parent))
+  scene.traverse((o) => { if (o instanceof THREE.Mesh && o.visible && !pick.includes(o) && !Array.isArray(o.material) && !o.material.transparent && !(o.material instanceof THREE.ShaderMaterial) && !moves(o)) { const k = `${o.material.uuid} ${!!o.geometry.index} ${o.castShadow}`; groups.set(k, [...(groups.get(k) ?? []), o]) } })
+  for (const list of groups.values()) if (list.length > 1) {
+    const geo = mergeGeometries(list.map((o) => { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); return g }))
+    if (!geo) continue
+    const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; scene.add(m); for (const o of list) { o.geometry.dispose(); if (o.children.length) o.visible = false; else o.removeFromParent() }
+  }
+  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra }
 }

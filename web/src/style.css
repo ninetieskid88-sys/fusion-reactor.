@@ -1,4 +1,21 @@
-html,body{margin:0;height:100%;background:#040506;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-.sr{position:fixed;left:0;top:-300px}.sr:focus-within{left:12px;right:12px;top:12px;z-index:1;background:#111;padding:8px}.sr button{min-height:44px;font:16px system-ui}
+html,body{margin:0;height:100%;background:#040506;overflow:hidden;overscroll-behavior:none;color:#e8eef0;font:600 15px/1.2 "Barlow","Roboto","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;display:block}
+.sr{position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr:focus-within{width:auto;height:auto;right:0;clip-path:none;z-index:3;background:#111;padding:8px}.sr button{min-height:44px;font:16px system-ui}
 #status{position:fixed;left:-999px}#status.fail{inset:40% 20px auto;color:#eee;font:18px/1.5 system-ui;text-align:center}
+button{font:inherit;color:#dbe4e7;background:#141b1f;border:1px solid #2c373d;border-radius:7px;padding:0 4px;min-height:40px;touch-action:manipulation}
+button:active,button[aria-pressed=true]{background:#e4ebed;color:#0a0e10}button:focus-visible{outline:2px solid #8fd0ff;outline-offset:1px}
+.hot{background:#7a1f14;border-color:#b5402e;color:#fff}.hot.go{background:#8a5a10;border-color:#d1922c}
+#go,#do,#sticks{display:none}#gear{position:fixed;right:10px;top:10px;padding:0 12px;opacity:.55}#gear:hover,#gear:focus-visible{opacity:1}
+.phone #gear{display:none}.phone #go,.phone #do{display:grid;position:fixed;gap:4px;padding:4px;box-sizing:border-box;background:#080b0d}
+#hud{font-size:14px;line-height:1.25;align-self:center;text-align:center;overflow:hidden}#hud b{display:block;color:#ff7db1}#hud b.good{color:#7fe3a8}#hud b.warn{color:#ffb648}
+@media(orientation:landscape){.phone #go{left:0;top:0;bottom:0;width:158px;grid:repeat(5,1fr)/1fr 1fr;grid-auto-flow:column}.phone #do{right:0;top:0;bottom:0;width:92px;grid-template-rows:auto 1.5fr 1fr 1fr 1fr}.phone canvas{left:158px;width:calc(100% - 250px)}.phone #sticks{left:158px;right:92px;bottom:0}}
+@media(orientation:portrait){.phone #go{left:0;right:0;bottom:0;height:104px;grid:1fr 1fr/repeat(5,1fr)}.phone #do{left:0;right:0;bottom:104px;height:62px;grid-template-columns:1.5fr 1.3fr 1fr 1fr 1fr}.phone canvas{height:calc(100% - 166px)}.phone #sticks{left:0;right:0;bottom:166px}}
+.phone.flying #sticks{display:flex;position:fixed;justify-content:space-between;align-items:end;padding:8px 10px;pointer-events:none}
+#sticks>*{pointer-events:auto}.stick{position:relative;width:104px;height:104px;border-radius:50%;border:2px solid rgba(230,238,240,.4);background:rgba(8,12,14,.4);touch-action:none}
+.stick i{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(230,238,240,.75)}.stick span{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:13px}
+.lift{display:grid;grid-auto-flow:column;gap:8px}.lift button{width:64px;min-height:44px;touch-action:none;background:rgba(16,22,26,.8)}
+dialog{color:inherit;background:#0e1417;border:1px solid #33414a;border-radius:12px;padding:14px;width:min(560px,94vw);max-height:92dvh;box-sizing:border-box;overflow:auto}dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h2{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:20px}dialog small{color:#ffb648;font-size:15px;flex:1}dialog button{padding:0 14px;min-height:44px}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.presets button{padding:0 4px}
+.rows label{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) 86px;gap:10px;align-items:center;min-height:44px}.rows output{text-align:right;color:#a9b7bd}.rows .tick{grid-template-columns:1fr 28px}
+input{accent-color:#ff5c9d;width:100%;margin:0;height:24px}.full{width:100%;margin-top:8px}[hidden]{display:none!important}

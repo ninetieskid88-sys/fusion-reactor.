@@ -15,7 +15,7 @@ export class IonLayer {
   private pts: THREE.BufferAttribute; private hist: Float32Array[] = []; private seg: THREE.BufferAttribute; private segGeo = new THREE.BufferGeometry()
   readonly uniforms = { uPx: { value: 800 }, uEnergy: { value: 0 }, uKeV: { value: 32 } }
   constructor() {
-    const g = new THREE.BufferGeometry()
+    const g = (this.geo = new THREE.BufferGeometry())
     this.pts = new THREE.BufferAttribute(new Float32Array(COUNT * 4), 4).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('ion', this.pts); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3))
     const opt = { uniforms: this.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
@@ -32,7 +32,10 @@ export class IonLayer {
     this.worker.onmessage = (e: MessageEvent<IonFrame>) => this.receive(e.data)
     this.show(false)
   }
-  get points() { return this.pts.array as Float32Array }
+  get points() { return (this.pts.array as Float32Array).subarray(0, 4 * this.set.count) }
+  private count = COUNT; private geo!: THREE.BufferGeometry
+  /** Follow fewer or more test ions. Takes effect at once by restarting the same sample. */
+  setCount(n: number) { if (n === this.count) return; this.count = n; this.on = false; this.geo.setDrawRange(0, n) }
   private pending = 0; wanted = true; private done = 0; private since = 0
   show(on: boolean) { this.group.visible = on && this.wanted }
   /** Show the ions of one recorded sample after a given number of steps. Same seed and steps, same picture, live or replayed. */
@@ -40,12 +43,12 @@ export class IonLayer {
     if (!want) { if (this.on) { this.on = false; this.show(false) } return }
     const fresh = !this.on || want.set.seed !== this.set.seed
     if (fresh || (want.steps < this.done - 1 && !this.busy && now - this.since > 0.3)) { // new sample, or a rewind: start again from the seed
-      this.set = { ...want.set, count: COUNT }; if (fresh) this.show(false); this.sample++; this.since = now; this.hist = []; this.uniforms.uKeV.value = want.set.keV
+      this.set = { ...want.set, count: this.count }; if (fresh) this.show(false); this.sample++; this.since = now; this.hist = []; this.uniforms.uKeV.value = want.set.keV
       this.done = 1; this.pending++; this.busy = true; this.on = true; this.worker.postMessage({ setup: this.set, steps: 1 })
     } else if (!this.busy && want.steps > this.done) { const n = Math.min(want.steps - this.done, 400); this.done += n; this.busy = true; this.pending++; this.worker.postMessage({ steps: n }) }
   }
   private receive(f: IonFrame) {
-    if (--this.pending > 0) return // an older sample, already replaced
+    if (--this.pending > 0 || f.points.length !== 4 * this.set.count) return // an older sample, already replaced
     this.busy = false; this.show(this.on); this.alive = f.alive; this.seconds = f.seconds
     ;(this.pts.array as Float32Array).set(f.points); this.pts.needsUpdate = true
     for (let s = 0; s < f.steps; s++) this.hist.push(f.trail.subarray(s * TRAILS * 3, (s + 1) * TRAILS * 3))
