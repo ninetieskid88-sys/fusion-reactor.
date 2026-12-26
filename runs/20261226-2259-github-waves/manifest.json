@@ -1,0 +1,246 @@
+{
+ "id": "20261226-2259-github-waves",
+ "date": "2026-12-26T22:59:31+00:00",
+ "where": "github",
+ "question": "A1",
+ "stage": 4,
+ "note": "Turbulence re-test, declared beforehand. Same marks, more ions, and the exact heat answer fixed.",
+ "title": "Do big ion orbits average out turbulence?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "waves",
+ "size": "full",
+ "seed": 2010,
+ "git_commit": "efbbd38eac423e04811f7bb8410b5c7e42ea4e7c",
+ "uncommitted": false,
+ "minutes": 233.0,
+ "ions": 6174816,
+ "parameters": {
+  "ratios": [
+   0.1,
+   0.3,
+   1.0,
+   3.0,
+   10.0
+  ],
+  "strengths": [
+   0.3,
+   1.0,
+   3.0,
+   18.0
+  ],
+  "waves": 64,
+  "drift": 0.02
+ },
+ "units": "1 / gyrofrequency, eddy size",
+ "assumptions": [
+  "Made-up random electric waves, the same whatever the ions do",
+  "Uniform magnetic field, waves across it only",
+  "Waves of many sizes, spread as a bell curve",
+  "Every ion meets its own random waves"
+ ],
+ "not_modelled": [
+  "electrons",
+  "waves the plasma makes itself",
+  "collisions",
+  "the reactor's field shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "W1",
+   "name": "Weak waves match exact theory",
+   "ok": true,
+   "result": "-0.1% at orbit 0, -0.5% at orbit 1, -0.4% at orbit 5, and 0.00% left where theory says none"
+  },
+  {
+   "id": "W2",
+   "name": "So do hot ions in mixed waves",
+   "ok": true,
+   "result": "-0.1% ions at orbit 1, -0.0% heat at orbit 1, +0.2% ions at orbit 5, +0.3% heat at orbit 5"
+  },
+  {
+   "id": "W3",
+   "name": "Steady waves add no energy",
+   "ok": true,
+   "result": "1.03% of the wave size"
+  },
+  {
+   "id": "W4",
+   "name": "Strong waves behave as published",
+   "ok": true,
+   "result": "0.85 at orbit 0.75 (published 0.85), 0.38 at orbit 3 (published 0.37), 0.21 at orbit 10 (published 0.20)"
+  },
+  {
+   "id": "W5",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "half step -0.7% at 0.1, half step +0.5% at 10, double waves +0.4% at 0.1, double waves -1.6% at 10"
+  },
+  {
+   "id": "W6",
+   "name": "The spread is steady",
+   "ok": true,
+   "result": "late rate changes by at most 6.1%"
+  },
+  {
+   "id": "W7",
+   "name": "No waves, no spread",
+   "ok": true,
+   "result": "3e-11 of normal"
+  },
+  {
+   "id": "W8",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "at most 2.3%"
+  }
+ ],
+ "numbers": {
+  "a1": "supports",
+  "finding": "Going from small orbits to big ones (0.1 to 10 wavelengths) cut the heat leak 57.6 times, give or take 1.1. The mark was 10 to support the idea, 2 to kill it: supports. Weaker waves: 84.7 times. Stronger waves: 29 times. Very strong: 9.8 times. These waves were made up, so this does not show that a reactor works.",
+  "falls": {
+   "0.3": [
+    84.69480780000544,
+    1.9937367981092329
+   ],
+   "1.0": [
+    57.64948594017665,
+    1.14775187337907
+   ],
+   "3.0": [
+    29.036668354164153,
+    0.38536150683025294
+   ],
+   "18.0": [
+    9.798821460538779,
+    0.1897400370453167
+   ]
+  },
+  "one_size": [
+   76.30144749868896,
+   3.085995838343091
+  ],
+  "faster": [
+   56.931535285255514,
+   2.5342918639086673
+  ],
+  "curves": {
+   "0.3": {
+    "0.0": [
+     1.0,
+     0.013681933956330428
+    ],
+    "0.1": [
+     0.4524447606013978,
+     0.0034220568354575813
+    ],
+    "0.3": [
+     0.18036728235921481,
+     0.0017864480974180692
+    ],
+    "1.0": [
+     0.05301955459541847,
+     0.000667126031674469
+    ],
+    "3.0": [
+     0.01766093754723184,
+     0.00029168358184361007
+    ],
+    "10.0": [
+     0.005342060184725619,
+     0.00011908566028104142
+    ]
+   },
+   "1.0": {
+    "0.0": [
+     1.0,
+     0.013177633730930461
+    ],
+    "0.1": [
+     0.5496840312485088,
+     0.004165418172929453
+    ],
+    "0.3": [
+     0.25274760814114144,
+     0.0021586820471202377
+    ],
+    "1.0": [
+     0.08397060839857728,
+     0.0008576478890300244
+    ],
+    "3.0": [
+     0.030632854356008134,
+     0.00035180421562833875
+    ],
+    "10.0": [
+     0.00953493378620792,
+     0.0001755438826428447
+    ]
+   },
+   "3.0": {
+    "0.0": [
+     1.0,
+     0.013595704165599406
+    ],
+    "0.1": [
+     0.7480809762319603,
+     0.006601279036464417
+    ],
+    "0.3": [
+     0.42001362510671325,
+     0.003611793994538532
+    ],
+    "1.0": [
+     0.18191253504962257,
+     0.0015739466998572302
+    ],
+    "3.0": [
+     0.07579016448453414,
+     0.0006877881426871128
+    ],
+    "10.0": [
+     0.025763319920437015,
+     0.0002553897108961784
+    ]
+   },
+   "18.0": {
+    "0.0": [
+     1.0,
+     0.022824542693884266
+    ],
+    "0.1": [
+     0.8390163724099222,
+     0.013511324544410324
+    ],
+    "0.3": [
+     0.5669015876789711,
+     0.006832686162802081
+    ],
+    "1.0": [
+     0.32321128759586176,
+     0.004057854999769152
+    ],
+    "3.0": [
+     0.17872012013425323,
+     0.0020606108653941357
+    ],
+    "10.0": [
+     0.08562421264524088,
+     0.0009206733677238237
+    ]
+   }
+  },
+  "strong": {
+   "0.75": 0.8473111927328743,
+   "3.0": 0.376900232645182,
+   "10.0": 0.2107521955257198
+  }
+ },
+ "finding": "Going from small orbits to big ones (0.1 to 10 wavelengths) cut the heat leak 57.6 times, give or take 1.1. The mark was 10 to support the idea, 2 to kill it: supports. Weaker waves: 84.7 times. Stronger waves: 29 times. Very strong: 9.8 times. These waves were made up, so this does not show that a reactor works.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": []
+ }
+}
