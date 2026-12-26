@@ -3,6 +3,8 @@ import { PRESETS } from '../physics/power'
 import { PLASMA } from '../view/reactor'
 import type { IonLayer } from '../view/ionLayer'
 import { LIMITS, power, showKnob, time, toDial, fromDial, verdictText, type Knob, type Plant } from './plant'
+import { COLD_K, quenchTemp } from '../physics/hazards'
+import { pascals } from './startup'
 import type { Robot } from './robot'
 import type { View } from './recorder'
 type G = CanvasRenderingContext2D
@@ -43,7 +45,7 @@ export class IonStats {
 export function drawStrip(g: G, w: number, h: number, pl: Plant, view: View) {
   g.fillStyle = '#06090a'; g.fillRect(0, 0, w, h)
   const r = view.plasma ? view.r?.now : undefined, net = r ? power(r.net) : ['0.00', 'W'], [st, sub] = view.live || !view.shot || pl.note || !view.plasma ? pl.status : ['Replay', 'T+ ' + time(view.r!.t).join(' ')]
-  const cells: [string, string, string, string][] = [['Net electricity', net[0], net[1], !r ? '#5b676d' : r.net > 0 ? GOOD : BAD], ['Temperature', r ? (r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `keV, ${(r.T * 11.604).toFixed(r.T < 1 ? 1 : 0)} million °C` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
+  const cold = !view.plasma && (pl.next || pl.warming), warm = pl.magnetT > 25, cells: [string, string, string, string][] = cold ? [['Vacuum', pascals(pl.pressure).split(' ')[0], pascals(pl.pressure).split(' ')[1] + ', needs 10⁻⁴ Pa', pl.pressure > 1e-4 ? ICE : GOOD], ['Magnets', pl.magnetT.toFixed(0), pl.warming ? `K, quench at ${quenchTemp(pl.field).toFixed(0)} K` : 'K, needs 25 K', pl.warming ? BAD : warm ? ICE : GOOD], ['Power bank', (pl.charge * 100).toFixed(0), '% charged', pl.charge < 1 ? ICE : GOOD]] : [['Net electricity', net[0], net[1], !r ? '#5b676d' : r.net > 0 ? GOOD : BAD], ['Temperature', r ? (r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `keV, ${(r.T * 11.604).toFixed(r.T < 1 ? 1 : 0)} million °C` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
   const cw = 370
   cells.forEach(([n, v, u, c], i) => { const x = i * cw + 26; if (i) { g.fillStyle = LINE; g.fillRect(i * cw, 26, 3, h - 52) } put(g, n, x, 66, 42, DIM, 'left', 600, cw - 40); put(g, v, x, 218, 150, c, 'left', 500, cw - 44); put(g, u, x, 288, 40, DIM, 'left', 600, cw - 40) })
   g.fillStyle = LINE; g.fillRect(3 * cw, 26, 3, h - 52); put(g, view.shot ? `Shot ${view.shot.id}` : 'No shots yet', 3 * cw + 26, 66, 42, DIM); put(g, st, 3 * cw + 26, 196, 92, pl.note ? AMBER : pl.running ? HOT : pl.next ? AMBER : GOOD, 'left', 600, w - 3 * cw - 46); put(g, sub, 3 * cw + 26, 288, 40, DIM)
@@ -52,12 +54,20 @@ const ROWS: [Knob | 'fuel', string][] = [['length', 'Plasma length'], ['beta', '
 export class ShotTablet {
   tab = 0
   draw(g: G, w: number, h: number, pl: Plant, view: View) {
-    g.fillStyle = BG; g.fillRect(0, 0, w, h); tabs(g, ['Set up', 'Power', 'Result'], this.tab, w)
+    g.fillStyle = BG; g.fillRect(0, 0, w, h); tabs(g, ['Set up', 'Power', 'Result', 'Limits'], this.tab, w)
     if (this.tab === 0) {
       PRESETS.forEach((p, i) => key(g, p.name, 24 + i * 196, 118, 188, 72, i === pl.preset, pl.running))
       ROWS.forEach(([k, n], i) => { const y = 208 + i * 74; put(g, n, 34, y + 46, 40, DIM); put(g, k === 'fuel' ? pl.set.fuel : showKnob(k, pl.set[k]), 730, y + 47, 48, INK, 'right'); key(g, '−', 760, y, 112, 64, false, pl.running); key(g, '+', 884, y, 112, 64, false, pl.running) })
       const e = pl.expected; put(g, 'Expected', 34, 632, 36, DIM); put(g, e ? `${verdictText(e)[0]}${e.verdict === 'net' ? ', +' + power(e.now.net).join(' ') : ''}` : 'Working it out', 210, 633, 44, e ? (e.verdict === 'net' ? GOOD : e.verdict === 'held' ? INK : AMBER) : DIM, 'left', 600, w - 240)
       if (e) put(g, `needs ${time(e.first.tauNeeded).join(' ') || 'more heating'} of heat hold, gets ${time(e.first.tau).join(' ')}`, 210, 674, 32, DIM, 'left', 600, w - 240)
+      return
+    }
+    if (this.tab === 3) {
+      const r = pl.running ? pl.shot?.now : undefined, q = quenchTemp(pl.field), rows: [string, string, number, string][] = [
+        ['Coil strain', `${pl.field.toFixed(1)} T`, pl.strain, 'bursts at 100%'], ['Magnet heat', `${pl.magnetT.toFixed(0)} K of ${q.toFixed(0)} K`, pl.field > 0.5 ? (pl.magnetT - COLD_K) / Math.max(q - COLD_K, 1) : 0, 'quenches at 100%'],
+        ['Wall heat', `${pl.hurt.T.toFixed(0)} K`, pl.hurt.heatShare, 'melts at 100%'], ['Plasma pressure', `beta ${(r?.beta ?? 0).toFixed(2)}`, r?.beta ?? 0, 'breaks out at 100%'] ]
+      put(g, pl.unlocked ? 'Safety limits are OFF' : 'Safety limits are on', 34, 162, 44, pl.unlocked ? BAD : GOOD)
+      rows.forEach(([n, v, f, what], i) => { const y = 190 + i * 122, c = f > 0.9 ? BAD : f > 0.7 ? AMBER : GOOD; put(g, n, 34, y + 40, 40); put(g, v, 400, y + 40, 40, DIM); put(g, `${(Math.min(f, 9.99) * 100).toFixed(0)}%`, w - 40, y + 42, 50, c, 'right'); g.fillStyle = LINE; g.fillRect(34, y + 58, w - 74, 20); g.fillStyle = c; g.fillRect(34, y + 58, (w - 74) * Math.min(1, Math.max(0, f)), 20); g.fillStyle = BAD; g.fillRect(34 + (w - 74) * 0.9, y + 54, 4, 28); put(g, what, 34, y + 106, 28, DIM) })
       return
     }
     const s = view.shot, rr = view.r
@@ -74,26 +84,29 @@ export class ShotTablet {
     }
   }
   tap(u: number, v: number, w: number, h: number, pl: Plant) {
-    const t = tabAt(3, u, v); if (t >= 0) { this.tab = t; return } if (this.tab) return
+    const t = tabAt(4, u, v); if (t >= 0) { this.tab = t; return } if (this.tab) return
     const x = u * w, y = v * h
     if (y > 112 && y < 196) { const i = Math.floor((x - 20) / 196); if (i >= 0 && i < 5) pl.load(i); return }
     const r = Math.floor((y - 204) / 74); if (r < 0 || r > 4 || x < 754) return
     const d = x > 878 ? 1 : -1, k = ROWS[r][0]; if (k === 'fuel') pl.fuel(d); else { void LIMITS; pl.change(k, fromDial(k, toDial(k, pl.set[k]) + d * (k === 'beta' ? 0.0526316 : 0.04))) }
   }
 }
-const MAP = { x: 40, y: 200, w: 940, h: 196 }, CAMSPOT = [[0, 0.93], [-1.42, 0.74], [2.95, 0.5], [0.3, 1.4]]
-const mx = (x: number) => MAP.x + MAP.w * (x / 9.6 + 0.5), mz = (z: number) => MAP.y + MAP.h * (z / 2.5 + 0.45)
+const MAP = { x: 24, y: 512, w: 616, h: 158 }, CAMSPOT = [[0, 0.93], [-1.42, 0.74], [2.95, 0.5], [0.3, 1.4]]
+const mx = (x: number) => MAP.x + MAP.w * (x / 9.6 + 0.5), mz = (z: number) => MAP.y + MAP.h * (z / 2.95 + 0.4)
+/** Where the live camera picture sits on the tablet, in tablet pixels. */
+export const VIDEO = { x: 24, y: 112, w: 616, h: 385 }
 export class RobotTablet {
   tab = 0; chart = 0
   draw(g: G, w: number, h: number, r: Robot, active: number, ions: IonLayer, st: IonStats, weight: number) {
     g.fillStyle = BG; g.fillRect(0, 0, w, h); tabs(g, ['Robot', 'Ions'], this.tab, w)
     if (this.tab === 0) {
-      put(g, active === 4 ? 'You have control' : 'Holding position', 34, 166, 44, active === 4 ? GOOD : DIM); put(g, 'tap a number for that camera', w - 40, 164, 34, DIM, 'right')
-      g.strokeStyle = '#4a575e'; g.lineWidth = 5; g.beginPath(); g.roundRect(mx(-4.5), mz(-1), mx(4.5) - mx(-4.5), mz(1) - mz(-1), 34); g.stroke()
-      if (ions.on) { g.fillStyle = 'rgba(255,92,157,.32)'; g.strokeStyle = HOT; g.lineWidth = 4; g.beginPath(); g.ellipse(mx(0), mz(0), mx(PLASMA.half) - mx(0), mz(PLASMA.radius) - mz(0), 0, 0, 7); g.fill(); g.stroke() }
-      CAMSPOT.forEach(([x, z], i) => { g.fillStyle = i === active ? INK : '#26323a'; g.beginPath(); g.arc(mx(x), mz(z), 27, 0, 7); g.fill(); put(g, String(i + 1), mx(x), mz(z) + 13, 37, i === active ? '#0b0f11' : INK, 'center') })
-      g.save(); g.translate(mx(r.pos.x), mz(r.pos.z)); g.rotate(-r.yaw); g.fillStyle = 'rgba(255,182,72,.25)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-52, -86); g.lineTo(52, -86); g.fill(); g.fillStyle = AMBER; g.beginPath(); g.moveTo(0, -30); g.lineTo(21, 20); g.lineTo(-21, 20); g.fill(); g.restore()
-      const { plasma, wall } = r.gaps(); ([['To plasma', plasma, ions.on], ['To wall', wall, true], ['Along axis', r.pos.x * r.cm, true]] as const).forEach(([n, v, ok], i) => { const x = 40 + i * 325; put(g, n, x, 502, 42, DIM); put(g, ok ? (Math.abs(v) >= 99.5 ? v.toFixed(0) : v.toFixed(1)) : 'none', x, 612, 108, i === 0 && ok && plasma < 0.45 * wall ? AMBER : INK, 'left', 500); put(g, ok ? 'cm' : '', x, 660, 40, DIM) })
+      g.fillStyle = '#000'; g.fillRect(VIDEO.x, VIDEO.y, VIDEO.w, VIDEO.h) // the live picture is laid over this
+      g.strokeStyle = '#4a575e'; g.lineWidth = 4; g.beginPath(); g.roundRect(mx(-4.5), mz(-1), mx(4.5) - mx(-4.5), mz(1) - mz(-1), 24); g.stroke()
+      if (ions.on) { g.fillStyle = 'rgba(255,92,157,.32)'; g.strokeStyle = HOT; g.lineWidth = 3; g.beginPath(); g.ellipse(mx(0), mz(0), mx(PLASMA.half) - mx(0), mz(PLASMA.radius) - mz(0), 0, 0, 7); g.fill(); g.stroke() }
+      CAMSPOT.forEach(([x, z], i) => { g.fillStyle = i === active ? INK : '#26323a'; g.beginPath(); g.arc(mx(x), mz(z), 21, 0, 7); g.fill(); put(g, String(i + 1), mx(x), mz(z) + 11, 30, i === active ? '#0b0f11' : INK, 'center') })
+      g.save(); g.translate(mx(r.pos.x), mz(r.pos.z)); g.rotate(-r.yaw); g.fillStyle = 'rgba(255,182,72,.25)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-40, -66); g.lineTo(40, -66); g.fill(); g.fillStyle = AMBER; g.beginPath(); g.moveTo(0, -22); g.lineTo(16, 15); g.lineTo(-16, 15); g.fill(); g.restore()
+      const { plasma, wall } = r.gaps(); ([['To plasma', plasma, ions.on], ['To wall', wall, true], ['Along axis', r.pos.x * r.cm, true]] as const).forEach(([n, v, ok], i) => { const y = 112 + i * 130; put(g, n, 668, y + 32, 36, DIM); put(g, ok ? (Math.abs(v) >= 99.5 ? v.toFixed(0) : v.toFixed(1)) + ' cm' : 'none', 668, y + 100, 68, i === 0 && ok && plasma < 0.45 * wall ? AMBER : INK, 'left', 500, 330) })
+      put(g, active === 4 ? 'You have control' : `Showing camera ${active + 1}`, 668, 556, 36, active === 4 ? GOOD : AMBER, 'left', 600, 330); put(g, active === 4 ? 'Tap a number to' : 'Move a stick to', 668, 604, 30, DIM); put(g, active === 4 ? 'see that camera' : 'fly the robot', 668, 642, 30, DIM)
       return
     }
     if (!ions.on) { put(g, 'No plasma', w / 2, 360, 64, INK, 'center'); put(g, 'Ions appear when you fire a shot', w / 2, 420, 42, DIM, 'center'); return }
@@ -110,5 +123,5 @@ export class RobotTablet {
     put(g, `1 dot = ${sci(weight)} real ions, sampled at ${ions.set.keV.toPrecision(3)} keV`, 34, 256, 34, DIM)
   }
   /** Returns a camera number when the tap was on the map, otherwise -1. */
-  tap(u: number, v: number, w: number, h: number) { const t = tabAt(2, u, v); if (t >= 0) { this.tab = t; return -1 } if (this.tab) { this.chart = (this.chart + 1) % 3; return -1 } return CAMSPOT.findIndex(([x, z]) => Math.hypot(u * w - mx(x), v * h - mz(z)) < 48) }
+  tap(u: number, v: number, w: number, h: number) { const t = tabAt(2, u, v); if (t >= 0) { this.tab = t; return -1 } if (this.tab) { this.chart = (this.chart + 1) % 3; return -1 } return CAMSPOT.findIndex(([x, z]) => Math.hypot(u * w - mx(x), v * h - mz(z)) < 36) }
 }

@@ -1,4 +1,5 @@
 // The experiment monitor: every number, the graphs, the shot history and the replay controls.
+import { drawStart } from './startup'
 import { PRESETS } from '../physics/power'
 import { power, showKnob, slowed, time, verdictText, type Plant } from './plant'
 import { NAMES, learn } from '../research/learn'
@@ -16,6 +17,8 @@ const word = (s: ShotRecord) => ({ fizzle: 'Heat leak', radiative: 'Radiative', 
 const tone = (s: ShotRecord) => (s.verdict === 'net' ? GOOD : s.verdict === 'held' || s.verdict === 'scram' || s.verdict === 'running' ? INK : AMBER)
 
 export class ExperimentMonitor {
+  /** Showing the start-up board until a shot is picked or fired. */
+  boot = false
   private hits: Hit[] = []; scroll = 0; page: 'shots' | 'research' = 'shots'; from = 0; big: (typeof PAGES)[number][0] = 'now'; graph = 0; private k = 1; private sure = 0
   private put(g: G, s: string, x: number, y: number, px: number, c = INK, a: CanvasTextAlign = 'left', w = 600, max?: number) { g.font = `${w} ${px}px ${F}`; g.textAlign = a; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(s, x, y, max) }
   private key(g: G, id: string, s: string, x: number, y: number, w: number, h: number, on = false, off = false) {
@@ -70,6 +73,10 @@ export class ExperimentMonitor {
     void plant
   }
   draw(g: G, w: number, h: number, a: Archive, v: View, plant: Plant, R: Research) {
+    this.drawFull(g, w, h, a, v, plant, R)
+    if (this.boot && this.page === 'shots') { this.hits = this.hits.filter((q) => q.x < SX - 20); drawStart(g, SX + 6, 14, w - SX - 24, h - 28, plant) }
+  }
+  private drawFull(g: G, w: number, h: number, a: Archive, v: View, plant: Plant, R: Research) {
     this.k = 1; this.hits = []; g.fillStyle = BG; g.fillRect(0, 0, w, h)
     if (this.page === 'research') { this.research(g, w, h, a, plant, R); return }
     // history
@@ -77,7 +84,7 @@ export class ExperimentMonitor {
     if (a.running) this.key(g, 'live', `Live: shot ${a.live!.id}`, 24, 88, SX - 48, 62, v.live); else this.key(g, 'suggest', 'Suggest next shot', 24, 88, SX - 48, 62)
     let top = 164; if (plant.idea && !a.running) { const q = plant.set, tall = 72 + 30 * Math.min(5, Math.ceil(plant.idea.length / 31)); g.fillStyle = '#1d2a22'; g.beginPath(); g.roundRect(24, 160, SX - 48, tall, 10); g.fill(); this.put(g, `${showKnob('B', q.B)}, ${showKnob('radius', q.radius)}, ${showKnob('T0', q.T0)}`, 42, 202, 32, GOOD, 'left', 600, SX - 84); this.wrap(g, plant.idea, 42, 236, SX - 84, 24, 5); top = 170 + tall }
     const rows = Math.floor((h - 92 - top) / 96), list = [...a.shots].reverse(); this.scroll = Math.max(0, Math.min(this.scroll, list.length - rows))
-    if (!list.length && !a.running) { this.put(g, 'Nothing fired yet.', 28, 150, 32, DIM); this.put(g, 'Every shot is saved here.', 28, 192, 32, DIM) }
+    if (!list.length && !a.running) { this.put(g, 'Nothing fired yet.', 28, 200, 32, DIM); this.put(g, 'Every shot is saved here.', 28, 242, 32, DIM) }
     list.slice(this.scroll, this.scroll + rows).forEach((s, i) => {
       const y = top + i * 96, on = s === a.picked; g.fillStyle = on ? '#24323a' : PANEL; g.beginPath(); g.roundRect(24, y, SX - 48, 88, 10); g.fill(); this.hits.push({ x: 24, y, w: SX - 48, h: 88, id: 'pick:' + s.id })
       this.put(g, `${s.id}`, 42, y + 56, 40, on ? INK : DIM, 'left', 600, 60); this.put(g, s.name + (s.star ? '  ★' : ''), 112, y + 38, 30, INK, 'left', 600, 300)
@@ -128,6 +135,7 @@ export class ExperimentMonitor {
     PAGES.forEach(([id, n], i) => this.key(g, 'big:' + id, id === 'papers' && R.claims.length ? n + ' !' : n, 6 + i * 132, 6, 126, 50, this.big === id))
     const card = (x: number, y: number, W: number, H: number) => { g.fillStyle = PANEL; g.beginPath(); g.roundRect(x, y, W, H, 9); g.fill() }, s = v.shot, r = v.r
     const none = (t: string) => this.wrap(g, t, 24, 130, w - 48, 34, 5, DIM)
+    if (this.boot) { drawStart(g, 4, 62, w - 8, h - 66, plant); g.restore(); return }
     if (this.big === 'now') {
       if (!s || !r) none('No shots yet. Pick a preset under Set up, press Start up, then Fire.')
       else {
@@ -189,6 +197,7 @@ export class ExperimentMonitor {
     if (id !== 'delete') this.sure = 0
     if (id.startsWith('big:')) this.big = id.slice(4) as typeof this.big
     if (id === 'graph') this.graph++
+    if (id.startsWith('pick:') || id.startsWith('big:') || id === 'research') this.boot = false
     if (id.startsWith('pick:')) { this.big = this.big === 'list' ? 'now' : this.big; const s = a.shots.find((q) => q.id === +id.slice(5)); if (s) a.pick(s) }
     switch (id) {
       case 'live': a.goLive(); break

@@ -1,17 +1,17 @@
 [
- {"id":"01","view":"room","say":"Welcome to the control room. I'll show you around, and then we'll fire your first shot together. It takes about three minutes, and you can stop me at any time."},
+ {"id":"01","view":"room","say":"Welcome to the control room. I'll show you around, and then we'll fire your first shot together. It takes about four minutes, and you can stop me at any time."},
  {"id":"02","view":"reactor","ring":"reactor","say":"This is the inside of the reactor. Once a shot is running, every dot is a simulated particle, moving exactly where the physics puts it. The pink glow is artwork, to help you see the shape."},
  {"id":"03","view":"window","ring":"pane","say":"Look to your left. This is the big glass window, looking into the very same reactor."},
  {"id":"04","view":"knobs","ring":"knobs","say":"These four knobs are the heart of the experiment. Field is the strength of the magnets. Radius is the size of the plasma. Heating is the power you put in. And turbulence is how badly the heat leaks out. That last one is the great unknown. Drag a knob up or down to turn it."},
  {"id":"05","view":"setup","ring":"setup","say":"If you'd rather not start from scratch, this tablet has five ready made experiments. We'll use Honest try, a small machine with realistic heat leakage."},
  {"id":"06","view":"switches","ring":"switches","say":"Five switches wake the machine up. Pumps, cryo, bank, gas, and heaters. They have to go on in the right order, because cold magnets come before strong ones."},
- {"id":"07","view":"keys","ring":"quick","wait":"ready","say":"For today, let's take the shortcut. Press the highlighted button, and it will switch everything on for you."},
+ {"id":"07","view":"start","ring":"quick","wait":"ready","say":"Or let the machine do it for you. Press the highlighted button, and listen. It takes about a minute. A real reactor takes days. Press it again if you'd rather skip the wait."},
  {"id":"08","view":"keys","ring":"fire","wait":"fired","say":"Everything is ready. When you are, press the highlighted button to fire."},
  {"id":"09","view":"reactor","ring":"reactor","wait":"over","say":"There it goes. Time is slowed right down, so you can watch. The plasma starts at over a hundred million degrees, but the heat is pouring out far faster than we can put it in."},
  {"id":"10","view":"alarms","ring":"alarms","say":"And it's gone. These lights tell you what went wrong. Heat leak means exactly that. Press acknowledge to stop them flashing."},
  {"id":"11","view":"data","ring":"data","say":"Every experiment is saved here, with all its numbers and graphs. You can play it back, pause it, rewind it, and the whole room will replay that shot."},
  {"id":"12","view":"data","ring":"data","say":"After each shot, it works out how fast the heat leaked, and uses that to predict the next one. Press suggest next shot, and it will choose the settings for you."},
- {"id":"13","view":"robot","ring":"robot","say":"This tablet controls the little inspection robot. You can fly it around inside the reactor, even while a shot is running."},
- {"id":"14","view":"scram","ring":"scram","say":"And this is the big red one. Scram shuts everything down safely. Lift the cover, then press it."},
+ {"id":"13","view":"robot","ring":"robot","say":"This is the little inspection robot. You can see what it sees, and where it is. Move either stick to fly it, even while a shot is running."},
+ {"id":"14","view":"scram","ring":"scram","say":"And this is the big red one. Scram shuts everything down safely. Lift the cover, then press it. If something goes badly wrong, you'll hear about it."},
  {"id":"15","view":"room","say":"That's the tour. If you'd like to see it make more power than it uses, choose The dream, and fire again. Just remember, that one assumes almost no heat leaks out, and nobody knows how to do that yet. Good luck."}
 ]

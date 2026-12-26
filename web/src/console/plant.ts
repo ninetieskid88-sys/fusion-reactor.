@@ -1,15 +1,24 @@
 // The machine behind the panel: switches, interlocks, field ramp, shots, alarms.
-// tag: simplified. Switches act at once and the magnet follows its knob in slowed time.
+// tag: simplified. The start-up runs in the real order with the waiting shortened. In a shot the magnet follows its knob in slowed time.
 import { PRESETS, rates, formationDensity, type Params } from '../physics/power'
-import { LIMITS, fromDial, toDial, type Knob } from '../physics/limits'
-export { LIMITS, fromDial, toDial, type Knob }
+import { LIMITS, type Knob } from '../physics/limits'
+export { LIMITS, type Knob }
 import SimWorker from '../physics/sim.worker?worker&inline'
 import type { Ask, Reply, Snap } from '../physics/sim.worker'
 import { expect, learn, nextIdea, type Guess } from '../research/learn'
 import type { RealRecord } from '../research/records'
+import { COLD_K, GLASS_PA, Wall, blast, gasPush, heliumGas, oxygen, coilStrain, BREACH, kgTNT, magnetEnergy, quenchTemp } from '../physics/hazards'
+import { pascals } from './startup'
 import { VERSION, append, type Archive, type ShotRecord } from './recorder'
 export type Switch = 'pumps' | 'cryo' | 'bank' | 'gas' | 'heaters'
-export type Alarm = 'leak' | 'xray' | 'beta' | 'wall' | 'out' | 'lock' | 'hypo' | 'net'
+// With the safety limits off, field and heating go far past what the machine is built for. The learner never uses these.
+const OVER: Partial<Record<Knob, number>> = { B: 45, heat: 5e9 }; let unlocked = false
+export const range = (k: Knob): [number, number, boolean] => (unlocked && OVER[k] ? [LIMITS[k][0], OVER[k], LIMITS[k][2]] : LIMITS[k])
+export const toDial = (k: Knob, v: number) => { const [a, b, l] = range(k); return Math.min(1, Math.max(0, l ? Math.log(v / a) / Math.log(b / a) : (v - a) / (b - a))) }
+export const fromDial = (k: Knob, f: number) => { const [a, b, l] = range(k); f = Math.min(1, Math.max(0, f)); return l ? a * (b / a) ** f : a + (b - a) * f }
+export type Stage = 'over' | 'safe' | 'strain' | 'final' | 'hot' | 'explode' | 'pumps' | 'cryo' | 'bank' | 'field' | 'ready' | 'warming' | 'saved' | 'quench' | 'melt' | 'clear' | 'scram'
+export interface Emergency { id: 'quench' | 'melt' | 'explode'; title: string; why: string; todo: string; age: number; silenced: boolean; glass: boolean; oxygen: number; air: number }
+export type Alarm = 'coil' | 'hot' | 'cold' | 'quench' | 'melt' | 'evac' | 'leak' | 'xray' | 'beta' | 'wall' | 'out' | 'lock' | 'hypo' | 'net'
 const sig = (v: number) => (v >= 99.95 ? v.toFixed(0) : v >= 9.995 ? v.toFixed(1) : v.toFixed(2))
 export function power(w: number): [string, string] { const a = Math.abs(w), [k, u] = a >= 999.5e9 ? [1e12, 'TW'] : a >= 999.5e6 ? [1e9, 'GW'] : a >= 999.5e3 ? [1e6, 'MW'] : a >= 999.5 ? [1e3, 'kW'] : [1, 'W']; return [(w < 0 ? '−' : '') + sig(a / (k as number)), u as string] }
 export function time(s: number): [string, string] { return !Number.isFinite(s) ? ['∞', ''] : s >= 0.9995 ? [sig(s), 's'] : s >= 0.9995e-3 ? [sig(s * 1e3), 'ms'] : s >= 0.9995e-6 ? [sig(s * 1e6), 'µs'] : [sig(s * 1e9), 'ns'] }
@@ -19,6 +28,11 @@ const LIVE: Knob[] = ['B', 'heat']
 
 export class Plant {
   set: Params = { ...PRESETS[0].p }; preset = 0; sw: Record<Switch, boolean> = { pumps: false, cryo: false, bank: false, gas: false, heaters: false }
+  /** Vessel pressure (Pa), magnet temperature (K), power bank and fuel gas (0 to 1). */
+  pressure = 1e5; magnetT = 293; charge = 0; gas = 0; auto = false; emergency: Emergency | null = null; hurt = new Wall(); onstage?: (s: Stage) => void; private settled = false; private warned = false; private wasReady = false; private stage = 0; private wallT = 0
+  /** Metal giving way: 1 is the end. */
+  tear = 0; get unlocked() { return unlocked } get strain() { return coilStrain(this.field) }
+  override() { unlocked = !unlocked; if (!unlocked) for (const k of ['B', 'heat'] as const) if (this.set[k] > LIMITS[k][1]) this.change(k, LIMITS[k][1]); this.onstage?.(unlocked ? 'over' : 'safe') }
   field = 0; shot: Snap | null = null; running = false; clock = 0; expected: Snap | null = null; note = ''
   lit = new Map<Alarm, 'new' | 'seen'>(); onstart?: () => void; onend?: (s: Snap) => void; private rec: ShotRecord | null = null; paused = false; boost = 1; idea = ''; private guess: Guess | null = null; private seen = new Set<string>()
   onwin?: (big: boolean) => void; win: { title: string; sub: string } | null = null; records: () => RealRecord[] = () => []
@@ -29,10 +43,17 @@ export class Plant {
   get hypothetical() { return this.set.turbulence < 0.1 }
   say(s: string) { this.note = s; this.noteAge = 4 }
   /** The next thing the operator has to do, or '' when ready to fire. */
-  get next() { const s = this.sw; return !s.pumps ? 'Pumps on' : !s.cryo ? 'Cryo on' : !s.bank ? 'Bank on' : Math.abs(this.field / this.set.B - 1) > 0.01 ? 'Field rising' : !s.gas ? 'Gas on' : '' }
+  get next() {
+    const s = this.sw
+    if (!this.auto) { if (!s.pumps) return 'Pumps on'; if (!s.cryo) return 'Cryo on'; if (!s.bank) return 'Bank on'; if (!s.gas) return 'Gas on' }
+    return this.magnetT > 25 && this.pressure < (s.cryo ? 1 : 1e-4) ? 'Cooling magnets' : this.pressure > 1e-4 ? 'Pumping down' : this.charge < 1 ? 'Charging bank' : Math.abs(this.field / this.set.B - 1) > 0.01 ? 'Field rising' : this.gas < 1 ? 'Filling gas' : ''
+  }
+  /** The number behind the step in progress. */
+  get progress() { const n = this.next; return n === 'Pumping down' ? pascals(this.pressure) : n === 'Cooling magnets' ? `${this.magnetT.toFixed(0)} K` : n === 'Charging bank' ? `${(this.charge * 100).toFixed(0)}%` : n === 'Field rising' ? `${this.field.toFixed(1)} T` : n === 'Filling gas' ? `${(this.gas * 100).toFixed(0)}%` : 'next step' }
+  get warming() { return !this.sw.cryo && this.field > 0.5 && this.magnetT < quenchTemp(this.field) }
   change(k: Knob, v: number) {
     if (this.running && !LIVE.includes(k)) { this.say('Locked in shot'); return }
-    const [a, b] = LIMITS[k]; this.set = { ...this.set, [k]: Math.min(b, Math.max(a, v)) }; this.preset = -1; if (!this.running) { this.idea = ''; this.foresee() }
+    const [a, b] = range(k); this.set = { ...this.set, [k]: Math.min(b, Math.max(a, v)) }; this.preset = -1; if (!this.running) { this.idea = ''; this.foresee() }
   }
   fuel(d: number) { if (this.running) { this.say('Locked in shot'); return } const F = ['D-T', 'D-D', 'D-He3'] as const; this.set = { ...this.set, fuel: F[(F.indexOf(this.set.fuel) + d + 3) % 3] }; this.preset = -1; this.foresee() }
   /** Load the most useful next shot, worked out from every past experiment. */
@@ -45,23 +66,26 @@ export class Plant {
   load(i: number) { if (this.running) { this.say('Locked in shot'); return } this.set = { ...PRESETS[i].p }; this.preset = i; this.idea = ''; this.foresee() }
   toggle(s: Switch) {
     const on = (this.sw[s] = !this.sw[s])
-    if (!on && s === 'cryo') this.sw.bank = false // warm magnets cannot hold field
+    this.auto = this.auto && on
     if (!on && s === 'pumps' && this.running) { this.say('Vacuum lost'); this.scram() }
     if (on && s === 'bank' && !this.sw.cryo) { this.sw.bank = false; this.refuse('Cryo on first') }
     if (on && s === 'gas' && !this.sw.pumps) { this.sw.gas = false; this.refuse('Pumps on first') }
   }
   private refuse(why: string) { this.lit.set('lock', 'new'); this.say(why) }
   /** Everything off, so a start-up can be shown from the beginning. */
-  standDown() { if (!this.running) { this.sw = { pumps: false, cryo: false, bank: false, gas: false, heaters: false }; this.field = 0 } }
-  quickStart() { this.sw = { pumps: true, cryo: true, bank: true, gas: true, heaters: true }; this.field = this.set.B; this.lit.delete('lock') }
+  standDown() { if (!this.running) { this.sw = { pumps: false, cryo: false, bank: false, gas: false, heaters: false }; this.field = 0; this.pressure = 1e5; this.magnetT = 293; this.charge = this.gas = this.stage = 0; this.settled = this.wasReady = this.auto = false } }
+  /** First press runs the start-up in order. A second press skips the wait. */
+  startUp() { if (this.running || !this.next || this.emergency) return; if (this.auto) this.quickStart(); else { this.auto = true; this.stage = 0; this.lit.delete('lock') } }
+  quickStart() { this.sw = { pumps: true, cryo: true, bank: true, gas: true, heaters: true }; this.pressure = 1e-6; this.magnetT = COLD_K; this.charge = this.gas = 1; this.field = this.set.B; this.lit.delete('lock') }
   fire() {
     if (this.running) { this.say('Shot running'); return }
-    if (this.next) { this.refuse(this.next + ' first'); return }
-    this.lit.clear(); this.scramming = false; this.wall = 0; this.clock = 0; this.rec = null; this.running = true; this.busy = true; this.paused = false; this.boost = 1; this.win = null; this.idea = ''; this.seen.clear(); this.guess = this.foretell({ ...this.set })
+    if (this.emergency) { this.refuse('Evacuate first'); return }
+    if (this.next) { this.refuse(this.next.endsWith(' on') ? this.next + ' first' : this.next); return }
+    this.lit.clear(); this.scramming = false; this.wall = 0; this.clock = 0; this.rec = null; this.running = true; this.busy = true; this.paused = false; this.boost = 1; this.win = null; this.idea = ''; this.seen.clear(); this.guess = this.foretell({ ...this.set }); this.hurt = new Wall(); this.wallT = 0
     this.ask({ id: 'start', p: { ...this.set, heat: this.sw.heaters ? this.set.heat : 0 } })
   }
-  scram() { this.sw.heaters = false; this.paused = false; if (this.running) this.scramming = true; else this.sw.bank = false }
-  ack() { for (const k of this.lit.keys()) this.lit.set(k, 'seen'); if (!this.running) this.lit.clear() }
+  scram() { if (this.running ? !this.scramming : this.sw.bank) this.onstage?.('scram'); this.auto = false; this.sw.heaters = false; this.paused = false; if (this.running) this.scramming = true; else this.sw.bank = false }
+  ack() { if (this.emergency) this.emergency.silenced = true; for (const k of this.lit.keys()) this.lit.set(k, 'seen'); if (!this.running && !this.emergency) this.lit.clear() }
   private hear(r: Reply) {
     if (r.id === 'preview') { this.expected = r.s; return }
     const start = !this.rec, x = r.s; this.busy = false; this.shot = x
@@ -80,8 +104,11 @@ export class Plant {
     for (const [k, v] of Object.entries(on) as [Alarm, boolean][]) if (v && !this.lit.has(k)) { this.lit.set(k, k === 'net' || k === 'hypo' ? 'seen' : 'new'); if (k !== 'hypo') rec.events.push({ w: this.clock, label: { leak: 'heat leak', xray: 'X-ray loss', beta: 'beta limit', wall: 'wall load over limit', net: 'net power' }[k as 'leak'] }) } else if (!v && k === 'net') this.lit.delete(k)
     if (r.s.ending !== 'steady') this.boost = 1
     this.milestones(r.s, rec)
+    const area = 2 * Math.PI * p.radius * p.length; this.hurt.heat(n.wallLoad, x.t - this.wallT); this.wallT = x.t; if (x.ending === 'beta') this.hurt.burst(n.W / area)
+    if (this.hurt.melted > 5e-5 && !this.lit.has('melt')) { this.lit.set('melt', 'new'); rec.events.push({ w: this.clock, label: `wall melted, ${(this.hurt.melted * 1000).toPrecision(2)} mm` }) }
     const dead = r.s.ending !== 'running' && r.s.ending !== 'steady', faded = r.s.ending === 'steady' && r.s.verdict !== 'net' && r.s.verdict !== 'held'
     if (this.running && (dead || faded)) { this.running = false; this.lit.set('out', 'new'); rec.events.push({ w: this.clock, label: 'plasma out' }); this.archive.finish(); if (this.scramming) { this.sw.bank = false; this.scramming = false } this.onend?.(r.s) }
+    if (this.hurt.melted > BREACH && !this.emergency) this.breach()
   }
   /** Each milestone counts once a shot, and only while the plasma is truly being held. */
   private milestones(x: Snap, rec: ShotRecord) {
@@ -93,17 +120,59 @@ export class Plant {
   }
   step(dt: number) {
     if ((this.noteAge -= dt) < 0) this.note = ''
+    this.machine(dt)
     // a SCRAM holds the field until the plasma has cooled, then ramps it down
-    const goal = this.sw.bank && this.sw.cryo ? this.set.B : 0, d = goal - this.field, rate = 7 * dt; this.field += Math.sign(d) * Math.min(Math.abs(d), rate)
+    const goal = this.sw.bank && this.charge >= 1 ? this.set.B : 0, d = goal - this.field, rate = (this.emergency?.id === 'quench' ? 16 : d < 0 ? 7 : this.field > 33 ? 0.4 : this.field > 20 ? 1.2 : this.settled ? 7 : Math.min(this.set.B, 20) / 10) * dt; // past its rating the supply struggles, so there is time to heed the warnings
+    this.field += Math.sign(d) * Math.min(Math.abs(d), rate)
     if (!this.running || this.paused) return
     this.wall = Math.min(this.wall + dt, 0.25); if (this.rec) this.clock += dt
-    if (!this.busy) { this.busy = true; this.ask({ id: 'advance', wall: this.wall, B: this.field, heat: this.sw.heaters ? this.set.heat : 0, scram: this.scramming, boost: this.boost }); this.wall = 0 }
+    if (!this.busy) { this.busy = true; this.ask({ id: 'advance', wall: this.wall, B: Math.max(this.field, 0.05), heat: this.sw.heaters ? this.set.heat : 0, scram: this.scramming, boost: this.boost }); this.wall = 0 }
   }
+  /** Pumps, cooling, bank and gas, and what happens if they fail. */
+  private machine(dt: number) {
+    const s = this.sw, lp = Math.log10(this.pressure), T0 = this.magnetT, tell = (n: number, k: Stage) => { if (this.auto && this.stage < n) { this.stage = n; this.onstage?.(k) } }
+    if (this.auto) { // the sequencer throws each switch when the machine is ready for it
+      s.pumps = true; tell(1, 'pumps'); if (this.pressure < 1) { s.cryo = true; tell(2, 'cryo') } if (s.cryo && this.magnetT <= 25) { s.bank = true; tell(3, 'bank') } if (s.bank && this.charge >= 1) { s.gas = true; tell(4, 'field') } if (s.gas && this.gas > 0) s.heaters = true
+    }
+    this.pressure = 10 ** Math.min(5, Math.max(-6, lp + (s.pumps ? -0.55 : 0.08) * dt))
+    if (s.cryo && (this.pressure < 1 || T0 < 292)) this.magnetT = Math.max(COLD_K, T0 - dt * ((T0 - COLD_K) / 6.5 + 1)); else if (!s.cryo) this.magnetT = Math.min(293, T0 + dt * 4)
+    this.charge = Math.min(1, Math.max(0, this.charge + (s.bank && T0 <= 25 ? dt / 16 : s.bank ? 0 : -dt / 5))); if (!s.bank) this.settled = false
+    const up = this.charge >= 1 && Math.abs(this.field / this.set.B - 1) < 0.01; this.gas = Math.min(1, Math.max(0, this.gas + (s.gas ? (up ? dt / 3 : 0) : -dt)))
+    const ready = !this.next; if (ready && !this.wasReady) { this.settled = true; this.auto = false; if (!this.running) this.onstage?.('ready') } this.wasReady = ready || (this.wasReady && this.settled)
+    // cooling lost with the field up: the coils warm until they stop superconducting
+    if (this.warming) { if (!this.lit.has('cold')) { this.lit.set('cold', 'new'); this.onstage?.('warming') } }
+    else if (this.lit.has('cold') && !this.emergency) { this.lit.delete('cold'); if (s.cryo && this.field > 0.5) this.onstage?.('saved') }
+    if (this.field > 0.5 && this.magnetT >= quenchTemp(this.field) && !this.emergency) {
+      const J = magnetEnergy(this.field, this.set.radius, this.set.length), B = this.field; s.bank = s.heaters = s.gas = false; this.charge = 0; this.magnetT = 95; this.rec?.events.push({ w: this.clock, label: 'magnet quench' }); this.lit.set('quench', 'new')
+      this.alarm({ id: 'quench', title: 'Magnet quench', why: `The coils warmed past ${quenchTemp(B).toFixed(0)} K and stopped superconducting. ${power(J).join(' ').replace('W', 'J')} of stored energy, like ${kgTNT(J).toPrecision(2)} kg of TNT, is boiling off the coolant.`, todo: 'Helium pushes out the air you breathe. On a real site everyone leaves.' }, J)
+    }
+    // too much field: the coils stretch, and past nine tenths of their strength they start to tear
+    const pull = this.strain; if (pull > 0.7 && !this.emergency) { if (!this.lit.has('coil')) { this.lit.set('coil', 'new'); this.onstage?.('strain') } } else if (pull < 0.65 && !this.emergency) { this.lit.delete('coil'); this.warned = false }
+    if (pull > 0.9) { if (!this.warned && !this.emergency) { this.warned = true; this.lit.set('coil', 'new'); this.onstage?.('final') } this.tear += dt * (pull >= 1 ? 2 : (pull - 0.9) * 1.25) } else this.tear = Math.max(0, this.tear - dt * 0.2)
+    if (this.tear >= 1 && !this.emergency) {
+      const J = magnetEnergy(this.field, this.set.radius, this.set.length), B = this.field; this.scram(); Object.assign(s, { pumps: false, cryo: false, bank: false, gas: false, heaters: false }); this.field = this.charge = this.gas = this.tear = 0; this.magnetT = 293; this.pressure = 1e5; this.rec?.events.push({ w: this.clock, label: 'magnet exploded' })
+      this.alarm({ id: 'explode', title: 'Magnet explosion', why: `At ${B.toFixed(1)} T the field pushed outward with ${((B * B) / (8e-7 * Math.PI) / 1e5).toFixed(0)} times the pressure of the air, more than the steel could hold. It released ${power(J).join(' ').replace('W', 'J')}, like ${kgTNT(J).toPrecision(2)} kg of TNT.`, todo: 'This was the magnet, not the fuel. A fusion reactor cannot go off like a bomb.' }, J, true)
+    }
+    if (this.running && this.hurt.heatShare > 0.7 && this.shot!.now.wallLoad > 8e6 && !this.lit.has('hot')) { this.lit.set('hot', 'new'); this.onstage?.('hot') }
+    const e = this.emergency; if (e) { e.age += dt; e.air += (e.oxygen - e.air) * (1 - Math.exp(-dt / 7)); if (e.silenced && !this.running && this.field < 0.1 && e.age > 6) { this.emergency = null; this.lit.clear(); this.onstage?.('clear') } }
+  }
+  private breach() {
+    const p = this.set, micro = p.fuel === 'D-T' ? formationDensity(p) * Math.PI * p.radius ** 2 * p.length * 0.5 * 3.016 * 1.6605e-27 * 1e9 : 0
+    this.scram(); Object.assign(this.sw, { pumps: false, gas: false, bank: false }); this.auto = false; this.pressure = 1e5
+    this.alarm({ id: 'melt', title: 'Wall melt', why: `The plasma's heat melted about ${(this.hurt.melted * 1000).toPrecision(2)} mm of tungsten. The cooling pipes behind it have likely split.${micro ? ` ${micro >= 1e5 ? (micro / 1e6).toPrecision(2) + ' grams' : micro.toPrecision(2) + ' micrograms'} of radioactive tritium, the fuel in that shot, can escape.` : ''}`, todo: 'Air is in the vessel and the dust is radioactive. On a real site everyone leaves.' })
+  }
+  private alarm(e: Omit<Emergency, 'age' | 'silenced' | 'glass' | 'oxygen' | 'air'>, J = 0, bang = false) {
+    // does the window hold? Gas pressure in the hall, plus the blast if there was one. Behind sound glass a tenth of the gas still finds its way in.
+    const push = gasPush(J) + (bang ? blast(J) : 0), glass = push > GLASS_PA, o2 = oxygen(heliumGas(J) * (glass ? 0.5 : 0.1)); if (J > 0) e.why += glass ? ` The window took ${(push / 1000).toFixed(0)} kPa and broke.` : ` The window took ${(push / 1000).toPrecision(2)} kPa and held.`
+    this.auto = false; this.emergency = { ...e, age: 0, silenced: false, glass, oxygen: o2, air: 20.9 }; this.lit.set('evac', 'new'); this.onstage?.(e.id) }
   /** Short state for the readout strip: word, then detail. */
   get status(): [string, string] {
+    if (!this.emergency && this.strain > 0.7) return [this.strain > 0.9 ? 'Coils tearing' : 'Coil strain', `${(this.strain * 100).toFixed(0)}% of breaking strength`]
+    if (this.emergency) return ['Evacuate', this.emergency.title.toLowerCase()]
     if (this.note) return [this.note, '']
+    if (this.warming) return ['Cooling lost', `${this.magnetT.toFixed(0)} K, quench at ${quenchTemp(this.field).toFixed(0)} K`]
     if (this.running && this.shot) return this.scramming ? ['SCRAM', 'cooling down'] : this.shot.ending === 'steady' ? ['Steady', 'T+ ' + time(this.shot.t).join(' ')] : ['Burning', 'T+ ' + time(this.shot.t).join(' ')]
-    return this.next ? [this.next, 'next step'] : ['Ready', 'press Fire']
+    return this.next ? [this.next, this.progress] : ['Ready', 'press Fire']
   }
 }
 export function verdictText(s: Pick<Snap, 'verdict' | 'first' | 'now'>): [string, string] {

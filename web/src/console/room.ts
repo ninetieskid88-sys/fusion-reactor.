@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { rng } from '../view/reactor'
+import { VIDEO } from './displays'
 
 const FONT = '"Barlow Condensed","Roboto Condensed","DIN Alternate","Arial Narrow",Arial,sans-serif'
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void
@@ -124,11 +125,11 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   const exp = display(1.1, 0.6875, 1600, 1000, [0, 0, -0.005], wing); pick.push(exp.mesh)
   const strip = display(0.775, 0.17, 1500, 330, [0, 0, 0.008], fascia)
   const alarms = new Map<string, (on: boolean) => void>()
-  ;[['leak', 'HEAT LEAK', 'r'], ['xray', 'X-RAY LOSS', 'r'], ['beta', 'BETA LIMIT', 'r'], ['wall', 'WALL LOAD', 'r'], ['out', 'PLASMA OUT', 'a'], ['lock', 'INTERLOCK', 'a'], ['hypo', 'HYPOTHETICAL', 'a'], ['net', 'NET POWER', 'g']].forEach(([id, a, col], i) => {
-    const x = 0.58 + (i % 4) * 0.17, y = 0.048 - (i >> 2) * 0.094, c = { r: '#ff4a36', a: '#ffb02e', g: '#5fe08f' }[col]!
+  ;[['leak', 'HEAT LEAK', 'a'], ['xray', 'X-RAY LOSS', 'a'], ['beta', 'BETA LIMIT', 'r'], ['wall', 'WALL LOAD', 'a'], ['out', 'PLASMA OUT', 'a'], ['lock', 'INTERLOCK', 'a'], ['hypo', 'HYPOTHETICAL', 'a'], ['net', 'NET POWER', 'g'], ['cold', 'COOLING LOST', 'r'], ['coil', 'COIL STRAIN', 'r'], ['melt', 'WALL MELT', 'r'], ['evac', 'EVACUATE', 'r']].forEach(([id, a, col], i) => {
+    const x = 0.58 + (i % 4) * 0.17, y = 0.066 - (i >> 2) * 0.066, c = { r: '#ff4a36', a: '#ffb02e', g: '#5fe08f' }[col]!
     const face = (on: boolean): Draw => (g, w, h) => { g.fillStyle = on ? c : '#0d1113'; g.fillRect(0, 0, w, h); g.fillStyle = on ? '#0a0505' : '#7d8a90'; g.font = `700 50px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a, w / 2, h / 2 + 2, w - 20) }
-    const t = canvasTex(302, 150, face(false)); let was = false
-    add(box(0.163, 0.087, 0.012, 0.004), M.black, [x, y, 0.005], fascia); const tileFace = add(new THREE.PlaneGeometry(0.151, 0.075), new THREE.MeshStandardMaterial({ map: t.t, emissiveMap: t.t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }), [x, y, 0.0115], fascia); tileFace.userData.act = 'ack'; pick.push(tileFace)
+    const t = canvasTex(302, 104, face(false)); let was = false
+    add(box(0.163, 0.061, 0.012, 0.004), M.black, [x, y, 0.005], fascia); const tileFace = add(new THREE.PlaneGeometry(0.151, 0.052), new THREE.MeshStandardMaterial({ map: t.t, emissiveMap: t.t, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3 }), [x, y, 0.0115], fascia); tileFace.userData.act = 'ack'; pick.push(tileFace)
     alarms.set(id, (on) => { if (on !== was) { was = on; t.redraw(face(on)) } })
   })
 
@@ -169,9 +170,9 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     return { group, x: 0, y: 0 }
   }
   const sticks = { fly: makeStick(-0.2, 'FLY', 'W A S D', 'fly'), look: makeStick(0.2, 'LOOK', 'ARROWS', 'look') }
-  button('quick', ['QUICK START'], -0.695, -0.2, 0.16, 0.06, 0xffd27a); button('fire', ['FIRE'], -0.5, -0.2, 0.16, 0.06, 0xff6a4a)
+  button('quick', ['START UP'], -0.695, -0.2, 0.16, 0.06, 0xffd27a); button('fire', ['FIRE'], -0.5, -0.2, 0.16, 0.06, 0xff6a4a)
   button('ack', ['ACK ALARMS'], 0.505, -0.2, 0.16, 0.06, 0xffd27a); button('test', ['LAMP TEST'], 0.7, -0.2, 0.16, 0.06, 0xcfe6ff); button('sound', ['SOUND'], 0.895, -0.2, 0.16, 0.06, 0x7fe3a8)
-  button('window', ['LOOK LEFT'], -1.0, -0.225, 0.2, 0.05, 0xff9cc4)
+  button('override', ['LIMITS OFF'], -1.0, -0.155, 0.2, 0.042, 0xff5a40); button('window', ['LOOK LEFT'], -1.0, -0.225, 0.2, 0.05, 0xff9cc4)
   button('up', ['UP'], 0, -0.055, 0.085, 0.045, 0xcfe6ff); button('down', ['DOWN'], 0, -0.135, 0.085, 0.045, 0xcfe6ff)
 
   // SCRAM, under its flip cover
@@ -224,9 +225,11 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   add(lathe([[R0, -0.3], [R0, 0.05], [R0 + 0.012, 0.062], [R0 + 0.03, 0.062], [R0 + 0.036, 0.09], [R0 + 0.05, 0.1], [R0 + 0.21, 0.1], [R0 + 0.225, 0.085], [R0 + 0.225, -0.02]]), flangeMat, [0, 0, 0], side)
   add(lathe([[R0 + 0.001, -0.1], [R0 - 0.018, -0.1], [R0 - 0.018, -0.07], [R0 + 0.001, -0.07]]), M.rubber, [0, 0, 0], side)
   for (let i = 0; i < 28; i++) { const a = ((i + 0.5) / 28) * 6.2832, q = R0 + 0.13, c = Math.cos(a) * q, d = Math.sin(a) * q; add(new THREE.CylinderGeometry(0.034, 0.034, 0.008, 28), M.steel, [c, d, 0.104], side, [Math.PI / 2, 0, 0]); add(new THREE.CylinderGeometry(0.026, 0.026, 0.028, 6), M.steel, [c, d, 0.12], side, [Math.PI / 2, a * 3, 0]); add(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 16), M.steel, [c, d, 0.125], side, [Math.PI / 2, 0, 0]) }
-  const paneMat = new THREE.ShaderMaterial({ uniforms: { view: { value: blank }, uRes: { value: new THREE.Vector2(1, 1) }, uGlow: { value: new THREE.Color(0, 0, 0) } }, vertexShader: SCREEN_V, fragmentShader: `uniform sampler2D view;uniform vec2 uRes;uniform vec3 uGlow;varying vec2 vUv;varying vec3 vW,vN;
+  const paneMat = new THREE.ShaderMaterial({ uniforms: { view: { value: blank }, uRes: { value: new THREE.Vector2(1, 1) }, uGlow: { value: new THREE.Color(0, 0, 0) }, uCrack: { value: 0 }, uHole: { value: 0 }, uSmoke: { value: 0 }, uHot: { value: 0 }, uTime: { value: 0 } }, vertexShader: SCREEN_V, fragmentShader: `uniform sampler2D view;uniform vec2 uRes;uniform vec3 uGlow;uniform float uCrack,uHole,uSmoke,uHot,uTime;varying vec2 vUv;varying vec3 vW,vN;
     float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     float scratch(vec2 p){float s=0.;for(int i=0;i<9;i++){float f=float(i);float a=h(vec2(f,3.))*6.28;vec2 c=vec2(h(vec2(f,1.)),h(vec2(f,2.)))*1.4-.7,d=vec2(cos(a),sin(a)),q=p-c;float t=clamp(dot(q,d),-.18,.18)*step(.0,1.);s+=smoothstep(.0016,0.,length(q-d*t))*(.3+.7*h(vec2(f,5.)));}return s;}
+    // cracks spreading from one hit: a web of cells in angle and distance
+    float web(vec2 c,out float id){vec2 q=c-vec2(.25,-.12);float r=length(q);vec2 p=vec2((atan(q.y,q.x)/6.2832+.5)*13.,log(r+.06)*2.4+9.);vec2 g=floor(p),f=p-g;float a=9.,b=9.;id=0.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y)),k=vec2(mod(g.x+o.x,13.),g.y+o.y),d=o+vec2(h(k),h(k+7.7))-f;float l=dot(d,d);if(l<a){b=a;a=l;id=h(k+3.1)+.55*k.y-3.6;}else if(l<b)b=l;}return smoothstep(.055,0.,sqrt(b)-sqrt(a));}
     void main(){
       vec2 c=(vUv-.5)*2.;float r=length(c);vec2 e=c/max(r,1e-3);
       float bev=smoothstep(.93,1.,r);vec2 uv=gl_FragCoord.xy/uRes;
@@ -237,6 +240,10 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
       float strip=smoothstep(.05,0.,abs(R.y-.5))*smoothstep(.75,.2,abs(R.z+.35))+.6*smoothstep(.04,0.,abs(R.y-.58))*smoothstep(.7,.2,abs(R.z+.3));
       v+=fr*(vec3(.8,.88,1.)*strip*1.6+vec3(.03,.035,.045));
       v+=scratch(c)*(uGlow*.22+.03);
+      float s=.5+.25*sin(uTime*.7+c.x*3.+2.*sin(c.y*2.+uTime*.4))+.25*sin(uTime*1.1-c.y*4.+c.x*2.);
+      vec3 smoke=mix(vec3(.30,.33,.35)*(.5+.6*s),mix(vec3(.04,.035,.03),vec3(.6,.18,.05),smoothstep(.3,-1.,c.y)*(.45+.55*s)),uHot);
+      v=mix(v,smoke,uSmoke*(.7+.2*s));
+      if(uCrack>0.){float id,w=web(c,id);v+=w*uCrack*vec3(.5,.52,.5);float gone=uHole*step(id,1.15);v=mix(v,smoke*1.1,gone);v+=uHole*(1.-step(id,1.15))*vec3(.03,.04,.035);}
       gl_FragColor=vec4(v,1.);}` })
   const pane = new THREE.Mesh(new THREE.CircleGeometry(R0, 128), paneMat); pane.position.z = -0.07; side.add(pane); pick.push(pane)
   const spill = new THREE.SpotLight(0xff5a9a, 0, 6, 1.25, 0.6, 1.6); spill.position.set(WIN.x - 0.25, WIN.y, WIN.z); spill.target.position.set(0.6, 0.7, -0.1); scene.add(spill, spill.target)
@@ -249,9 +256,17 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   for (const s of [-1, 1]) { const l = new THREE.PointLight(0xff8ab8, 0.14, 2.5, 1.8); extra.push(l); l.position.set(s * 0.92, 1.5, -0.6); scene.add(l) }
   const rim = new THREE.PointLight(0x7fa8ff, 5, 7, 1.8); rim.position.set(2.6, 2.6, -1.1); scene.add(rim)
   for (const d of tabs) pick.push(d.mesh)
+  // the live picture on the robot tablet
+  const rovMat = new THREE.ShaderMaterial({ vertexShader: SCREEN_V, fragmentShader: SCREEN_F, uniforms: { feed: { value: blank }, over: { value: blank }, uTime: { value: 0 }, uBreak: { value: 0 }, uNoise: { value: 0.04 }, uLines: { value: 260 }, uDim: { value: 1 } } })
+  const rov = new THREE.Mesh(new THREE.PlaneGeometry((0.35 * VIDEO.w) / 1020, (0.236 * VIDEO.h) / 690), rovMat); rov.position.set(0.35 * ((VIDEO.x + VIDEO.w / 2) / 1020 - 0.5), 0.236 * (0.5 - (VIDEO.y + VIDEO.h / 2) / 690), 0.0012); tabs[1].mesh.add(rov)
+  // warning beacons, and dust hanging in the lamplight
+  const beacon = new THREE.PointLight(0xff1a0c, 0, 9, 1.3); beacon.position.set(0, 2.5, 0.1); scene.add(beacon)
+  const domes = [-1.32, 1.32].map((x) => { const m = new THREE.MeshStandardMaterial({ color: 0x3a0604, emissive: 0xff2010, emissiveIntensity: 0, roughness: 0.25 }), o = new THREE.Mesh(new THREE.SphereGeometry(0.055, 24, 12, 0, 6.3, 0, 1.6), m); o.userData.live = true; o.scale.y = 1.5; o.position.set(x, 2.2, -1.2); add(new THREE.CylinderGeometry(0.066, 0.072, 0.035, 24), M.black, [x, 2.185, -1.2]); add(box(0.03, 0.03, 0.5), M.dark, [x, 2.165, -1.45]); scene.add(o); return m })
+  const spots = new Float32Array(150 * 3).map((_, i) => (i % 3 === 0 ? (rand() - 0.5) * 2.6 : i % 3 === 1 ? 0.95 + rand() * 1.5 : -0.8 + rand() * 1.1))
+  const dust = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3)), new THREE.PointsMaterial({ color: 0xffe6c4, size: 0.0035, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(dust)
   // zoom targets: invisible plates over each part of the panel
   const plate = (w: number, h: number, p: number[], parent: THREE.Object3D) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial()); o.position.set(p[0], p[1], p[2]); o.visible = false; o.userData.section = true; parent.add(o); return o }
-  const sections: Record<string, THREE.Mesh> = { reactor: main.mesh, data: exp.mesh, setup: tabs[0].mesh, robot: tabs[1].mesh, strip: strip.mesh, knobs: plate(0.45, 0.2, [-1.036, 0.186, 0.03], desk), switches: plate(0.44, 0.17, [-1.032, -0.045, 0.03], desk),
+  const sections: Record<string, THREE.Mesh> = { reactor: main.mesh, data: exp.mesh, setup: tabs[0].mesh, robot: tabs[1].mesh, strip: strip.mesh, knobs: plate(0.45, 0.2, [-1.036, 0.186, 0.03], desk), switches: plate(0.44, 0.23, [-1.032, -0.075, 0.03], desk),
     keys: plate(0.42, 0.12, [-0.597, -0.2, 0.03], desk), gauges: plate(0.76, 0.2, [-0.86, 0, 0.02], fascia), alarms: plate(0.7, 0.2, [0.835, 0, 0.02], fascia), fly: plate(0.74, 0.55, [0, 0.01, 0.03], desk), ack: plate(0.6, 0.12, [0.7, -0.2, 0.03], desk), scram: plate(0.34, 0.34, [0.95, 0.1, 0.03], desk) }
   // everything that never moves and shares a paint is joined into one piece, which cuts hundreds of draw calls
   scene.updateMatrixWorld(true)
@@ -262,5 +277,5 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     if (!geo) continue
     const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; scene.add(m); for (const o of list) { o.geometry.dispose(); if (o.children.length) o.visible = false; else o.removeFromParent() }
   }
-  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra }
+  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra, rov, beacon, domes, dust, lamps: { key, rim, flood } }
 }

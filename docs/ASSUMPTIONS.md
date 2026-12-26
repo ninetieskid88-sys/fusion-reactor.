@@ -35,3 +35,23 @@ Everything here is evidence **Level 0 (toy)**. Nothing in it shows that a small 
 
 - Every room sound is made in code (`web/src/console/sound.ts`). Hum, roar and alarm loudness follow the live model or the replay, but nothing you hear is a measurement. A real plasma cannot be heard from a control room.
 - The guide's voice is computer generated with Kokoro-82M (Apache 2.0 licence), voice `af_heart`. The words are in `web/src/guide/script.json` and the clips in `web/src/guide/voice/`. If a line is changed, its clip must be recorded again.
+
+## Start-up and failures (`web/src/physics/hazards.ts`, `web/src/console/plant.ts`)
+
+| What | How it is done | Tag |
+|---|---|---|
+| Start-up order | Vacuum, then cooling, then power bank, field and gas, as on a real superconducting machine. Hours to weeks are squeezed into about a minute, and "Start up" again skips it. | simplified |
+| Vacuum and cooling curves | Shaped to look right. Not a pump or cryogenic model. | simplified |
+| Energy in the magnet | B²/2µ₀ times the volume inside the coils (3.75 plasma radii, as drawn). | physics |
+| Coil strain | Hoop pull from B²/2µ₀ on a coil half as thick as its radius, against 1,000 MPa for cold steel. Real coils are built up in layers, so the true limit differs. Breaks at about 35 T. | simplified |
+| Quench | Coils stop superconducting at 77 K minus 1.5 K per tesla. A straight line standing in for real tape data. | simplified, estimate |
+| Wall heating | Heat soaking into thick tungsten, with water cooling limiting the steady case. Melting depth from the energy to heat and melt it. All heat is spread evenly over the area at the plasma edge, which a real machine would not do. A burst plasma lands in 1 ms. | simplified |
+| Helium released | 3% of the magnet's energy boils liquid helium, up to 2 tonnes on site, 6 m³ of gas per kg. Share and stock are guesses. | estimate |
+| Blast | Sadovsky's formula at 3 m, with a tenth of the magnet's energy as blast. | estimate |
+| Window | Breaks at 150 kPa. Hall 2,000 m³, control room 160 m³. A tenth of the gas seeps in if it holds, half if it breaks. | estimate |
+| Oxygen | Well-mixed room, 20.9% to start. 19.5% is the usual workplace safety limit. | physics on estimated gas |
+| Tritium released | Half the fuel ions in that shot. Fuel stored elsewhere on site is not counted. | physics |
+| Smoke, shards, fog, beacons, shaking, flicker, sounds | For show. | visual only |
+
+A fusion reactor cannot explode like a bomb: the fuel in it is tiny and the reaction stops by itself. The damage shown comes from the magnet and the plasma's heat.
+The announcer is a blend of two Kokoro-82M voices (`bf_emma`, `bf_lily`). It does not copy any real person.
