@@ -2,6 +2,37 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 26 December 2026: do big ion orbits average out turbulence? The re-test
+**Phase 4, question A1, second run, on four GitHub computers. Result: passed, 8 of 8 checks. A1: supported, for made-up waves.**
+
+- **Prediction:** the same W1 to W8 and A1 rule as the first run. The changes (a corrected theory sum and more ions) were declared before it ran. The first run failed 3 of 8 and stays in this log.
+- **Settings:** 6.2 million simulated ions, new random numbers, 233 computer-minutes. Saved in `runs/20261226-2259-github-waves`.
+- **Evidence level:** 1.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| W1 weak waves of one size | 2%, under 1% left | 0.1%, 0.5%, 0.4% low, 0.00% left | Pass |
+| W2 hot ions in mixed waves | 2% | Ions 0.1% low and 0.2% high. Heat 0.0% and 0.3% high | Pass |
+| W3 steady waves | 2% | 1.03% | Pass |
+| W4 against published simulations | One fifth | 0.85, 0.38, 0.21 against 0.85, 0.37, 0.20 | Pass |
+| W5 finer settings | 5% | At most 1.6% | Pass |
+| W6 the spread is steady | 10% | At most 6.1% | Pass |
+| W7 no waves | A ten-thousandth | 3e-11 | Pass |
+| W8 give or take from luck | 3% | At most 2.3% | Pass |
+
+How much the heat leak falls when orbits grow from 0.1 to 10 wavelengths (10 supports, under 2 kills):
+
+| Wave strength | Fall | |
+|---|---|---|
+| 0.3 | 85 times | |
+| **1, the main case** | **57.6 times, give or take 1.1** | **Supports** |
+| 3 | 29 times | |
+| 18 | 9.8 times | Just under the mark: partial, as we predicted |
+
+**What it means.** If the swirls are smaller than the orbits, the ions largely ignore them. In very strong turbulence the help is much weaker.
+
+**The catch, and it is a big one.** The win needs waves about ten times smaller than an orbit. In The dream an ion's orbit is about 6 mm, so that means swirls well under a millimetre. We chose the waves. A real plasma chooses its own, and in most machines the ion-scale ones are bigger than the orbit, where our curve gives little help. That is question A3, and this run says nothing about it. Electrons are A2, below.
+
 ## 26 December 2026: do electrons leak the heat anyway?
 **Stage 5, question A2. An estimate from published measurements, not a simulation. Result: electrons kill both designs at their present size, by the rule set beforehand. The range is very wide.**
 
