@@ -2,6 +2,32 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 26 December 2026: the re-test, with time steps 4 times finer
+**Phase 2, second run, on GitHub's computer. Result: passed, 6 of 6. It was a narrow pass.**
+
+- **Prediction:** P3b in PREDICTIONS.md, declared before the run. P1, P2, P4, P5 and P6 ran again too.
+- **Settings:** 6.3 million simulated ions in all, new random seeds, 102 minutes. Saved on the `cloud-results` branch in `runs/20261226-0807-github-collisions`.
+- **Evidence level:** 1, reproduces known physics.
+
+| Test | First run | Re-test | |
+|---|---|---|---|
+| P1 one ion circles correctly | 0.03% out | 0.03% out | Pass |
+| P2 energy and momentum kept | 4e-14 and 0.09% | 4e-14 and 0.07% | Pass |
+| P3b leakage at x = 5 | 5.3% low | 4.9% low, give or take 0.8% | Pass, only just |
+| P3b leakage at x = 10 | 2.6% low | 1.7% low | Pass |
+| P3b leakage at x = 20 | 1.7% low | 0.8% low | Pass |
+| P3b leakage at x = 40 | 1.8% low | 0.3% low | Pass |
+| P4 a second method agrees | 3.6% low | 2.7% low, give or take 1.4% | Pass |
+| P5 finer settings agree | Moves 2.2% | Moves 1.5% | Pass |
+| P6 no leak with collisions off | 0.00% | 0.00% | Pass |
+
+**What it means.** The simulator reproduces the known heat leak from ions bumping into each other. It says nothing about turbulence yet, which is the real question.
+
+**Weak spots.**
+- At x = 5 the pass is inside the random scatter. Another run with other seeds could land just over 5%.
+- We predicted time steps were most of the miss. That fits at x = 20 and 40. At x = 5 finer steps hardly helped, so something else is likely there, in the simulator or in the theory formula. Not explained yet.
+- The re-test was chosen after seeing the first result, so it counts for less than passing first time.
+
 ## 26 December 2026: does our simulator leak heat the way known physics says?
 **Phase 2, first run, on GitHub's computer. Result: not passed. 5 of 6 tests passed.**
 

@@ -258,13 +258,14 @@ let place0 = 'room'
 function goTo(where: string) {
   if (where === 'fly') { if (active !== ROV) act('cam4'); where = 'reactor' } // the sticks are no use without the picture
   if (where === 'robot' && active !== ROV) act('cam4')
-  place0 = where; zoom = 1; mid.set(0.5, 0.5); turnGoal = where === 'window' ? 1 : 0
+  place0 = where; zoom = 1; mid.set(0.5, 0.5); slip.set(0, 0); gaze.set(0, 0); turnGoal = where === 'window' ? 1 : 0
   const m = room.sections[where]; if (m) { focus = m; leanGoal = 1 } else leanGoal = 0
   if (where !== 'reactor') document.body.classList.remove('flying'); else if (active === ROV) document.body.classList.add('flying')
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => press(b, () => { if (b.dataset.go === 'robot') goTo(active === ROV && place0 === 'reactor' ? 'robot' : 'fly'); else goTo(b.dataset.go!) }))
 const closer = (k: number) => { const c = new THREE.Vector2(0.5, 0.5); zoomTo(zoom * k, under(c), c) }
+document.querySelectorAll<HTMLElement>('[data-turn]').forEach((b) => press(b, () => { if (turnGoal) goTo('room'); const d = +b.dataset.turn!; lookBy(leanGoal ? d * across * 0.5 : d * 0.45, 0) }))
 document.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => press(b, () => closer(+b.dataset.zoom!)))
 press($('main-key'), () => { if ($('main-key').textContent === 'SCRAM') act('scramnow'); else if (plant.next) { act('quick'); if (plant.auto && place0 === 'room') goTo('data') } else { act('fire'); if (place0 === 'room' || place0 === 'setup' || place0 === 'knobs' || place0 === 'switches') goTo('reactor') } })
 press($('cam-key'), () => { act('cam' + (place0 === 'reactor' ? (active + 1) % 5 : active)); goTo('reactor') })
@@ -335,8 +336,11 @@ addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', 
 
 const eye = new THREE.PerspectiveCamera(50, 1, 0.05, 20), ray = new THREE.Raycaster(), head = new THREE.Vector2(), headNow = new THREE.Vector2()
 let focus: THREE.Mesh = room.main.mesh
+/** Computers: how far the operator has turned their head by dragging (radians), and how far they have slid along the desk while close up (metres). */
+const gaze = new THREE.Vector2(), slip = new THREE.Vector2(), slipNow = new THREE.Vector2(), gazeNow = new THREE.Vector2(); let across = 1
+const lookBy = (dx: number, dy: number) => { if (leanGoal) slip.set(THREE.MathUtils.clamp(slip.x + dx, -1.6, 1.6), THREE.MathUtils.clamp(slip.y + dy, -0.7, 0.7)); else gaze.set(THREE.MathUtils.clamp(gaze.x + dx, -1.5, 1.5), THREE.MathUtils.clamp(gaze.y + dy, -0.6, 0.5)) }
 const hitAll = (e: { clientX: number; clientY: number }) => { ray.setFromCamera(new THREE.Vector2(((e.clientX - view0.x) / view0.w) * 2 - 1, 1 - ((e.clientY - view0.y) / view0.h) * 2), eye); return ray.intersectObjects(room.pick, false)[0] }
-const sectionAt = () => ray.intersectObjects(Object.values(room.sections), false)[0]?.object // uses the ray hitAll just cast
+const sectionAt = () => ray.intersectObjects(Object.entries(room.sections).filter(([k]) => !k.startsWith('dial') || /^(gauges|dial)/.test(place0)).map(([, m]) => m), false)[0]?.object // uses the ray hitAll just cast
 type Grab = { id: string; x: number; y: number; moved: boolean; from: number; then?: () => void }
 // two fingers zoom and pan the whole picture; so does the mouse wheel
 let guiding = () => false, lastTick = 0, zoom = 1, pinch: { d: number; z: number; at: THREE.Vector2 } | null = null; const mid = new THREE.Vector2(0.5, 0.5), fingers = new Map<number, { x: number; y: number }>()
@@ -359,10 +363,10 @@ canvas.addEventListener('pointerdown', (e) => {
     const cam = room.small.findIndex((k) => k.mesh === o), m = sectionAt(), name = Object.keys(room.sections).find((k) => room.sections[k] === m)
     grab('head', 0, o === room.pane ? () => goTo('window') : cam >= 0 ? () => { act('cam' + cam); goTo('reactor') } : name ? () => goTo(name) : undefined); return
   }
-  if (leanGoal && !focus.userData.section && o !== focus && !gfx.phone) { goTo('room'); return }
+  if (leanGoal && !focus.userData.section && o !== focus && !gfx.phone) { grab('head', 0, () => goTo('room')); return }
   if (!o) { // on a computer a click on any readout, gauge or label zooms in, and a click on nothing goes back out
     const m = gfx.phone || turnGoal ? undefined : sectionAt(), name = m && Object.keys(room.sections).find((k) => room.sections[k] === m)
-    grab('head', turnGoal, gfx.phone || turnGoal ? undefined : leanGoal ? () => goTo('room') : name ? () => goTo(name) : undefined); return
+    grab('head', turnGoal, gfx.phone || turnGoal ? undefined : name?.startsWith('dial') && name !== place0 ? () => goTo(name) : leanGoal ? () => goTo('room') : name ? () => goTo(name) : undefined); return
   }
   const pad = room.tabs.findIndex((d) => d.mesh === o)
   if (pad >= 0) { // the first tap leans in, further taps work the screen
@@ -396,11 +400,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (g.id === 'fly' || g.id === 'look') { const k = Math.max(1, Math.hypot(dx, dy) / 60); room.sticks[g.id].x = dx / 60 / k; room.sticks[g.id].y = dy / 60 / k }
   if (g.id.startsWith('knob:')) { const k = g.id.slice(5) as Knob; plant.change(k, fromDial(k, g.from + (dx - dy) / (e.shiftKey ? 1600 : 320))); const n = Math.round((dx - dy) / 16); if (n !== lastTick) { lastTick = n; sound.tick(); if (!plant.emergency && (k === 'B' || k === 'heat')) { const near = k === 'B' ? (plant.set.B - 14) / 21 : toDial('heat', plant.set.heat) > 0.93 ? 0.3 : 0; if (near > 0 && t0() > groanAt) { groanAt = t0() + 1.3 - Math.min(1, near); sound.groan(Math.min(1, near)); shake = Math.max(shake, 0.12 + 0.25 * Math.min(1, near)) } } } }
   if (g.id === 'scrub') { const h = hitAll(e); if (h?.object === room.exp.mesh) { monitor.scrub(h.uv!.x, room.exp.pw, archive); drawDesk() } }
-  if (zoom > 1 && ['head', 'back', 'tap'].includes(g.id) && g.moved) { mid.x -= e.movementX / view0.w / zoom; mid.y -= e.movementY / view0.h / zoom; hold() }
+  if (!gfx.phone && !turnGoal && g.moved && (g.id === 'head' || g.id === 'back')) { canvas.style.cursor = 'grabbing'; const s = leanGoal ? across / view0.w / zoom : 1.7 / view0.w / zoom; lookBy(-e.movementX * s, e.movementY * s) }
+  else if (zoom > 1 && ['head', 'back', 'tap'].includes(g.id) && g.moved) { mid.x -= e.movementX / view0.w / zoom; mid.y -= e.movementY / view0.h / zoom; hold() }
   else if (g.id === 'head' && !leanGoal && Math.abs(dx) > 40) { turnGoal = dx > 0 ? 1 : 0; place0 = turnGoal ? 'window' : 'room' }
   if (g.id === 'screen' && active === ROV) { robot.yaw += e.movementX * 0.003; robot.pitch = THREE.MathUtils.clamp(robot.pitch + e.movementY * 0.003, -1.35, 1.35) }
 })
-canvas.addEventListener('wheel', (e) => { const id = hitAll(e)?.object.userData.act as string | undefined; e.preventDefault(); if (!id?.startsWith('knob:')) { const s = spot(e.clientX, e.clientY); zoomTo(zoom * Math.exp(-e.deltaY * 0.0015), under(s), s); return } const k = id.slice(5) as Knob; plant.change(k, fromDial(k, toDial(k, plant.set[k]) - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.01))) }, { passive: false })
+canvas.addEventListener('wheel', (e) => { const id = hitAll(e)?.object.userData.act as string | undefined; e.preventDefault(); if (!id?.startsWith('knob:') || !leanGoal) { const s = spot(e.clientX, e.clientY); zoomTo(zoom * Math.exp(-e.deltaY * 0.0015), under(s), s); return } const k = id.slice(5) as Knob; plant.change(k, fromDial(k, toDial(k, plant.set[k]) - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.01))) }, { passive: false })
 const release = (e: PointerEvent) => {
   fingers.delete(e.pointerId); if (pinch) { if (!fingers.size) pinch = null; return }
   const g = grabs.get(e.pointerId); if (!g) return; grabs.delete(e.pointerId)
@@ -429,11 +434,12 @@ function place() { // the operator's eyes
   const seat = tall ? new THREE.Vector3(0, 1.62, 1.62) : new THREE.Vector3(0, 1.62, 1.24), aimAt = tall ? new THREE.Vector3(0, 1.22, -0.6) : new THREE.Vector3(0, 1.36, -0.7)
   const k = smooth(lean), t = smooth(turn), fov0 = tall ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(0.42 / asp, 0.4))) : 58, fov = THREE.MathUtils.lerp(fov0, tall ? 76 : 62, t)
   const { width: fw, height: fh } = (focus.geometry as THREE.PlaneGeometry).parameters, centre = focus.getWorldPosition(new THREE.Vector3())
-  const need = Math.max(fh * 0.525, (fw * 0.523) / asp) / Math.tan(THREE.MathUtils.degToRad(fov / 2)), near = focus.getWorldDirection(new THREE.Vector3()).multiplyScalar(need).add(centre)
+  const need = Math.max(fh * 0.525, (fw * 0.523) / asp) / Math.tan(THREE.MathUtils.degToRad(fov / 2)), side = new THREE.Vector3(slipNow.x, slipNow.y, 0).applyQuaternion(focus.getWorldQuaternion(new THREE.Quaternion())); centre.add(side)
+  const near = focus.getWorldDirection(new THREE.Vector3()).multiplyScalar(need).add(centre); across = 2 * need * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * asp
   eye.position.copy(seat).lerp(near, k).lerp(new THREE.Vector3(-0.12, 1.6, 0.5), t)
   // turn through an arc rather than sliding, as a head does
   const d0 = aimAt.lerp(centre, k).sub(eye.position), d1 = new THREE.Vector3(w.x, w.y, w.z).sub(eye.position), a0 = Math.atan2(d0.x, -d0.z), a1 = Math.atan2(d1.x, -d1.z)
-  const yaw = THREE.MathUtils.lerp(a0, a1, t) + headNow.x * 0.09 * (1 - k), pitch = THREE.MathUtils.lerp(Math.atan2(d0.y, Math.hypot(d0.x, d0.z)), Math.atan2(d1.y, Math.hypot(d1.x, d1.z)), t) + headNow.y * 0.04 * (1 - k)
+  const yaw = THREE.MathUtils.lerp(a0, a1, t) + (headNow.x * 0.09 + gazeNow.x * (1 - t)) * (1 - k), pitch = THREE.MathUtils.lerp(Math.atan2(d0.y, Math.hypot(d0.x, d0.z)), Math.atan2(d1.y, Math.hypot(d1.x, d1.z)), t) + (headNow.y * 0.04 + gazeNow.y * (1 - t)) * (1 - k)
   eye.translateX(0); eye.position.x += headNow.x * 0.07 * (1 - k) * (1 - t); eye.position.z -= headNow.x * 0.32 * t; eye.position.y += headNow.y * (0.03 + 0.12 * t) * (1 - k)
   eye.fov = fov; eye.aspect = asp; let z = zoom, my = mid.y
   if (guiding() && zoom < 1.001) { const free = THREE.MathUtils.clamp(($('tour').getBoundingClientRect().top - view0.y) / view0.h, 0.35, 1); z = 1 + (free - 1) * Math.max(lean, turn); my = 0.5 - (z / 2 - 0.5) / z } // keep what is being described clear of the caption
@@ -497,7 +503,7 @@ function frame(t: number, dt: number) {
   room.glow.intensity = 0.12 + 0.63 * level; room.spill.intensity = 9 * level; if (wrecked) { room.spill.intensity = 7 + 2 * Math.sin(t * 3.1); room.spill.color.setHex(0xff5a20) } else room.spill.color.setHex(0xff5a9a); room.paneMat.uniforms.uGlow.value.setRGB(level, 0.3 * level, 0.6 * level)
   room.cover.rotation.x += ((coverOpen ? -1.9 : 0) - room.cover.rotation.x) * (1 - Math.exp(-dt * 12))
   for (const [id, b] of room.buttons) { const p = (pressed.get(id) ?? 0) - dt; pressed.set(id, p); b.cap.position.z = b.z - (p > 0 ? 0.007 : 0) }
-  lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5))
+  lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5)); slipNow.lerp(slip, 1 - Math.exp(-dt * 12)); gazeNow.lerp(gaze, 1 - Math.exp(-dt * 12))
   heat(dt, t); place(); look(); coffee.step(dt, t, eye); labBook.step(dt, plant.set)
   if (sees(room.main.mesh) && (osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
   if ((deskAge += dt) > (gfx.phone ? 0.4 : 0.2)) { deskAge = 0; drawDesk() }
@@ -509,13 +515,13 @@ function frame(t: number, dt: number) {
 }
 room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
 if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
-if (q.has('test')) Object.assign(window, { __desk: { coffee, link, labBook, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
+if (q.has('test')) Object.assign(window, { __desk: { look: () => [place0, gaze.x, slip.x], coffee, link, labBook, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire(true) }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
   if (q.has('pad')) { focus = room.tabs[+q.get('pad')!].mesh; lean = leanGoal = 1 } if (q.has('lean')) lean = leanGoal = 1
   if (q.has('exp')) { focus = room.exp.mesh; lean = leanGoal = 1 }
-  if (q.has('go')) { goTo(q.get('go')!); lean = leanGoal; turn = turnGoal } if (q.has('big')) monitor.big = q.get('big') as typeof monitor.big
+  if (q.has('go')) { goTo(q.get('go')!); lean = leanGoal; turn = turnGoal } if (q.has('gaze')) { const [x, y] = q.get('gaze')!.split(',').map(Number); lookBy(x, y); slipNow.copy(slip); gazeNow.copy(gaze) } if (q.has('big')) monitor.big = q.get('big') as typeof monitor.big
   if (q.has('tour')) { tour.go(+q.get('tour')!); lean = leanGoal; turn = turnGoal; place() }
   if (q.has('zoom')) zoomTo(+q.get('zoom')!, new THREE.Vector2(0.5, 0.5), new THREE.Vector2(0.5, 0.5))
   if (q.has('boot')) { plant.startUp(); monitor.boot = true; for (let i = 0; i < +q.get('boot')! * 10; i++) plant.step(0.1) }
