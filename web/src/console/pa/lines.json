@@ -23,5 +23,8 @@
  "final": "Final warning. The coils are about to burst. Bring the field down now, or I would leave.",
  "hot": "Caution. The reactor wall is close to melting. Turn the heating down.",
  "explode": "Attention, please. The magnet has exploded. Leave the building now, by the nearest exit. Leave the biscuits.",
- "glass": "The window has gone. Helium is filling the room. Keep low, and get out, please. Quickly, this time."
+ "glass": "The window has gone. Helium is filling the room. Keep low, and get out, please. Quickly, this time.",
+ "groan": "That groaning is the magnet. It is not supposed to groan.",
+ "crack": "The window is cracking. Step away from the glass, please.",
+ "now": "Turn it down. Now, please. Now."
 }

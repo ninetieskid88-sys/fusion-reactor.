@@ -244,9 +244,12 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
       float s=.5+.25*sin(uTime*.7+c.x*3.+2.*sin(c.y*2.+uTime*.4))+.25*sin(uTime*1.1-c.y*4.+c.x*2.);
       vec3 smoke=mix(vec3(.30,.33,.35)*(.5+.6*s),mix(vec3(.04,.035,.03),vec3(.6,.18,.05),smoothstep(.3,-1.,c.y)*(.45+.55*s)),uHot);
       v=mix(v,smoke,uSmoke*(.7+.2*s));
-      if(uCrack>0.){float id,w=web(c,id);v+=w*uCrack*vec3(.5,.52,.5);float gone=uHole*step(id,1.15);v=mix(v,smoke*1.1,gone);v+=uHole*(1.-step(id,1.15))*vec3(.03,.04,.035);}
+      if(uCrack>0.){float id,w=web(c,id);float far=length(c-vec2(.25,-.12));w*=smoothstep(uCrack*2.1,uCrack*2.1-.25,far);v+=w*min(1.,.45+uCrack)*vec3(.62,.66,.64);v*=1.-.5*w*step(.5,fract(id*7.));float gone=uHole*step(id,1.15);v=mix(v,smoke*1.1,gone);v+=uHole*(1.-step(id,1.15))*vec3(.03,.04,.035);}
       gl_FragColor=vec4(v,1.);}` })
   const pane = new THREE.Mesh(new THREE.CircleGeometry(R0, 128), paneMat); pane.position.z = -0.07; side.add(pane); pick.push(pane)
+  // a faint reflection of somebody who is not there
+  const gc = document.createElement('canvas'); gc.width = 256; gc.height = 512; { const g = gc.getContext('2d')!; g.filter = 'blur(7px)'; g.fillStyle = '#aebcc4'; g.beginPath(); g.ellipse(128, 104, 38, 52, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(108, 150); g.quadraticCurveTo(34, 178, 30, 260); g.lineTo(26, 512); g.lineTo(230, 512); g.lineTo(226, 260); g.quadraticCurveTo(222, 178, 148, 150); g.fill(); g.fillStyle = '#20282c'; g.beginPath(); g.moveTo(112, 168); g.lineTo(144, 168); g.lineTo(132, 330); g.lineTo(124, 330); g.fill(); g.fillRect(106, 92, 15, 7); g.fillRect(136, 92, 15, 7) }
+  const spook = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, opacity: 0, depthWrite: false })); spook.position.set(0.42, -0.24, -0.05); spook.visible = false; side.add(spook)
   const spill = new THREE.SpotLight(0xff5a9a, 0, 6, 1.25, 0.6, 1.6); spill.position.set(WIN.x - 0.25, WIN.y, WIN.z); spill.target.position.set(0.6, 0.7, -0.1); scene.add(spill, spill.target)
   const flood = new THREE.SpotLight(0xdfeaff, 7, 5, 0.75, 0.9, 1.8); flood.position.set(-0.4, 2.9, 0.9); flood.target.position.set(WIN.x, WIN.y + 0.1, WIN.z); scene.add(flood, flood.target)
   const led = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.004, 0.004), new THREE.MeshBasicMaterial({ color: 0x9fcfff })); led.position.set(0, 0.338, 0.004); desk.add(led)
@@ -278,5 +281,5 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     if (!geo) continue
     const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; scene.add(m); for (const o of list) { o.geometry.dispose(); if (o.children.length) o.visible = false; else o.removeFromParent() }
   }
-  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra, rov, beacon, domes, dust, lamps: { key, rim, flood } }
+  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra, rov, spook, beacon, domes, dust, lamps: { key, rim, flood } }
 }

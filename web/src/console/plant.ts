@@ -31,7 +31,14 @@ export class Plant {
   /** Vessel pressure (Pa), magnet temperature (K), power bank and fuel gas (0 to 1). */
   pressure = 1e5; magnetT = 293; charge = 0; gas = 0; auto = false; emergency: Emergency | null = null; hurt = new Wall(); onstage?: (s: Stage) => void; private settled = false; private warned = false; private wasReady = false; private stage = 0; private wallT = 0
   /** Metal giving way: 1 is the end. */
-  tear = 0; get unlocked() { return unlocked } get strain() { return coilStrain(this.field) }
+  tear = 0
+  /** How hard the machine is being pushed, 0 calm to 1 letting go. Drives every warning you see, hear and feel. */
+  get danger() {
+    if (this.emergency) return 1
+    const up = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a))), n = this.running ? this.shot?.now : undefined
+    return Math.max(up(this.strain, 0.16, 1), this.warming ? up(this.magnetT, 22, quenchTemp(this.field)) : 0, n ? up(this.hurt.heatShare, 0.25, 1) : 0, n ? 0.6 * up(n.wallLoad, 5e6, 5e7) : 0)
+  }
+  get unlocked() { return unlocked } get strain() { return coilStrain(this.field) }
   override() { unlocked = !unlocked; if (!unlocked) for (const k of ['B', 'heat'] as const) if (this.set[k] > LIMITS[k][1]) this.change(k, LIMITS[k][1]); this.onstage?.(unlocked ? 'over' : 'safe') }
   field = 0; shot: Snap | null = null; running = false; clock = 0; expected: Snap | null = null; note = ''
   lit = new Map<Alarm, 'new' | 'seen'>(); onstart?: () => void; onend?: (s: Snap) => void; private rec: ShotRecord | null = null; paused = false; boost = 1; idea = ''; private guess: Guess | null = null; private seen = new Set<string>()
@@ -93,7 +100,8 @@ export class Plant {
   }
   private watched = ''
   scram() { this.watching = ''; this.queued = null; if (this.running ? !this.scramming : this.sw.bank) this.onstage?.('scram'); this.auto = false; this.sw.heaters = false; this.paused = false; if (this.running) this.scramming = true; else this.sw.bank = false }
-  ack() { if (this.emergency) this.emergency.silenced = true; for (const k of this.lit.keys()) this.lit.set(k, 'seen'); if (!this.running && !this.emergency) this.lit.clear() }
+  ack() { if (this.emergency) this.emergency.silenced = true; // the sirens and lights carry on until it is clear
+    for (const k of this.lit.keys()) this.lit.set(k, 'seen'); if (!this.running && !this.emergency) this.lit.clear() }
   private hear(r: Reply) {
     if (r.id === 'preview') { this.expected = r.s; return }
     const start = !this.rec, x = r.s; this.busy = false; this.shot = x
@@ -131,7 +139,7 @@ export class Plant {
     this.serve(); this.machine(dt)
     if (this.watching && !this.next && !this.running && !this.emergency && (this.hush -= dt) < 0) { this.watched = this.watching; this.watching = ''; this.fire() }
     // a SCRAM holds the field until the plasma has cooled, then ramps it down
-    const goal = this.sw.bank && this.charge >= 1 ? this.set.B : 0, d = goal - this.field, rate = (this.emergency?.id === 'quench' ? 16 : d < 0 ? 7 : this.field > 33 ? 0.4 : this.field > 20 ? 1.2 : this.settled ? 7 : Math.min(this.set.B, 20) / 10) * dt; // past its rating the supply struggles, so there is time to heed the warnings
+    const goal = this.sw.bank && this.charge >= 1 ? this.set.B : 0, d = goal - this.field, rate = (this.emergency?.id === 'quench' ? 16 : d < 0 ? 7 : this.field > 33 ? 0.35 : this.field > 20 ? 1.1 : this.settled ? 7 : Math.min(this.set.B, 20) / 10) * dt; // past its rating the supply struggles, so there is time to heed the warnings
     this.field += Math.sign(d) * Math.min(Math.abs(d), rate)
     if (!this.running || this.paused) return
     this.wall = Math.min(this.wall + dt, 0.25); if (this.rec) this.clock += dt
@@ -157,7 +165,7 @@ export class Plant {
     }
     // too much field: the coils stretch, and past nine tenths of their strength they start to tear
     const pull = this.strain; if (pull > 0.7 && !this.emergency) { if (!this.lit.has('coil')) { this.lit.set('coil', 'new'); this.onstage?.('strain') } } else if (pull < 0.65 && !this.emergency) { this.lit.delete('coil'); this.warned = false }
-    if (pull > 0.9) { if (!this.warned && !this.emergency) { this.warned = true; this.lit.set('coil', 'new'); this.onstage?.('final') } this.tear += dt * (pull >= 1 ? 2 : (pull - 0.9) * 1.25) } else this.tear = Math.max(0, this.tear - dt * 0.2)
+    if (pull > 0.9) { if (!this.warned && !this.emergency) { this.warned = true; this.lit.set('coil', 'new'); this.onstage?.('final') } this.tear += dt * (pull >= 1 ? 0.3 : (pull - 0.9) * 1.25) } else this.tear = Math.max(0, this.tear - dt * 0.2)
     if (this.tear >= 1 && !this.emergency) {
       const J = magnetEnergy(this.field, this.set.radius, this.set.length), B = this.field; this.scram(); Object.assign(s, { pumps: false, cryo: false, bank: false, gas: false, heaters: false }); this.field = this.charge = this.gas = this.tear = 0; this.magnetT = 293; this.pressure = 1e5; this.rec?.events.push({ w: this.clock, label: 'magnet exploded' })
       this.alarm({ id: 'explode', title: 'Magnet explosion', why: `At ${B.toFixed(1)} T the field pushed outward with ${((B * B) / (8e-7 * Math.PI) / 1e5).toFixed(0)} times the pressure of the air, more than the steel could hold. It released ${power(J).join(' ').replace('W', 'J')}, like ${kgTNT(J).toPrecision(2)} kg of TNT.`, todo: 'This was the magnet, not the fuel. A fusion reactor cannot go off like a bomb.' }, J, true)

@@ -51,7 +51,8 @@ Everything here is evidence **Level 0 (toy)**. Nothing in it shows that a small 
 | Window | Breaks at 150 kPa. Hall 2,000 m³, control room 160 m³. A tenth of the gas seeps in if it holds, half if it breaks. | estimate |
 | Oxygen | Well-mixed room, 20.9% to start. 19.5% is the usual workplace safety limit. | physics on estimated gas |
 | Tritium released | Half the fuel ions in that shot. Fuel stored elsewhere on site is not counted. | physics |
-| Smoke, shards, fog, beacons, shaking, flicker, sounds | For show. | visual only |
+| Cracks spreading before the window breaks | Follow coil strain above 60%. Real glass gives little or no warning. | visual only |
+| Smoke, shards, fog, beacons, red flashing, shaking, flicker, sounds, the reflection in the window | For show. | visual only |
 
 A fusion reactor cannot explode like a bomb: the fuel in it is tiny and the reaction stops by itself. The damage shown comes from the magnet and the plasma's heat.
 The announcer is a blend of two Kokoro-82M voices (`bf_emma`, `bf_lily`). It does not copy any real person.

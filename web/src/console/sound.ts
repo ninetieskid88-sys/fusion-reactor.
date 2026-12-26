@@ -2,9 +2,9 @@
 // plasma cannot be heard, and nothing here is a measurement.
 type Loop = { g: GainNode; f?: BiquadFilterNode; o?: OscillatorNode[] }
 export type Where = 'desk' | 'window' | 'robot'
-export interface Scene { pumps: number; cryo: boolean; charge: number; field: number; heaters: boolean; plasma: number; heat: number; robot: number; alarm: boolean; siren: boolean; leak: number; muted: boolean; where: Where; mood: boolean }
+export interface Scene { pumps: number; cryo: boolean; charge: number; field: number; heaters: boolean; plasma: number; heat: number; robot: number; alarm: boolean; siren: number; danger: number; leak: number; muted: boolean; where: Where; mood: boolean }
 export class Sound {
-  ctx?: AudioContext; private out!: GainNode; private hall!: BiquadFilterNode; private hallGain!: GainNode; private wet!: GainNode; private noise!: AudioBuffer; private loops: Record<string, Loop> = {}; private beepAt = 0; private hornAt = 0; private oddAt = 0; private last = 0
+  ctx?: AudioContext; private out!: GainNode; private hall!: BiquadFilterNode; private hallGain!: GainNode; private wet!: GainNode; private noise!: AudioBuffer; private loops: Record<string, Loop> = {}; private beepAt = 0; private hornAt = 0; private oddAt = 0; private groanAt = 0; private beatAt = 0; private hush = 0; private last = 0
   volume = 0.7; duck = 1; under = 1; muted = false
   /** Browsers only allow sound after a tap or key, so this is called from the first one. */
   wake() {
@@ -24,6 +24,7 @@ export class Sound {
       // each deep layer has a higher partner, because phone speakers cannot play the deep one
       this.loops = { air: hiss('lowpass', 320, 0.7, 1, this.out), vent: hiss('bandpass', 850, 0.6, 1, this.out), rumble: hiss('lowpass', 95, 1.2, 0.6), grind: hiss('bandpass', 520, 2.2, 0.7), pumps: hum([49, 98.6, 147.4]), pumpAir: hiss('bandpass', 700, 1.2), turbo: hum([220, 440, 660], 'triangle'), cryo: hiss('highpass', 3800, 0.5, 1.8),
         wheel: hum([40, 80, 120, 160, 200, 240, 280, 320], 'sawtooth'), bank: hum([100, 200, 300, 400]), whine: hum([620, 1243]), heaters: hum([120, 240.7], 'sawtooth'), roar: hiss('lowpass', 200, 0.9), edge: hiss('bandpass', 1400, 1.6, 1.3), motor: hum([180, 361], 'triangle', this.out),
+        strain: hum([38, 76.9, 114.2, 153.5, 229], 'sawtooth'), scream: hum([700, 741, 1057], 'sawtooth', this.wet), shudder: hiss('bandpass', 380, 1.6, 0.8, this.out),
         leak: hiss('bandpass', 2600, 0.9, 1.6, this.out), dread: hum([55, 58.3, 82.4, 164.8], 'sine', this.out), choir: hum([329.6, 349.2, 493.9], 'sine', this.wet) }
     } catch { this.ctx = undefined }
   }
@@ -39,22 +40,45 @@ export class Sound {
     this.set('bank', Math.min(0.05, s.field * 0.004), undefined, 100 + s.field * 1.5); this.set('whine', s.field > 0.1 ? 0.008 : 0, undefined, 480 + s.field * 22); this.set('heaters', s.plasma > 0.05 && s.heaters ? 0.014 : 0)
     this.set('roar', 0.6 * s.plasma, 120 + 520 * s.heat); this.set('edge', 0.42 * s.plasma * (0.75 + 0.25 * Math.sin(t * 7.1) * Math.sin(t * 2.7)), 900 + 1500 * s.heat); this.set('motor', d * Math.min(0.04, s.robot * 0.06), undefined, 150 + s.robot * 160)
     this.set('leak', d * 0.5 * s.leak * (0.85 + 0.15 * slow(3.1)), 2200 + 900 * slow(0.8))
-    this.set('dread', s.mood ? d * 0.05 * (0.35 + 0.65 * slow(0.11)) : 0); this.set('choir', s.mood ? d * 0.011 * slow(0.07, 2) * slow(0.19) : 0)
-    if (s.siren) { if (t > this.hornAt) { this.hornAt = t + 2.8; this.horn() } } else { this.hornAt = 0; if (s.alarm && t > this.beepAt) { this.beepAt = t + 2; this.chime() } }
-    if (s.mood && !s.siren && t > this.oddAt) { if (this.oddAt) this.odd(); this.oddAt = t + 9 + Math.random() * 22 }
+    this.set('dread', s.mood ? d * 0.085 * (0.35 + 0.65 * slow(0.11)) : 0); this.set('choir', s.mood ? d * 0.02 * slow(0.07, 2) * slow(0.19) : 0)
+    // pushed too hard: a growl that climbs, steel groaning faster and faster, a heartbeat, then a thin scream
+    const k = s.siren ? 0 : s.danger; this.set('strain', k > 0.02 ? 0.02 + 0.1 * k : 0, undefined, 30 + 58 * k * k); this.set('shudder', 0.75 * k * k * (0.55 + 0.45 * Math.sin(t * (9 + 16 * k))), 260 + 500 * k); this.set('scream', k > 0.5 ? 0.11 * ((k - 0.5) / 0.5) ** 2 : 0, undefined, 420 + 900 * Math.max(0, k - 0.5))
+    if (k > 0.03 && t > this.groanAt) { this.groanAt = t + (0.5 + 5.5 * (1 - k) ** 1.6) * (0.7 + 0.6 * Math.random()); this.groan(k) }
+    if (k > 0.4 && t > this.beatAt) { this.beatAt = t + 1.05 - 0.55 * k; const v = 0.5 * k; this.tone(74, 0.16, v, 'sine', 0, 46); this.tone(150, 0.08, v * 0.5, 'triangle', 0, 80); this.tone(66, 0.18, v * 0.7, 'sine', 0.17, 42) }
+    if (t < this.hush) this.out.gain.setTargetAtTime(0, now, 0.03)
+    if (s.siren) { if (t > this.hornAt) { this.hornAt = t + 2.4; this.horn(s.siren) } } else { this.hornAt = 0; if ((s.alarm || k > 0.62) && t > this.beepAt) { this.beepAt = t + (k > 0.62 ? 0.85 : 2); if (k > 0.62) this.warn(k); else this.chime() } }
+    if (s.mood && !s.siren && t > this.oddAt) { if (this.oddAt) this.odd(); this.oddAt = t + 6 + Math.random() * 14 }
   }
   /** Something, somewhere in the building. */
   private odd() {
-    const k = Math.floor(Math.random() * 5), v = 0.5 + Math.random() * 0.5
+    const k = Math.floor(Math.random() * 9), v = 0.6 + Math.random() * 0.5
     if (k === 0) { const f = 62 + Math.random() * 25; for (const m of [1, 2.02, 5.1]) this.tone(f * m, 3.2, (0.12 * v) / m, 'sawtooth', 0, f * m * 0.72, 1, 420) } // steel under strain
     else if (k === 1) this.clang(300 + Math.random() * 260, 0.09 * v)
     else if (k === 2) for (let i = 0; i < 3; i++) this.clang(190, 0.07 * v, i * 0.42 + Math.random() * 0.05) // three knocks
     else if (k === 3) { this.burst(1700, 0.22, 0.12 * v, 1700, 'bandpass'); this.burst(2300, 0.5, 0.08 * v, 1200, 'bandpass', 0.3); this.tone(1240, 0.09, 0.02 * v, 'square', 0.85) } // a radio nobody is holding
-    else this.burst(260, 4, 0.5 * v, 900, 'bandpass', 0, 1) // air moving through a duct
+    else if (k === 4) this.burst(260, 4, 0.5 * v, 900, 'bandpass', 0, 1) // air moving through a duct
+    else if (k === 5) for (let i = 0; i < 7; i++) { this.burst(420, 0.09, (0.1 + 0.05 * i) * v, 180, 'bandpass', i * 0.62, 1); this.tone(96, 0.12, 0.05 * v, 'sine', i * 0.62, 60, 1) } // footsteps, getting closer. Then they stop
+    else if (k === 6) { this.burst(240, 1.6, 0.35 * v, 420, 'bandpass', 0, 1); this.tone(61, 1.4, 0.4 * v, 'triangle', 1.6, 30, 1); this.clang(118, 0.09 * v, 1.62) } // a heavy door, somewhere below
+    else if (k === 7) for (let i = 0; i < 2; i++) { this.burst(700, 1.5, 0.14 * v, 420, 'bandpass', i * 2.7, 0.7); this.burst(420, 1.3, 0.12 * v, 800, 'bandpass', 1.4 + i * 2.7, 0.7) } // breathing, or the air plant
+    else [392, 370, 311.1].forEach((f, i) => this.tone(f, 2.6, 0.03 * v, 'sine', i * 1.1, f * 0.97, 1.6)) // three notes of nothing in particular
   }
   private clang(f: number, v: number, at = 0) { for (const [m, l] of [[1, 2.2], [2.76, 1.5], [5.4, 0.8], [8.9, 0.4]]) this.tone(f * m, l, v / m ** 0.6, 'sine', at, f * m, 1); this.burst(1400, 0.05, v * 4, 1400, 'bandpass', at, 1) }
-  /** Evacuation horn: two slow falling chords, loud but in tune. */
-  private horn() { [[0, [220, 277.2, 329.6, 440]], [1.25, [174.6, 220, 261.6, 349.2]]].forEach(([at, f]) => (f as number[]).forEach((h) => { for (const e of [-1.4, 1.4]) this.tone(h + e, 1.2, 0.2, 'sawtooth', at as number, (h + e) * 0.985, 0.5, 2700, 0.05) })) }
+  /** Steel under more load than it likes: deep, with a rasp on top so a phone can play it. */
+  groan(k: number) {
+    const f = (70 + Math.random() * 40) * (1 + 0.5 * k), len = 1.1 + Math.random() * 1.6, up = Math.random() < k ? 1.3 : 0.74, v = 0.1 + 0.2 * k
+    for (const [m, a] of [[1, 1], [2.03, 0.8], [3.1, 0.55], [6.2, 0.4]]) this.tone(f * m, len, v * a, 'sawtooth', 0, f * m * up, 0.9, 500 + 1500 * k, 0.12)
+    if (Math.random() < 0.3 + k) this.clang(170 + Math.random() * 380, 0.05 + 0.12 * k, Math.random() * 0.8) // a bolt letting go
+  }
+  /** One crack running through thick glass. */
+  crack(v = 1) { this.burst(4200, 0.05, 1.6 * v, 2500, 'bandpass', 0, 0.7); for (let i = 0; i < 5; i++) { const f = 2600 + Math.random() * 3800; this.tone(f, 0.18, 0.07 * v, 'sine', 0.02 + i * 0.05 * Math.random(), f, 0.6) } }
+  /** Everything stops, just before the end. */
+  silence(t: number) { this.hush = t + 0.5; this.last = 0 }
+  /** Two-note warning that hurries as the danger grows. */
+  private warn(k: number) { for (const [i, f] of [[0, 587.3], [0.2, 830.6]]) { this.tone(f, 0.24, 0.16 + 0.16 * k, 'sawtooth', i, f, 0.4, 3000, 0.02); this.tone(f * 1.006, 0.24, 0.12, 'triangle', i, f, 0.4) } }
+  /** Evacuation siren: two falling chords, then a rising sweep underneath. Blaring, but in tune. */
+  private horn(v: number) {
+    for (const e of [0, 1.2]) for (const [m, a] of [[1, 0.3], [1.5, 0.16], [2, 0.12]]) { const c = this.ctx!, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), t = c.currentTime + e, z = v * a * Math.max(0.65, this.under); o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * m, t); o.frequency.linearRampToValueAtTime(622 * m, t + 0.62); o.frequency.linearRampToValueAtTime(330 * m, t + 1.2); f.type = 'lowpass'; f.frequency.value = 3400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(z, t + 0.05); g.gain.setValueAtTime(z, t + 1.12); g.gain.linearRampToValueAtTime(0, t + 1.2); o.connect(f).connect(g).connect(this.out); this.send(g, 0.35); o.start(t); o.stop(t + 1.22) }
+    [[0, [220, 277.2, 329.6, 440]], [1.25, [174.6, 220, 261.6, 349.2]]].forEach(([at, f]) => (f as number[]).forEach((h) => { for (const e of [-1.4, 1.4]) this.tone(h + e, 1.2, 0.2, 'sawtooth', at as number, (h + e) * 0.985, 0.5, 2700, 0.05) })) }
   /** Auto found something better: two soft rising notes. */
   found() { this.tone(880, 0.7, 0.05, 'sine', 0, 880, 0.4); this.tone(1318.5, 0.9, 0.05, 'sine', 0.16, 1318.5, 0.5) }
   private chime() { this.tone(659.3, 0.9, 0.12, 'triangle', 0, 659.3, 0.5); this.tone(523.3, 1.1, 0.12, 'triangle', 0.28, 523.3, 0.5) }
