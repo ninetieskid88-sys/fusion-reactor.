@@ -21,7 +21,7 @@ SIZES = {  # groups of 64 ions, windows; ions in the stripe, stripe run time; FR
 LENGTH = 40.0  # gyroradii
 
 
-def jobs(z):
+def jobs(z, STEP=STEP):
     out = [dict(kind="walk", tag="base", x=x, seed=s, step=STEP, groups=z["groups"]) for x in (5., 10., 20., 40.) for s in range(SEEDS)]
     out += [dict(kind="walk", tag=t, x=10., seed=100 + s, step=STEP * a, groups=int(z["groups"] * b)) for t, a, b in (("half step", .5, 1), ("double ions", 1, 2)) for s in range(3)]
     out += [dict(kind="walk", tag="control", x=10., seed=0, step=STEP, groups=z["groups"], on=False)]
@@ -144,7 +144,7 @@ def save(out, rid, man, series, path=None):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--where", choices=["claude", "github", "kaggle", "pc"], default="pc"); p.add_argument("--size", choices=SIZES, default="full")
-    p.add_argument("--seed", type=int, default=0); p.add_argument("--out", default="runs"); p.add_argument("--job"); p.add_argument("--cores", type=int, default=os.cpu_count())
+    p.add_argument("--seed", type=int, default=0); p.add_argument("--out", default="runs"); p.add_argument("--job"); p.add_argument("--finer", type=int, default=1, help="divide method 1's time step by this"); p.add_argument("--note", default=""); p.add_argument("--cores", type=int, default=os.cpu_count())
     a = p.parse_args(); z = SIZES[a.size]
     if a.job:
         r = do(json.loads(a.job), z, a.seed); path = r.pop("path", None)
@@ -153,8 +153,8 @@ def main():
     git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True).stdout.strip()
     rid = f"{now:%Y%m%d-%H%M}-{a.where}" + ("-quick" if a.size == "quick" else "")
     # results are kept as they finish, so a run that is cut off carries on where it stopped (Kaggle sessions are time-limited)
-    tmp = pathlib.Path(a.out) / ".parts" / f"{a.size}-{a.seed}"; tmp.mkdir(parents=True, exist_ok=True)
-    todo = [dict(j, i=i) for i, j in enumerate(jobs(z))]
+    tmp = pathlib.Path(a.out) / ".parts" / (f"{a.size}-{a.seed}" + (f"-finer{a.finer}" if a.finer > 1 else "")); tmp.mkdir(parents=True, exist_ok=True)
+    todo = [dict(j, i=i) for i, j in enumerate(jobs(z, STEP / a.finer))]
     def one(j):
         f = tmp / f"{j['i']}.npz"
         if f.exists():
@@ -166,9 +166,9 @@ def main():
     with ThreadPoolExecutor(a.cores) as ex: res = sorted(ex.map(one, slow), key=lambda r: r["i"])
     tests, numbers = judge(res)
     ok = all(t["ok"] for t in tests) and a.size != "quick"
-    man = dict(id=rid + "-collisions", date=now.isoformat(timespec="seconds"), where=a.where, size=a.size, question="Phase 2", stage=3, title="Does the simulator reproduce known heat leakage?",
+    man = dict(id=rid + "-collisions", date=now.isoformat(timespec="seconds"), where=a.where, size=a.size, question="Phase 2", stage=3, note=a.note, title="Does the simulator reproduce known heat leakage?",
         evidence_level=1 if ok else 0, passed=ok, git_commit=git("rev-parse", "HEAD"), uncommitted=bool(git("status", "--porcelain", "--", "experiment")), seed=a.seed, minutes=round((time.time() - t0) / 60, 1),
-        ions=sum(r["groups"] * 64 if r["kind"] == "walk" else r.get("ions", 0) for r in res), parameters=dict(z, x=[5, 10, 20, 40], step=STEP, step2=STEP2, stripe_length=LENGTH, seeds=SEEDS), units="gyroradius, 1 / gyrofrequency",
+        ions=sum(r["groups"] * 64 if r["kind"] == "walk" else r.get("ions", 0) for r in res), parameters=dict(z, x=[5, 10, 20, 40], step=STEP / a.finer, step2=STEP2, stripe_length=LENGTH, seeds=SEEDS), units="gyroradius, 1 / gyrofrequency",
         assumptions=["Ions only, one species of mass 2.5 u", "Uniform magnetic field, no electric field, no turbulence", "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor", "Constant Coulomb logarithm"],
         not_modelled=["electrons", "turbulence", "self-made fields", "fusion"], convergence=numbers["convergence"], tests=tests, numbers=numbers, targets=targets())
     st = next(r for r in res if r["kind"] == "stripe" and r["tag"] == "base")

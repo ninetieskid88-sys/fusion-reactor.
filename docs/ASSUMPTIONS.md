@@ -89,3 +89,17 @@ The question it asks: at each size, how leaky may the plasma be and still give 1
 
 It finds what this model allows, including any loophole in the model. It is not the search described in section 11 of the spec, which has to wait for detailed simulations. Its designs are starting points for those.
 Under 10% of normal leakage is marked hypothetical. The history keeps totals for every batch and a sample of its experiments, not every one.
+
+## Phase 2 simulator (`experiment/sim.py`)
+
+| What | How it is done | Tag |
+|---|---|---|
+| Ion motion | Boris method, a standard that keeps energy exactly in a steady field. | physics-method |
+| Collisions | Takizuka and Abe's method: ions pair up at random and deflect each other. Constant Coulomb logarithm. | physics-method |
+| Speed of collisions | 5 to 40 radians of circling between collisions. A reactor has tens of millions. | simplified |
+| Theory to compare with | Braginskii's formula for ion heat crossing a magnetic field. | published formula |
+| Reactor field | Hill's vortex, which does not react to the ions. | simplified |
+| Leakage target | Same leakage everywhere in the plasma. | simplified |
+| Not included | Electrons, turbulence, electric fields, fusion. | |
+
+The coffee, clipboard, footsteps and pouring are visual only.

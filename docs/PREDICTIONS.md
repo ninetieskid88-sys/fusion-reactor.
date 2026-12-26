@@ -34,4 +34,12 @@ Double the resolution applies to method 2, by halving the size of the groups of 
 **Collisions are sped up.** In the reference reactor an ion circles tens of millions of times between collisions, which no computer can follow. We test at 5 to 40 radians and check the trend matches theory. Using it at reactor values is an extrapolation of theory, not a simulation result.
 
 ## Additions
-None yet.
+**26 December 2026, before the second run.** The first run failed P3: leakage was 5.3% below theory at x = 5, and the limit is 5%. That fail stands and P3's limit does not move.
+
+In the same run, halving the time step at x = 10 moved the answer 2.2% closer to theory. So we predict the miss is mostly time-step error.
+
+| Test | What we do | Pass if | If it fails |
+|---|---|---|---|
+| **P3b** | P3 again with method 1's time step 4 times finer and new random seeds. Every other test runs again too | Within 5% of theory at all four values of x, and P1, P2, P4, P5 and P6 still pass | The simulator or the theory formula is wrong at x = 5. Phase 2 stays open. No third try with different settings until we know why |
+
+Weakness: we chose this after seeing the first result, so it is weaker evidence than passing first time.

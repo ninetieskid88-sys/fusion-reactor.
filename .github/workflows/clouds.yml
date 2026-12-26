@@ -48,7 +48,7 @@ jobs:
       - run: pip install -r experiment/requirements.txt pytest && python -m pytest -q experiment
       - name: Run Phase 2
         # exit code 3 means it finished but a test failed: still a result, so it is saved and shown as a fail
-        run: python -m experiment.run --where github --size full --seed $((1000 + GITHUB_RUN_NUMBER)) --out new-runs || [ $? -eq 3 ]
+        run: python -m experiment.run --where github --size full --seed $((1000 + GITHUB_RUN_NUMBER)) --finer 4 --note "Second try, with time steps 4 times finer. Set up after the first try missed test P3 at one setting, 5.3% against a 5% limit." --out new-runs || [ $? -eq 3 ]
       - uses: actions/upload-artifact@v4
         with: { name: runs, path: "new-runs/*/*", retention-days: 7 }
   collect:

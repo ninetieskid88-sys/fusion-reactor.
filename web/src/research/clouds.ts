@@ -10,7 +10,7 @@ export const REPO = 'ninetieskid88-sys/fusion-reactor.', FILE = `https://raw.git
 export type Name = 'claude' | 'github' | 'kaggle'
 export interface Test { id: string; name: string; ok: boolean; result: string }
 export interface Targets { cylinder: number; frc: number; ion_classical: number }
-export interface Run { id: string; date: string; where: Name; title: string; evidence_level: number; passed: boolean | null; ions: number; size: string; tests: Test[]; targets?: Targets; kept?: number; microseconds?: number }
+export interface Run { id: string; date: string; where: Name; title: string; note: string; evidence_level: number; passed: boolean | null; ions: number; size: string; tests: Test[]; targets?: Targets; kept?: number; microseconds?: number }
 export interface Cloud { at: string; ok: boolean; note: string; campaign?: Campaign; log: Batch[]; runs: Run[] }
 export interface Clouds { v: 1; updated: string; clouds: Partial<Record<Name, Cloud>> }
 type DB = { doc(p: string): { onSnapshot(f: (s: { exists: boolean; data(): unknown }) => void, e: () => void): void } }
@@ -19,7 +19,7 @@ const str = (v: unknown, n = 200) => (typeof v === 'string' ? v.slice(0, n) : ''
 const NAMES: Name[] = ['claude', 'github', 'kaggle']
 export function readRun(v: unknown): Run | null {
   const r = obj(v), where = NAMES.find((n) => n === r.where), T = obj(r.targets); if (!where || !str(r.id) || Number.isNaN(Date.parse(str(r.date)))) return null
-  return { id: str(r.id), date: str(r.date), where, title: str(r.title), evidence_level: num(r.evidence_level), passed: typeof r.passed === 'boolean' ? r.passed : null, ions: num(r.ions), size: str(r.size), kept: typeof r.kept === 'number' ? r.kept : undefined, microseconds: num(r.microseconds),
+  return { id: str(r.id), date: str(r.date), where, title: str(r.title), note: str(r.note, 300), evidence_level: num(r.evidence_level), passed: typeof r.passed === 'boolean' ? r.passed : null, ions: num(r.ions), size: str(r.size), kept: typeof r.kept === 'number' ? r.kept : undefined, microseconds: num(r.microseconds),
     tests: arr(r.tests).map(obj).map((t) => ({ id: str(t.id), name: str(t.name), ok: t.ok === true, result: str(t.result) })), targets: num(T.frc) && num(T.cylinder) && num(T.ion_classical) ? { frc: num(T.frc), cylinder: num(T.cylinder), ion_classical: num(T.ion_classical) } : undefined }
 }
 const okBatch = (v: unknown): v is Batch => { const b = v as Batch; return !!b && ['fired', 'checks', 'passed', 'at', 'n'].every((k) => typeof (b as unknown as Record<string, unknown>)[k] === 'number') && Array.isArray(b.news) && b.news.every((n) => typeof n === 'string') && Array.isArray(b.sample) && b.sample.every((t) => t?.p && typeof t.leak === 'number' && typeof t.p.radius === 'number') }
