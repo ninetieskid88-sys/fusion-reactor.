@@ -1,0 +1,73 @@
+{
+ "id": "20261226-0704-github-frc",
+ "date": "2026-12-26T07:04:35+00:00",
+ "where": "github",
+ "size": "full",
+ "question": "A1",
+ "stage": 3,
+ "title": "Ions coasting in a calm FRC",
+ "evidence_level": 0,
+ "passed": null,
+ "git_commit": "9517e03e5602c1679a4bfc9ed6c0597cfd16deaf",
+ "uncommitted": false,
+ "seed": 1001,
+ "ions": 100000,
+ "parameters": {
+  "B": 5.0,
+  "radius": 0.066,
+  "length": 1.24,
+  "keV": 32.0,
+  "density": 4.9e+19,
+  "mass": 2.5,
+  "time_step": 0.05
+ },
+ "units": "SI unless stated",
+ "assumptions": [
+  "Hill's vortex field, which does not respond to the ions",
+  "Constant temperature, density follows the flux",
+  "An ion that crosses the edge is lost at once"
+ ],
+ "not_modelled": [
+  "collisions",
+  "electrons",
+  "turbulence",
+  "electric field",
+  "fusion"
+ ],
+ "convergence": null,
+ "kept": 0.36404,
+ "microseconds": 5.182134836950818,
+ "orbits": {
+  "file": "orbits.bin",
+  "type": "float32 little-endian",
+  "shape": [
+   200,
+   300,
+   3
+  ],
+  "axes": [
+   "frame",
+   "ion",
+   "x y z in plasma radii, x along the machine"
+  ],
+  "lost": "NaN"
+ },
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "time",
+    "unit": "s",
+    "offset": 0,
+    "count": 100
+   },
+   {
+    "name": "ions still inside",
+    "unit": "fraction",
+    "offset": 100,
+    "count": 100
+   }
+  ]
+ }
+}
