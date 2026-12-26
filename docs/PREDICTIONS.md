@@ -119,3 +119,12 @@ If W1 to W8 do not all pass, A1 has no answer yet, whatever the number is.
 **What this cannot show.** The waves are made up. Real plasma makes its own, and may make bigger ones when small ones stop working (A3). Electrons have tiny orbits and get no help (A2). So even a clear win here does not mean the reactor works.
 
 Seen beforehand: short trials of W1, W2 and W3 only, which agreed with theory to about 3%. The main scan has not been looked at. A tiny trial of W4 at strength 3, far too noisy to judge, made us read the published work properly and swap in its numbers.
+
+**26 December 2026, a standing check asked for by the owner: no false net power.** It applies to every version of the full model, once turbulence and electrons are in it.
+
+| Test | What we do | Pass if | If it fails |
+|---|---|---|---|
+| **N1** | Put real machines that have been built through the model, at their published settings | None of them makes net electricity, because none ever has | The model is too kind. Nothing it says about new designs counts until that is fixed |
+| **N2** | The same machines | The heat hold time comes out within a factor of 2 of what was measured | As above, or the model is too harsh |
+
+N1 alone is not enough: a model that always says no would pass it. N2 is what stops that. The machines and their numbers are to be chosen and written here before the model is run on them.
