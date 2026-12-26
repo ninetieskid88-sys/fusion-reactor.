@@ -6,7 +6,7 @@ DIR is a checkout of the cloud-results branch. Only known file names are copied,
 """
 import argparse, datetime, json, pathlib, re, shutil
 
-KEEP = ("id", "date", "where", "size", "title", "note", "evidence_level", "passed", "ions", "tests", "targets", "kept", "microseconds", "git_commit", "seed", "minutes")
+KEEP = ("id", "date", "where", "size", "title", "note", "evidence_level", "passed", "ions", "tests", "targets", "kept", "microseconds", "git_commit", "seed", "minutes", "finding")
 LOG, LIMIT = 12, 240_000  # batches shown, and the most bytes one page-database document may hold
 
 

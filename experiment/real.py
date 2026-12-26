@@ -7,7 +7,7 @@
 import argparse, ctypes, datetime, json, math, os, pathlib, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from . import exact
+from . import exact, waves
 from .run import machine, save, targets
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -59,6 +59,10 @@ def do(lib, j, base):
     if j["kind"] == "walk":
         steps, o = round(WINDOW / j["h"]), (D * 3)()
         assert lib.wander(D(j["x"]), D(j["h"]), j["n"], steps, j["batches"], j["on"], o) == 0
+        r = dict(sums=list(o))
+    elif j["kind"] == "waves":
+        o, st = (D * 26)(), round(j["T"] / j["dt"])
+        assert lib.waves(D(j["rho"] or 1e-6), j["one"], D(j["drift"]), D(j["drift"] / j["K"] if j["K"] else 0), j["broad"], j["N"], D(j["dt"]), st, j["batches"], o) == 0
         r = dict(sums=list(o))
     elif j["kind"] == "stripe":
         every = round(TIME2 / 10 / j["h"] / 40 / 5) * 5; o = (D * 41)()
@@ -112,7 +116,7 @@ def judge(res):
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(method1={str(int(x)): v for x, v in base.items()}, half_step=half, double_group=double, method2={"28.3": s1, "40": s2, "long": two}, control=control, exact={str(int(x)): exact.chi(x) for x in X}, one_ion=one["orbit"], kept=next(r for r in res if r["kind"] == "frc")["inside"][-1])
 
 
-SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"))
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"))
 
 
 def main():
@@ -122,7 +126,7 @@ def main():
     stamp = dict(suite=a.suite, size=a.size, seed=a.seed, git_commit=git("rev-parse", "HEAD"), uncommitted=bool(git("status", "--porcelain", "--", "experiment", "model")))
     if not a.judge:
         lib, t0 = library(), time.time(); mine = [j for j in make(a.size) if j["i"] % a.parts == a.part]
-        solo = [j for j in mine if j["kind"] not in ("walk", "stripe")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
+        solo = [j for j in mine if j["kind"] not in ("walk", "stripe", "waves")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
         res = [do(lib, j, a.seed) for j in solo]
         with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
         out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); (out / f"part-{a.part}-of-{a.parts}.json").write_text(json.dumps(dict(stamp, minutes=(time.time() - t0) / 60, results=res))); return
@@ -132,8 +136,11 @@ def main():
     tests, numbers = mark(res); quick = first["size"] == "quick"; ok = all(t["ok"] for t in tests) and not quick; now = datetime.datetime.now(datetime.timezone.utc)
     rid = f"{now:%Y%m%d-%H%M}-{a.where}" + ("-quick" if quick else "") + "-" + first.get("suite", "tight")
     man = dict(id=rid, date=now.isoformat(timespec="seconds"), where=a.where, question="Phase 2, tight", stage=3, note=a.note, title=title, evidence_level=1 if ok else 0, passed=ok, **{k: first[k] for k in stamp if k in first},
-        minutes=round(sum(q["minutes"] for q in parts), 1), ions=int(sum(r["sums"][2] * r["n"] if r["kind"] == "walk" else r.get("ions", 0) for r in res)), parameters=dict(x=X, step=STEP, group=GROUP, window=WINDOW, step2=STEP2, lengths=LENGTHS, stripe=AMP, coarse=SIZES[first["size"]]["coarse"]), units="gyroradius, 1 / gyrofrequency",
+        minutes=round(sum(q["minutes"] for q in parts), 1), ions=int(sum(r["sums"][2] * r["n"] if r["kind"] == "walk" else r["sums"][20] if r["kind"] == "waves" else r.get("ions", 0) for r in res)), parameters=dict(x=X, step=STEP, group=GROUP, window=WINDOW, step2=STEP2, lengths=LENGTHS, stripe=AMP, coarse=SIZES[first["size"]]["coarse"]), units="gyroradius, 1 / gyrofrequency",
         assumptions=["Ions only, one species", "Uniform magnetic field, no electric field, no turbulence", "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor", "Constant Coulomb logarithm"], not_modelled=["electrons", "turbulence", "self-made fields", "fusion"], tests=tests, numbers=numbers, targets=targets())
+    if first.get("suite") == "waves":
+        man.update(question="A1", stage=4, finding=numbers["finding"], units="1 / gyrofrequency, eddy size", parameters=dict(ratios=waves.RATIOS, strengths=waves.STRENGTHS, waves=64, drift=.02), not_modelled=["electrons", "waves the plasma makes itself", "collisions", "the reactor's field shape", "fusion"],
+            assumptions=["Made-up random electric waves, the same whatever the ions do", "Uniform magnetic field, waves across it only", "Waves of many sizes, spread as a bell curve", "Every ion meets its own random waves"]); man.pop("targets")
     st = next((r for r in res if r["kind"] == "stripe"), None); save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])] if st else [])
     print(json.dumps(dict(tests=tests, numbers=numbers), indent=1)); sys.exit(0 if ok or quick else 3)
 

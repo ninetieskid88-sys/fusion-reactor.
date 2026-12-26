@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       simulate: { description: "Run the detailed simulation on GitHub (free, takes hours)", type: boolean, default: false }
-      tight: { description: "Run tests of the real model (four computers, about an hour)", type: choice, options: ["no", "tight", "group"], default: "no" }
+      tight: { description: "Run tests of the real model (four computers, about an hour)", type: choice, options: ["no", "tight", "group", "waves"], default: "no" }
       kaggle: { description: "Start Kaggle (big uses your free weekly graphics hours)", type: choice, options: ["no", "test", "big"], default: "no" }
       note: { description: "Why this simulation is being run (shown on the page)", type: string, default: "" }
 permissions:

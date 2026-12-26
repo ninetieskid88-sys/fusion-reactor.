@@ -84,3 +84,38 @@ This still tests only heat leaking through ions bumping into each other. Passing
 | **R3** | Give or take on the comparison | Under 0.2% | Not enough ions to say |
 
 This is one check, not a second go at T6. T6 stays as it was: passed, only just.
+
+**26 December 2026, before the first turbulence run (Phase 4, question A1).**
+
+**The question:** do ions with big orbits ignore small eddies? We push ions about with made-up random electric waves in a steady field. The waves stay the same while the ions' orbits grow from 0.1 to 10 wavelengths. Nothing is averaged away: the whole circling path is followed. We measure how fast heat spreads across the field. The code is `waves` in `model/ions.c`, the marking is `experiment/waves.py`.
+
+*Settings fixed now.* Wavelength is 2 pi over the rms wavenumber, and waves come in many sizes, spread as a bell curve. Orbit size is the thermal gyroradius. Wave strength is the Kubo number, how far an ion drifts before the waves change, in eddy sizes. **The main case is strength 1**, the usual guess for real turbulence. Strengths 0.3, 3 and 18 are run as well. The drift is 2% of an eddy per radian of gyration.
+
+*First the simulator has to pass its own checks:*
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **W1** | Weak waves of one size, orbits of 0, 1 and 5, and 2.405 where theory says the push cancels | Within 2% of exact theory (each wave cut by the Bessel function J0 squared). Under 1% left at 2.405 |
+| **W2** | Weak waves of many sizes, ions of many speeds: spread of ions and of heat | Within 2% of exact theory |
+| **W3** | Waves that stand still | Ion energy, counting the wave, changes by under 2% of the wave size |
+| **W4** | Very strong waves (18), against published simulations: figure 3.2 of Hauff's 2009 thesis (genecode.org/PAPERS_1/hauff.pdf). Same waves, same definitions. Orbits of 0.75, 3 and 10 of his eddy sizes | Spread is 0.85, 0.37 and 0.20 of the no-orbit value, each within a fifth. We read those off a plot, and his waves change in time a little differently |
+| **W5** | Half the time step, and double the number of waves, at the smallest and largest orbits | Each moves the answer less than 5% |
+| **W6** | Is the spread steady by the end? | The last two stretches agree within 10%, every point |
+| **W7** | Control: no waves | Under a ten-thousandth of the normal spread |
+| **W8** | Give or take from luck | Under 3% on every main point |
+
+*Then the answer to A1*, from the main case, comparing orbits of 0.1 and 10 wavelengths:
+
+| Heat leak falls by | Verdict |
+|---|---|
+| 10 times or more | Supports the idea |
+| 2 to 10 times | Partial |
+| Less than 2 times | Kills it |
+
+If W1 to W8 do not all pass, A1 has no answer yet, whatever the number is.
+
+**We expect** support at strength 1: a fall of 20 to 100 times, nearly all of it once the orbit passes about a third of a wavelength. **At strength 18 we expect only a partial win**, about 4 to 8 times, because the published work shows big orbits help much less in strong turbulence. If that is what we see, the question becomes how strong the turbulence in a real machine is.
+
+**What this cannot show.** The waves are made up. Real plasma makes its own, and may make bigger ones when small ones stop working (A3). Electrons have tiny orbits and get no help (A2). So even a clear win here does not mean the reactor works.
+
+Seen beforehand: short trials of W1, W2 and W3 only, which agreed with theory to about 3%. The main scan has not been looked at. A tiny trial of W4 at strength 3, far too noisy to judge, made us read the published work properly and swap in its numbers.

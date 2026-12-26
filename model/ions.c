@@ -89,6 +89,42 @@ API(wander) int wander(double x, double h, int N, int steps, int batches, int on
   return 0;
 }
 
+// tag: physics (paths) in imposed waves. How fast do random electric waves spread ions across a steady field? The whole
+// circling path is followed, with nothing averaged away. Every ion gets its own random set of N waves.
+// The potential is a sum of waves cos(k.x - w t + phase). Units: gyrofrequency 1, wavenumber k0 = 1 (so the size of an eddy is 1).
+//   speed   thermal speed, which equals the gyroradius. one = 1 gives every ion exactly this circling speed instead of a spread
+//   drift   rms E x B drift in one direction, sigma = rms wave frequency, so Kubo number = drift / sigma
+//   broad   1: kx and ky spread as a bell curve of width k0 (eddies of many sizes). 0: every wave has |k| = k0
+// The spread <R^2> / 4 of the guiding centres is added to out[0..MARKS) at MARKS even times, and again weighted by how much
+// heat each ion carries in out[MARKS..2 MARKS). Then: ions, sum and sum of squares of the late slope, the same weighted,
+// and the rms change in total energy over T (only meaningful for waves that do not change, sigma = 0).
+#define MARKS 10
+#define WAVES 256
+API(waves) int waves(double speed, int one, double drift, double sigma, int broad, int N, double dt, int steps, int batches, double *out) {
+  static const float T2 = 6.283185307f, R2 = .1591549431f; LOCAL vf kx[WAVES], ky[WAVES], p[WAVES], w[WAVES];
+  if (N > WAVES || steps % MARKS) return 1; int every = steps / MARKS;
+  double C = 0, S = 0, t = 1; for (int i = 0; i < 24; i++) { if (i & 1) S += i & 2 ? -t : t; else C += i & 2 ? -t : t; t *= dt / (i + 1); } const float c = (float)C, s = (float)S, h = (float)dt, half = h / 2;
+  float a = (float)(drift * __builtin_sqrt(2.0 / N) * (broad ? 1 : __builtin_sqrt(2.0))); // potential of one wave; drift in one direction has variance N a^2 <k_y^2> / 2
+  for (int b = 0; b < batches; b++) {
+    vf vx, vy, x = {0}, y = {0}, g0x, g0y, wt, ex, ey, m5, wm5, H0 = {0};
+    normal(vx); normal(vy); if (one) { vf u; rnd(u); EACH { float q, r; turn1(u[l], &q, &r); vx[l] = q; vy[l] = r; } }
+    EACH { vx[l] *= (float)speed; vy[l] *= (float)speed; float e = one ? 1 : (vx[l] * vx[l] + vy[l] * vy[l]) / (float)(2 * speed * speed + 1e-30) - 1; wt[l] = speed > 0 && !one ? (e * e + .5f) / 1.5f : 1; g0x[l] = vy[l]; g0y[l] = -vx[l]; }
+    for (int n = 0; n < N; n++) { normal(kx[n]); normal(ky[n]); if (!broad) { vf u; rnd(u); EACH { float q, r; turn1(u[l], &q, &r); kx[n][l] = q; ky[n][l] = r; } } rnd(p[n]); normal(w[n]); EACH { kx[n][l] *= R2; ky[n][l] *= R2; w[n][l] *= (float)(sigma * dt) * R2; } }
+    #define FIELD(H) EACH { ex[l] = 0; ey[l] = 0; } for (int n = 0; n < N; n++) EACH { float q = p[n][l] + kx[n][l] * x[l] + ky[n][l] * y[l], C1, S1; q -= __builtin_floorf(q); turn1(q, &C1, &S1); ex[l] += kx[n][l] * S1; ey[l] += ky[n][l] * S1; H; } EACH { ex[l] *= a * T2; ey[l] *= a * T2; }
+    FIELD(H0[l] += a * C1)
+    EACH H0[l] += .5f * (vx[l] * vx[l] + vy[l] * vy[l]);
+    for (int j = 0; j < steps; j++) { // half a push, an exact circle, half a push
+      EACH { float A = vx[l] + half * ex[l], B = vy[l] + half * ey[l], D = c * A + s * B, F1 = c * B - s * A; x[l] += B - F1; y[l] += D - A; vx[l] = D; vy[l] = F1; }
+      for (int n = 0; n < N; n++) EACH { float q = p[n][l] - w[n][l]; p[n][l] = q - __builtin_floorf(q); }
+      FIELD()
+      EACH { vx[l] += half * ex[l]; vy[l] += half * ey[l]; }
+      if ((j + 1) % every == 0) { int m = (j + 1) / every - 1; for (int l = 0; l < L; l++) { float X = x[l] + vy[l] - g0x[l], Y = y[l] - vx[l] - g0y[l], r = (X * X + Y * Y) / 4; out[m] += r; out[MARKS + m] += r * wt[l]; if (m == MARKS / 2 - 1) { m5[l] = r; wm5[l] = r * wt[l]; } if (m == MARKS - 1) { double d = (r - m5[l]) / (dt * steps / 2), e = (r * wt[l] - wm5[l]) / (dt * steps / 2); double *o = out + 2 * MARKS; o[0] += 1; o[1] += d; o[2] += d * d; o[3] += e; o[4] += e * e; } } }
+    }
+    vf H = {0}; FIELD(H[l] += a * C1) for (int l = 0; l < L; l++) { double d = H[l] + .5 * (vx[l] * vx[l] + vy[l] * vy[l]) - H0[l]; out[2 * MARKS + 5] += d * d; }
+  }
+  return 0;
+}
+
 // tag: physics (paths) in a simplified field: a stretched Hill's vortex, an analytic field-reversed plasma. Boris pusher,
 // leapfrog, no collisions. An ion that crosses the edge stops and counts as lost. Double precision.
 #ifdef __wasm__
