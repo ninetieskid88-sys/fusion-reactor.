@@ -9,10 +9,12 @@ import { FINAL_F } from './view/glsl'
 import { COUNT, IonLayer } from './view/ionLayer'
 import { drawStrip, IonStats, RobotTablet, ShotTablet } from './console/displays'
 import { Plant, dotWeight, fromDial, showKnob, slowed, time, toDial, type Alarm, type Knob, type Switch } from './console/plant'
+import { Party } from './console/party'
 import { Robot } from './console/robot'
 import { buildRoom, canvasTex } from './console/room'
 import { ExperimentMonitor } from './console/experiment'
 import { Archive, ionsAt, type View } from './console/recorder'
+import { Research } from './research/feed'
 import './style.css'
 
 const q = new URLSearchParams(location.search), still = q.has('still'), blind = q.has('blind') // blind = run everything but the drawing, for tests
@@ -23,7 +25,8 @@ catch (e) { status.className = 'fail'; status.textContent = 'This browser has 3D
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap
 const { scene, uniforms, robot: model, headlamp } = buildReactor()
 const ions = new IonLayer(); scene.add(ions.group)
-const room = buildRoom(renderer), robot = new Robot(), archive = new Archive(() => refresh(), !still), plant = new Plant(archive), monitor = new ExperimentMonitor(), stats = new IonStats(), left = new ShotTablet(), right = new RobotTablet()
+const room = buildRoom(renderer), robot = new Robot(), archive = new Archive(() => refresh(), !still), plant = new Plant(archive), monitor = new ExperimentMonitor(), research = new Research(() => refresh(), !still && !blind), party = new Party(), stats = new IonStats(), left = new ShotTablet(), right = new RobotTablet()
+plant.records = () => research.records; plant.onwin = (big) => { party.start(big); status.textContent = `${plant.win!.title}. ${plant.win!.sub}` }; room.scene.add(party.group)
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true
 
 // ---- cameras inside the machine. The last one rides on the robot.
@@ -101,7 +104,7 @@ function drawDesk() {
   const t = uniforms.uTime.value; stats.update(ions, t)
   room.strip.redraw((g, w, h) => drawStrip(g, w, h, plant, view))
   room.tabs[0].redraw((g, w, h) => left.draw(g, w, h, plant, view)); room.tabs[1].redraw((g, w, h) => right.draw(g, w, h, robot, active, ions, stats, dotWeight(view.shot?.p ?? plant.set, COUNT)))
-  room.exp.redraw((g, w, h) => monitor.draw(g, w, h, archive, view, plant))
+  room.exp.redraw((g, w, h) => monitor.draw(g, w, h, archive, view, plant, research))
   for (const [id, set] of room.alarms) { const a = plant.lit.get(id as Alarm); set(lampTest > 0 || a === 'seen' || (a === 'new' && (still || t % 0.8 < 0.5))) } // about one flash a second
   for (const [id, set] of room.switches) set(plant.sw[id as Switch])
   room.buttons.get('fire')!.lit(!plant.next && !plant.running)
@@ -129,14 +132,14 @@ const lit = (id: string, on: boolean) => room.buttons.get(id)!.lit(on)
 function refresh() {
   for (let i = 0; i < 5; i++) lit('cam' + i, i === active)
   room.small.forEach((s, i) => (s.tally!.emissiveIntensity = i === active ? 3 : 0))
-  lit('ions', ions.wanted); lit('fog', glowOn); lit('energy', ions.uniforms.uEnergy.value > 0); lit('lamp', robot.lamp); lit('window', turnGoal > 0)
+  lit('ions', ions.wanted); lit('fog', glowOn); lit('energy', ions.uniforms.uEnergy.value > 0); lit('lamp', robot.lamp); lit('window', turnGoal > 0); lit('sound', !party.muted)
   drawOsd(); drawDesk()
 }
 const held = new Set<string>(), pressed = new Map<string, number>()
 function act(id: string) {
   pressed.set(id, 0.14)
   if (id.startsWith('cam')) { const i = +id[3]; if (i !== active) { active = i; breakUp = 1; status.textContent = `Now showing ${CAMS[i].name.toLowerCase()} camera` } }
-  if (id.startsWith('exp:')) monitor.press(id.slice(4), archive, plant)
+  if (id.startsWith('exp:')) monitor.press(id.slice(4), archive, plant, research)
   if (id.startsWith('sw:')) plant.toggle(id.slice(3) as Switch)
   switch (id) {
     case 'ions': ions.wanted = !ions.wanted; ions.show(ions.on); break
@@ -148,6 +151,7 @@ function act(id: string) {
     case 'fire': plant.fire(); break
     case 'ack': plant.ack(); break
     case 'test': lampTest = 1.5; break
+    case 'sound': party.muted = !party.muted; break
     case 'window': turnGoal = turnGoal ? 0 : 1; leanGoal = 0; break
     case 'cover': coverOpen = !coverOpen; break
     case 'scram': if (coverOpen) plant.scram(); else coverOpen = true; break
@@ -188,6 +192,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (o === room.exp.mesh) {
     if (!leanGoal) { focus = o; leanGoal = 1; return }
     const what = monitor.at(h!.uv!.x, 1 - h!.uv!.y, room.exp.pw, room.exp.ph)
+    if (what?.startsWith('open:')) { grab(what); return }
     if (what === 'scrub') { grab('scrub'); monitor.scrub(h!.uv!.x, room.exp.pw, archive) } else if (what) act('exp:' + what); else grab('back')
     drawDesk(); return
   }
@@ -216,6 +221,7 @@ const release = (e: PointerEvent) => {
   const g = grabs.get(e.pointerId); if (!g) return; grabs.delete(e.pointerId)
   if (g.id === 'fly' || g.id === 'look') room.sticks[g.id].x = room.sticks[g.id].y = 0
   if (g.id === 'screen' && !g.moved && e.type === 'pointerup') { if (lean < 0.02) focus = room.main.mesh; leanGoal = leanGoal ? 0 : 1 }
+  if (g.id.startsWith('open:') && !g.moved && e.type === 'pointerup') { const a = document.createElement('a'); a.href = g.id.slice(5); a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove() }
   if (g.id === 'back' && !g.moved) leanGoal = 0
   if (g.id === 'head') refresh()
 }
@@ -255,7 +261,7 @@ addEventListener('resize', size); size()
 let osdAge = 0, deskAge = 0, tick = 0
 function frame(t: number, dt: number) {
   uniforms.uTime.value = t; feed.final.uniforms.uTime.value = pane.final.uniforms.uTime.value = t
-  plant.step(dt); follow(dt, t); uniforms.uPower.value = level * (1 + 0.035 * Math.sin(t * 5.1) * Math.sin(t * 2.3))
+  plant.step(dt); follow(dt, t); party.step(dt); uniforms.uPower.value = level * (1 + 0.035 * Math.sin(t * 5.1) * Math.sin(t * 2.3))
   flyRobot(dt); 
   model.position.copy(robot.pos); model.quaternion.copy(robot.quat)
   const f = new THREE.Vector3(0, 0.02, -0.06).applyQuaternion(model.quaternion).add(robot.pos); headlamp.set(f.x, f.y, f.z, robot.lamp ? 0.045 : 0)
@@ -273,15 +279,16 @@ function frame(t: number, dt: number) {
   renderer.render(room.scene, eye)
 }
 room.scene.updateMatrixWorld(true); refresh()
-if (q.has('test')) Object.assign(window, { __desk: { act, plant, archive, ions, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] } } })
+if (q.has('test')) Object.assign(window, { __desk: { room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire() }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
   if (q.has('pad')) { focus = room.tabs[+q.get('pad')!].mesh; lean = leanGoal = 1 } if (q.has('lean')) lean = leanGoal = 1
   if (q.has('exp')) { focus = room.exp.mesh; lean = leanGoal = 1 }
+  if (q.has('research')) monitor.page = 'research'
   if (q.has('look')) turn = turnGoal = 1
   if (q.has('tab')) { left.tab = +q.get('tab')!; right.tab = +q.get('tab')! }
-  const shoot = () => { follow(0, 9); level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
+  const shoot = () => { follow(0, 9); if (plant.win) { party.start(true); party.step(3.6) } level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
   let n = 0; const wait = +(q.get('wait') ?? 5), go = () => { if (q.has('fire')) { plant.step(0.1); follow(0, n * 0.1) } if (n++ < Math.max(wait, 12)) setTimeout(go, 30); else shoot() }; go()
 } else if (blind) { let t = 0; setInterval(() => frame((t += 0.05), 0.05), 20) } else {
   let last = performance.now(), slow = 0, n = 0

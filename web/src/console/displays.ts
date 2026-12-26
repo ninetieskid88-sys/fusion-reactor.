@@ -6,6 +6,7 @@ import { LIMITS, power, showKnob, time, toDial, fromDial, verdictText, type Knob
 import type { Robot } from './robot'
 import type { View } from './recorder'
 type G = CanvasRenderingContext2D
+const sci = (v: number) => v < 1 ? '0' : v.toExponential(1).replace(/e\+(\d+)/, (_, e: string) => ' × 10' + [...e].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join(''))
 const F = '"Barlow","DIN Alternate","Roboto","Segoe UI",system-ui,sans-serif'
 const INK = '#eef3f5', DIM = '#93a1a8', LINE = '#2b3439', BG = '#0a0e10', HOT = '#ff5c9d', ICE = '#8fd0ff', AMBER = '#ffb648', GOOD = '#7fe3a8', BAD = '#ff6a5a'
 const put = (g: G, s: string, x: number, y: number, px: number, c = INK, a: CanvasTextAlign = 'left', w = 600, max?: number) => { g.font = `${w} ${px}px ${F}`; g.textAlign = a; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(s, x, y, max) }
@@ -64,7 +65,7 @@ export class ShotTablet {
     if (this.tab === 1) {
       const n = rr.now, rows: [string, number, string][] = [['Fusion', n.fusion, INK], ['Heating into plasma', n.heat, INK], ['Self-heating', n.alpha, INK], ['X-ray loss', -n.xray, INK], ['Leakage loss', -n.conduction, INK], ['Electricity made', n.gross, INK], ['Heater mains draw', -n.heat / 0.6, INK], ['Net electricity', n.net, n.net > 0 ? GOOD : BAD]]
       rows.forEach(([l, v, c], i) => { const y = 164 + i * 58 + (i > 6 ? 14 : i > 4 ? 8 : 0); if (i === 5 || i === 7) { g.fillStyle = LINE; g.fillRect(34, y - 46, w - 68, 2) } put(g, l, 34, y, 40, i === 7 ? INK : DIM); put(g, power(v).join(' '), w - 40, y, 46, c, 'right') })
-      put(g, `Neutrons ${n.neutrons.toExponential(1).replace('e+', ' × 10^')} per s`, 34, 676, 34, DIM); put(g, 'Pumps, cooling not included', w - 40, 676, 34, DIM, 'right')
+      put(g, `Neutrons ${sci(n.neutrons)} per s`, 34, 676, 34, DIM); put(g, 'Pumps, cooling not included', w - 40, 676, 34, DIM, 'right')
     } else {
       const [a, b] = view.live && pl.running ? [rr.ending === 'steady' ? 'Holding steady' : 'Burning', `Hold time ${time(rr.now.tau).join(' ')}, needs ${time(rr.now.tauNeeded).join(' ') || 'more heating'}`] : verdictText({ verdict: s.verdict, first: s.first, now: s.recs.at(-1)!.now })
       put(g, a, 34, 180, 66, view.live && pl.running ? INK : s.verdict === 'net' ? GOOD : AMBER); put(g, b, 34, 236, 38, DIM, 'left', 600, w - 70)
@@ -106,7 +107,7 @@ export class RobotTablet {
       axes(g, X, Y, W, H, e ? ['', '', ''] : ['peak', '', '0'], ['0', e ? `${(st.bin * 26).toPrecision(3)} keV` : `${cm.toPrecision(3)} cm`], e ? 'energy of each ion' : 'distance from the axis')
       g.fillStyle = e ? AMBER : ICE; const bw = W / d.length; d.forEach((v, i) => { const y = (H * v) / top; g.beginPath(); g.roundRect(X + i * bw + 3, Y + H - y, bw - 6, y, [Math.min(6, y), Math.min(6, y), 0, 0]); g.fill() })
     }
-    put(g, `1 dot = ${weight.toExponential(1).replace('e+', ' × 10^')} real ions, sampled at ${ions.set.keV.toPrecision(3)} keV`, 34, 256, 34, DIM)
+    put(g, `1 dot = ${sci(weight)} real ions, sampled at ${ions.set.keV.toPrecision(3)} keV`, 34, 256, 34, DIM)
   }
   /** Returns a camera number when the tap was on the map, otherwise -1. */
   tap(u: number, v: number, w: number, h: number) { const t = tabAt(2, u, v); if (t >= 0) { this.tab = t; return -1 } if (this.tab) { this.chart = (this.chart + 1) % 3; return -1 } return CAMSPOT.findIndex(([x, z]) => Math.hypot(u * w - mx(x), v * h - mz(z)) < 48) }

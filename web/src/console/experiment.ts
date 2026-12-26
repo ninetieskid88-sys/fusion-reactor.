@@ -1,17 +1,21 @@
 // The experiment monitor: every number, the graphs, the shot history and the replay controls.
-import { PRESETS, heatCapacity } from '../physics/power'
+import { PRESETS } from '../physics/power'
 import { power, showKnob, slowed, time, verdictText, type Plant } from './plant'
+import { NAMES, learn } from '../research/learn'
+import type { Research } from '../research/feed'
+import { CHECKED, GAIN } from '../research/records'
 import { duration, type Archive, type Rec, type ShotRecord, type View } from './recorder'
 type G = CanvasRenderingContext2D
 const F = '"Barlow","DIN Alternate","Roboto","Segoe UI",system-ui,sans-serif'
 const INK = '#eef3f5', DIM = '#93a1a8', LINE = '#263036', BG = '#090d0f', PANEL = '#12191d', HOT = '#ff5c9d', ICE = '#8fd0ff', AMBER = '#ffb648', GOOD = '#7fe3a8', BAD = '#ff7a6a'
 const SX = 460, BAR = { x: SX + 30, y: 868, w: 1080, h: 26 }
+const sci = (v: number) => { const [m, e] = v.toExponential(1).split('e'); return `${m}×10${[...String(+e)].map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c])).join('')}` }
 type Hit = { x: number; y: number; w: number; h: number; id: string }
 const word = (s: ShotRecord) => ({ fizzle: 'Heat leak', radiative: 'Radiative', beta: 'Beta limit', scram: 'SCRAM', net: 'Net power', held: 'Held', running: 'Burning', steady: 'Steady' })[s.verdict]
 const tone = (s: ShotRecord) => (s.verdict === 'net' ? GOOD : s.verdict === 'held' || s.verdict === 'scram' || s.verdict === 'running' ? INK : AMBER)
 
 export class ExperimentMonitor {
-  private hits: Hit[] = []; scroll = 0; private sure = 0
+  private hits: Hit[] = []; scroll = 0; page: 'shots' | 'research' = 'shots'; from = 0; private sure = 0
   private put(g: G, s: string, x: number, y: number, px: number, c = INK, a: CanvasTextAlign = 'left', w = 600, max?: number) { g.font = `${w} ${px}px ${F}`; g.textAlign = a; g.textBaseline = 'alphabetic'; g.fillStyle = c; g.fillText(s, x, y, max) }
   private key(g: G, id: string, s: string, x: number, y: number, w: number, h: number, on = false, off = false) {
     g.fillStyle = on ? '#dfe7ea' : '#1c272d'; g.beginPath(); g.roundRect(x, y, w, h, 10); g.fill(); const c = on ? '#0a0e10' : off ? '#4b575e' : INK, cx = x + w / 2, cy = y + h / 2; g.fillStyle = c
@@ -36,63 +40,110 @@ export class ExperimentMonitor {
     }
     g.fillStyle = 'rgba(238,243,245,.55)'; g.fillRect(tx(r.t) - 1, Y, 2, H)
   }
-  draw(g: G, w: number, h: number, a: Archive, v: View, plant: Plant) {
+  private wrap(g: G, s: string, x: number, y: number, W: number, px: number, lines: number, c = INK, lh = 1.25) { g.font = `600 ${px}px ${F}`; let l = '', n = 0; const ws = s.split(' '); for (let i = 0; i < ws.length; i++) { const t = l ? l + ' ' + ws[i] : ws[i]; if (g.measureText(t).width > W && l) { if (++n === lines) { this.put(g, l + '…', x, y, px, c); return n } this.put(g, l, x, y, px, c); y += px * lh; l = ws[i] } else l = t } this.put(g, l, x, y, px, c); return n + 1 }
+  /** Records to beat, what the shots have taught, and the newest papers. */
+  private research(g: G, w: number, h: number, a: Archive, plant: Plant, R: Research) {
+    this.put(g, 'Research', 28, 62, 44); this.key(g, 'shots', 'Back to shots', w - 268, 24, 240, 58)
+    const cw = 690; this.put(g, 'Records to beat', 28, 124, 32, DIM); let y = 142
+    const best = Math.max(0, ...a.shots.filter((s) => s.verdict === 'net' || s.verdict === 'held').map((s) => s.recs.at(-1)!.t))
+    const card = (t: string, val: string, who: string, note: string, url: string, beat: string) => { g.fillStyle = PANEL; g.beginPath(); g.roundRect(28, y, cw, 122, 10); g.fill(); this.put(g, t, 46, y + 34, 25, DIM); this.put(g, val, 46, y + 82, 46); g.font = `600 46px ${F}`; const vx = 46 + g.measureText(val).width + 20; this.put(g, who, vx, y + 80, 25, INK, 'left', 600, cw + 10 - vx); this.put(g, note, 46, y + 111, 22, DIM, 'left', 600, cw - 36); if (beat) this.put(g, beat, cw + 8, y + 34, 24, GOOD, 'right'); this.hits.push({ x: 28, y, w: cw, h: 122, id: 'open:' + url }); y += 132 }
+    for (const r of R.records) card(r.label, r.seconds > 999 ? r.seconds.toLocaleString('en') + ' s' : time(r.seconds).join(' '), `${r.holder}, ${r.when}`, r.note, r.url, best > r.seconds ? 'Passed in the model' : '')
+    card(GAIN.label, GAIN.value, `${GAIN.holder}, ${GAIN.when}`, GAIN.note, GAIN.url, '')
+    // learned law
+    const l = learn(a.shots); this.put(g, 'What your shots have taught it', 28, y + 34, 32, DIM); y += 52; g.fillStyle = PANEL; g.beginPath(); g.roundRect(28, y, cw, h - y - 28, 10); g.fill()
+    if (!l) this.wrap(g, 'Nothing yet. Fire a shot and it starts fitting how fast heat leaks, then predicts the next one.', 46, y + 46, cw - 40, 29, 3)
+    else {
+      this.put(g, `From ${l.shots} ${l.shots === 1 ? 'shot' : 'shots'}: doubling this changes hold time by`, 46, y + 38, 26, DIM)
+      NAMES.forEach((n, i) => { const x = 46 + (i % 2) * 330, yy = y + 78 + Math.floor(i / 2) * 38, f = 2 ** -l.k[i]; this.put(g, n[0].toUpperCase() + n.slice(1), x, yy, 27, DIM); this.put(g, l.tested[i] ? `${f >= 10 ? f.toFixed(0) : f.toPrecision(2)} x` : 'untried', x + 300, yy, 27, l.tested[i] ? INK : DIM, 'right') })
+      const g0 = a.shots.filter((s) => s.guess).slice(-12), err = (s: ShotRecord) => Math.abs(s.guess!.tau / s.first.tau - 1) * 100
+      const yy = y + 160; if (g0.length) { this.put(g, 'How far off each prediction was', 46, yy, 26, DIM); const bw = (cw - 60) / 12, top = yy + 16, H = h - 28 - top - 44; g0.forEach((s, i) => { const e = err(s), bh = Math.max(4, Math.min(1, e / 100) * H), x = 46 + i * bw; g.fillStyle = e < 25 ? GOOD : AMBER; g.beginPath(); g.roundRect(x, top + 24 + H - bh, bw - 8, bh, [5, 5, 0, 0]); g.fill(); this.put(g, e > 999 ? '>999%' : e.toFixed(0) + '%', x + (bw - 8) / 2, top + 18 + H - bh, 20, INK, 'center', 600, bw - 4) }) } else this.wrap(g, 'Fire a second shot to see how well it predicts.', 46, yy, cw - 40, 26, 2, DIM)
+    }
+    // papers
+    const X = cw + 62, W = w - X - 28, claims = R.claims; this.put(g, 'Newest papers', X, 124, 32, DIM); this.key(g, 'refresh', R.busy ? 'Checking' : 'Check now', w - 208, 94, 180, 44, false, R.busy)
+    const d = R.lib.fetched ? new Date(R.lib.fetched) : null; this.put(g, `${R.problem ? R.problem + '. ' : ''}${d ? `List from ${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} ${d.getFullYear()}` : 'No list yet'}. Records checked ${CHECKED}.`, X, 168, 23, R.problem ? AMBER : DIM, 'left', 600, W)
+    let py = 186
+    const c = claims[0]; if (c) { const wide = W - 36; g.fillStyle = '#33270f'; g.beginPath(); g.roundRect(X, py, W, 232, 10); g.fill(); this.put(g, `Possible new record: ${time(c.seconds).join(' ')}`, X + 18, py + 42, 32, AMBER, 'left', 600, wide); this.wrap(g, c.quote, X + 18, py + 78, wide, 23, 3); this.key(g, 'open:' + c.url, 'Read paper', X + 18, py + 164, 220, 54); this.key(g, 'accept', 'Accept', X + 250, py + 164, 180, 54); this.key(g, 'ignore', 'Ignore', X + 442, py + 164, 180, 54); py += 244 }
+    const rows = Math.floor((h - 92 - py) / 98), list = R.lib.papers; this.from = Math.max(0, Math.min(this.from, list.length - rows))
+    list.slice(this.from, this.from + rows).forEach((p, i) => { const yy = py + i * 98; g.fillStyle = PANEL; g.beginPath(); g.roundRect(X, yy, W, 90, 10); g.fill(); this.wrap(g, p.title, X + 18, yy + 30, W - 36, 24, 2, INK, 1.12); this.put(g, `${p.date}   ${/arxiv/i.test(p.venue + p.url) ? 'arXiv, not peer reviewed' : p.venue}`, X + 18, yy + 82, 20, DIM, 'left', 600, W - 36); this.hits.push({ x: X, y: yy, w: W, h: 90, id: 'open:' + p.url }) })
+    this.key(g, 'pnewer', 'Newer', X, h - 80, 180, 52, false, this.from === 0); this.key(g, 'polder', 'Older', X + 192, h - 80, 180, 52, false, this.from >= list.length - rows); this.put(g, 'Tap a paper to open it', w - 28, h - 46, 24, DIM, 'right')
+    void plant
+  }
+  draw(g: G, w: number, h: number, a: Archive, v: View, plant: Plant, R: Research) {
     this.hits = []; g.fillStyle = BG; g.fillRect(0, 0, w, h)
+    if (this.page === 'research') { this.research(g, w, h, a, plant, R); return }
     // history
-    this.put(g, 'Experiments', 28, 62, 44); this.put(g, a.shots.length ? `${a.shots.length} on file` : '', SX - 28, 60, 27, DIM, 'right')
-    if (a.running) this.key(g, 'live', `Live: shot ${a.live!.id}`, 24, 88, SX - 48, 62, v.live)
-    const top = a.running ? 164 : 92, rows = Math.floor((h - 92 - top) / 96), list = [...a.shots].reverse(); this.scroll = Math.max(0, Math.min(this.scroll, list.length - rows))
+    this.put(g, 'Shots', 28, 62, 44); this.key(g, 'research', R.claims.length ? 'Research !' : 'Research', SX - 208, 24, 184, 52)
+    if (a.running) this.key(g, 'live', `Live: shot ${a.live!.id}`, 24, 88, SX - 48, 62, v.live); else this.key(g, 'suggest', 'Suggest next shot', 24, 88, SX - 48, 62)
+    let top = 164; if (plant.idea && !a.running) { const q = plant.set, tall = 72 + 30 * Math.min(5, Math.ceil(plant.idea.length / 31)); g.fillStyle = '#1d2a22'; g.beginPath(); g.roundRect(24, 160, SX - 48, tall, 10); g.fill(); this.put(g, `${showKnob('B', q.B)}, ${showKnob('radius', q.radius)}, ${showKnob('T0', q.T0)}`, 42, 202, 32, GOOD, 'left', 600, SX - 84); this.wrap(g, plant.idea, 42, 236, SX - 84, 24, 5); top = 170 + tall }
+    const rows = Math.floor((h - 92 - top) / 96), list = [...a.shots].reverse(); this.scroll = Math.max(0, Math.min(this.scroll, list.length - rows))
     if (!list.length && !a.running) { this.put(g, 'Nothing fired yet.', 28, 150, 32, DIM); this.put(g, 'Every shot is saved here.', 28, 192, 32, DIM) }
     list.slice(this.scroll, this.scroll + rows).forEach((s, i) => {
       const y = top + i * 96, on = s === a.picked; g.fillStyle = on ? '#24323a' : PANEL; g.beginPath(); g.roundRect(24, y, SX - 48, 88, 10); g.fill(); this.hits.push({ x: 24, y, w: SX - 48, h: 88, id: 'pick:' + s.id })
       this.put(g, `${s.id}`, 42, y + 56, 40, on ? INK : DIM, 'left', 600, 60); this.put(g, s.name + (s.star ? '  ★' : ''), 112, y + 38, 30, INK, 'left', 600, 300)
-      this.put(g, word(s), 112, y + 73, 27, tone(s)); const d = new Date(s.date); this.put(g, `${d.getDate()}/${d.getMonth() + 1}  ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, SX - 42, y + 73, 25, DIM, 'right')
+      this.put(g, s.wins?.length ? s.wins.at(-1)! : word(s), 112, y + 73, 27, s.wins?.length ? AMBER : tone(s), 'left', 600, 150); const d = new Date(s.date); this.put(g, `${d.getDate()}/${d.getMonth() + 1}  ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, SX - 42, y + 73, 25, DIM, 'right')
     })
     if (list.length > rows) { this.key(g, 'newer', 'Newer', 24, h - 80, 200, 60, false, this.scroll === 0); this.key(g, 'older', 'Older', 236, h - 80, 200, 60, false, this.scroll >= list.length - rows) }
     g.fillStyle = LINE; g.fillRect(SX, 0, 2, h)
     const x0 = SX + 30, W = w - x0 - 28, s = v.shot, r = v.r
     if (!s || !r) { this.put(g, 'Ready for the first experiment', x0, 90, 56); this.put(g, 'Pick a preset on the left tablet, press Quick start, then Fire.', x0, 144, 34, DIM); const e = plant.expected; if (e) { this.put(g, `${plant.preset >= 0 ? PRESETS[plant.preset].name : 'Your settings'}: expect ${verdictText(e)[0].toLowerCase()}`, x0, 230, 40, AMBER); this.put(g, verdictText(e)[1], x0, 280, 32, DIM) } return }
     // headline
+    const party = plant.win && v.live
     const n = r.now, p = s.p, over = !v.live || !a.running, [vt, vs] = over ? verdictText({ verdict: s.verdict, first: s.first, now: s.recs.at(-1)!.now } as Parameters<typeof verdictText>[0]) : [r.ending === 'steady' ? 'Holding steady' : 'Burning', slowed(r.slow)]
     this.put(g, `Shot ${s.id}  ${s.name}`, x0, 62, 46, INK, 'left', 600, 640); this.put(g, vt, x0, 112, 36, over ? tone(s) : HOT); g.font = `600 36px ${F}`; const vw = g.measureText(vt).width; this.put(g, vs, x0 + vw + 22, 111, 29, DIM, 'left', 600, W - vw - 330)
     let bx = w - 28; const tag = (t: string, bg: string, c: string) => { g.font = `700 25px ${F}`; const tw = g.measureText(t).width + 28; bx -= tw; g.fillStyle = bg; g.beginPath(); g.roundRect(bx, 28, tw, 44, 8); g.fill(); this.put(g, t, bx + tw / 2, 59, 25, c, 'center', 700); bx -= 12 }
     tag('Level 0: toy model', '#24323a', INK); if (p.turbulence < 0.1) tag('Hypothetical', AMBER, '#1d1200'); if (!v.live) tag('Replay', '#e9f0f2', '#0a0e10')
-    this.put(g, `${p.fuel}   ${showKnob('B', p.B)}   radius ${showKnob('radius', p.radius)}   length ${showKnob('length', p.length)}   turbulence ${p.turbulence.toFixed(2)}   Zeff ${p.zeff.toFixed(2)}`, x0, 154, 27, DIM, 'left', 600, W)
+    const G0 = s.guess, told = G0 ? `   predicted hold ${time(G0.tau).join(' ')}, got ${time(s.first.tau).join(' ')}` : ''
+    if (party) { g.fillStyle = AMBER; g.beginPath(); g.roundRect(x0, 14, W, 150, 12); g.fill(); this.put(g, plant.win!.title, x0 + 24, 88, 68, '#1d1200', 'left', 700); this.put(g, plant.win!.sub, x0 + 24, 138, 32, '#1d1200', 'left', 600, W - 48) }
+    else this.put(g, `${p.fuel}   ${showKnob('B', p.B)}   radius ${showKnob('radius', p.radius)}   length ${showKnob('length', p.length)}   turbulence ${p.turbulence.toFixed(2)}   Zeff ${p.zeff.toFixed(2)}${told}`, x0, 154, 27, DIM, 'left', 600, W)
     // numbers
     const pw = (x: number) => power(x).join(' '), cells: [string, string, string?][] = [
-      ['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['In degrees', `${(n.T * 11.604).toPrecision(3)} M °C`], ['Density', `${s.n.toExponential(1).replace('e+', '×10^')} /m³`], ['Beta', n.beta.toPrecision(2)], ['Stored heat', `${pw(n.W).replace(/W$/, 'J')}`],
-      ['Heat hold time', time(n.tau).join(' '), ICE], ['Hold time needed', time(n.tauNeeded).join(' ') || '∞', AMBER], ['Heat leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall load', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK], ['Neutrons', `${n.neutrons < 1 ? 0 : n.neutrons.toExponential(1).replace('e+', '×10^')} /s`],
-      ['Fusion power', pw(n.fusion)], ['Heating power', pw(n.heat)], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q this shot', s.bestQ.toPrecision(2)], ['Net electricity', pw(n.net), n.net > 0 ? GOOD : BAD]]
+      ['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['In degrees', `${(n.T * 11.604).toPrecision(3)} M °C`], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Stored heat', `${pw(n.W).replace(/W$/, 'J')}`],
+      ['Heat hold time', time(n.tau).join(' '), ICE], ['Hold time needed', time(n.tauNeeded).join(' ') || '∞', AMBER], ['Heat leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall load', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK], ['Neutrons', `${n.neutrons < 1 ? 0 : sci(n.neutrons)} /s`],
+      ['Fusion power', pw(n.fusion)], ['Heating power', pw(n.heat)], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q this shot', s.bestQ.toPrecision(2)], ['Net electricity', pw(n.net), n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK]]
     const cw = W / 5; cells.forEach(([l, t, c], i) => { const x = x0 + (i % 5) * cw, y = 178 + Math.floor(i / 5) * 106; g.fillStyle = PANEL; g.beginPath(); g.roundRect(x, y, cw - 12, 96, 10); g.fill(); this.put(g, l, x + 16, y + 35, 25, DIM, 'left', 600, cw - 40); this.put(g, t, x + 16, y + 79, 37, c ?? INK, 'left', 600, cw - 40) })
-    void heatCapacity
     // graphs
     const gy = 506, gh = 330, gw = (W - 24) / 3
     this.chart(g, x0, gy, gw, gh, 'Temperature, keV', s, r, [{ f: (q) => q.now.T, c: HOT }], { fmt: (x) => x.toPrecision(3) })
-    this.chart(g, x0 + gw + 12, gy, gw, gh, 'Hold time, log', s, r, [{ f: (q) => q.now.tau, c: ICE, name: 'got' }, { f: (q) => q.now.tauNeeded, c: AMBER, name: 'needed' }], { log: true, fmt: (x) => time(x).join(' ') })
+    this.chart(g, x0 + gw + 12, gy, gw, gh, 'Hold time (log)', s, r, [{ f: (q) => q.now.tau, c: ICE, name: 'got' }, { f: (q) => q.now.tauNeeded, c: AMBER, name: 'need' }], { log: true, fmt: (x) => time(x).join(' ') })
     this.chart(g, x0 + 2 * (gw + 12), gy, gw, gh, 'Net electricity', s, r, [{ f: (q) => q.now.net, c: '#c9d6db' }], { fmt: pw })
     // replay
     const by = 916, d = duration(s)
-    if (v.live) { this.put(g, a.running ? `Recording, T+ ${time(r.t).join(' ')}` : '', x0, by + 44, 36, HOT); this.put(g, 'Replay controls appear when the shot ends', x0, 884, 28, DIM); return }
+    if (v.live) {
+      if (!a.running) return
+      const calm = r.ending === 'steady'; this.key(g, 'livepause', plant.paused ? '>' : '||', x0, by, 100, 66, plant.paused); this.key(g, 'liveslow', 'Slower', x0 + 112, by, 130, 66, false, plant.boost === 1); this.key(g, 'livefast', '>>', x0 + 254, by, 100, 66, plant.boost > 1, !calm)
+      this.put(g, `${plant.paused ? 'Paused' : 'Recording'}, T+ ${time(r.t).join(' ')}`, x0 + 376, by + 32, 34, HOT); const next = plant.records().filter((q) => q.seconds > r.t).sort((p, q) => p.seconds - q.seconds)[0]
+      this.put(g, calm ? (next ? `Next record: ${time(next.seconds).join(' ')}, ${next.holder}` : 'Past every record on file') : 'Fast forward unlocks once the plasma holds steady', x0 + 376, by + 64, 25, DIM, 'left', 600, W - 380); return
+    }
     BAR.x = x0; BAR.w = W; g.fillStyle = '#233037'; g.beginPath(); g.roundRect(x0, BAR.y, W, 14, 7); g.fill(); const f = d ? a.pos / d : 0; g.fillStyle = HOT; g.beginPath(); g.roundRect(x0, BAR.y, Math.max(14, W * f), 14, 7); g.fill()
     for (const e of s.events) { g.fillStyle = AMBER; g.fillRect(x0 + (W * e.w) / (d || 1) - 3, BAR.y - 8, 6, 30) } g.fillStyle = INK; g.beginPath(); g.arc(x0 + W * f, BAR.y + 7, 17, 0, 7); g.fill(); this.hits.push({ x: x0 - 20, y: BAR.y - 24, w: W + 40, h: 62, id: 'scrub' })
     let kx = x0; const k = (id: string, t: string, kw: number, on = false) => { this.key(g, id, t, kx, by, kw, 66, on); kx += kw + 8 }
     k('prevframe', '|<', 72); k('rewind', '<<', 80, a.playing && a.speed < 0); k('play', a.playing ? '||' : '>', 100, a.playing); k('forward', '>>', 80, a.playing && a.speed > 1); k('nextframe', '>|', 72); k('slower', 'Slower', 116)
-    const near = s.events.filter((e) => e.w <= a.pos + 1e-6).at(-1)
-    this.put(g, `${a.speed}x`, kx + 12, by + 30, 30, INK); this.put(g, `T+ ${time(r.t).join(' ')}${near ? ', ' + near.label : ''}`, kx + 12, by + 60, 24, DIM, 'left', 600, x0 + W - 478 - kx)
-    kx = x0 + W - 462; k('clone', 'Use settings', 190); k('star', s.star ? 'Unstar' : 'Star', 116, s.star); k('delete', this.sure ? 'Sure?' : 'Delete', 132, !!this.sure)
+    this.put(g, `${a.speed}x`, kx + 12, by + 30, 30, INK); this.put(g, `T+ ${time(r.t).join(' ')}`, kx + 12, by + 60, 24, DIM, 'left', 600, x0 + W - 404 - kx)
+    kx = x0 + W - 388; k('clone', 'Reuse', 116); k('star', s.star ? 'Unstar' : 'Star', 116, s.star); k('delete', this.sure ? 'Sure?' : 'Delete', 126, !!this.sure)
   }
   /** u, v from the top left. */
   at(u: number, v: number, w: number, h: number) { const x = u * w, y = v * h; return this.hits.find((k) => x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h)?.id }
   scrub(u: number, w: number, a: Archive) { a.seek((u * w - BAR.x) / BAR.w) }
-  press(id: string, a: Archive, plant: Plant) {
+  press(id: string, a: Archive, plant: Plant, R: Research) {
     if (id !== 'delete') this.sure = 0
     if (id.startsWith('pick:')) { const s = a.shots.find((q) => q.id === +id.slice(5)); if (s) a.pick(s) }
     switch (id) {
       case 'live': a.goLive(); break
+      case 'research': this.page = 'research'; break
+      case 'shots': this.page = 'shots'; break
+      case 'suggest': plant.suggest(); break
+      case 'refresh': void R.refresh(); break
+      case 'accept': if (R.claims[0]) R.accept(R.claims[0]); break
+      case 'ignore': if (R.claims[0]) R.ignore(R.claims[0]); break
+      case 'polder': this.from += 5; break
+      case 'pnewer': this.from -= 5; break
+      case 'livepause': plant.pause(); break
+      case 'livefast': plant.faster(1); break
+      case 'liveslow': plant.faster(-1); break
       case 'older': this.scroll += 4; break
       case 'newer': this.scroll -= 4; break
-      case 'play': a.toggle(); break
-      case 'forward': a.faster(1); break
+      case 'play': if (a.running && !a.picked) plant.pause(); else a.toggle(); break
+      case 'forward': if (a.running && !a.picked) plant.faster(1); else a.faster(1); break
       case 'slower': a.faster(-1); break
       case 'rewind': a.rewind(); break
       case 'prevframe': a.frame(-1); break

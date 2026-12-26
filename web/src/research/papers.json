@@ -1,0 +1,302 @@
+{
+ "papers": [
+  {
+   "title": "Demonstration of H-mode Error Field Identification in a Single Discharge via Island Healing",
+   "date": "2026-12-22",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/aed23c",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Optimization of a race-track radio frequency ion source for EAST NBI",
+   "date": "2026-12-19",
+   "venue": "Fusion Engineering and Design",
+   "url": "https://doi.org/10.1016/j.fusengdes.2026.116220",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Long-pulse sustainment of edge localized mode suppression via integrated resonant magnetic perturbation control in KSTAR",
+   "date": "2026-12-15",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/aec96e",
+   "topic": "any",
+   "seconds": 45,
+   "quote": "Important progress has been achieved in the resonant magnetic perturbation (RMP) control of edge localized modes (ELMs) in long-pulse tokamak operation, highlighted by a series of record-breaking discharges lasting up to 45 s in the Korea Superconducting Tokam"
+  },
+  {
+   "title": "Hybrid magnetic diagnostics on DEMO: general concept and integration studies",
+   "date": "2026-12-08",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/aeba9d",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Physics Basis, Optimization, and Control for Integrated 3D Edge Long-Pulse Tokamak Scenarios & Integrated 3D-edge Long-pulse Tokamak Scenarios – Extended with Core Instability and Transport Control",
+   "date": "2026-12-07",
+   "venue": "OSTI OAI (U.S. Department of Energy Office of Scientific and Technical Information)",
+   "url": "https://doi.org/10.2172/17431419",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Формирование компактных торов в плазменных разрядах",
+   "date": "2026-11-30",
+   "venue": "journal not listed",
+   "url": "https://doi.org/10.56761/efre2026.s2-p-045903",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Density measurement results of the Cotton–Mouton effect polarimetry on EAST",
+   "date": "2026-11-25",
+   "venue": "Plasma Science and Technology",
+   "url": "https://doi.org/10.1088/2058-6272/aec6e5",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Performance Assessment of a GEM-Based SXR Diagnostic System Operating in the WEST Plasma Environment",
+   "date": "2026-11-16",
+   "venue": "Energies",
+   "url": "https://doi.org/10.3390/en19225543",
+   "topic": "any",
+   "seconds": 1300,
+   "quote": "Specifically, the system features a radiation-hardened front-end capable of providing simultaneous 1D spatial (1 cm resolution) and spectrally resolved SXR measurements across ohmic and lower hybrid current drive (LHCD) discharges up to 1300 s."
+  },
+  {
+   "title": "Quantitative study of argon retention in molybdenum-argon co-deposited layers on tungsten substrate via laser-induced breakdown spectroscopy",
+   "date": "2026-11-06",
+   "venue": "Fusion Engineering and Design",
+   "url": "https://doi.org/10.1016/j.fusengdes.2026.116145",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "A physics-based-preconditioned quasi-Newton solver for energy- and momentum-conserving implicit hybrid particle-in-cell simulations",
+   "date": "2026-11-05",
+   "venue": "arXiv",
+   "url": "https://doi.org/10.48550/arxiv.2611.08402",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Comparative study of damage on tungsten materials irradiated by ELM-like plasma with different energy densities expected in ITER operations",
+   "date": "2026-11-01",
+   "venue": "Plasma Physics and Controlled Fusion",
+   "url": "https://doi.org/10.1088/1361-6587/aec47c",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Application of low- Z materials for enhancing H-mode plasma performance and pulse duration in EAST with full metal wall",
+   "date": "2026-10-30",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/aeb707",
+   "topic": "any",
+   "seconds": 105,
+   "quote": "Continuous boron injection effectively suppresses high- Z impurity accumulation and maintains a low effective charge (Z eff), reducing the core W 44+ density peak by up to ∼40%, and enabling reproducible 105 s H-mode discharges."
+  },
+  {
+   "title": "Precursor warning of NTM/TM trigger regime in EAST based on supervised learning with rolling-aware hard-negative training",
+   "date": "2026-10-29",
+   "venue": "Frontiers in Physics",
+   "url": "https://doi.org/10.3389/fphy.2026.1924532",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Thermo-mechanical and quasi-optical analysis of the ECRH equatorial launcher focusing mirror towards CFEDR",
+   "date": "2026-10-23",
+   "venue": "Fusion Engineering and Design",
+   "url": "https://doi.org/10.1016/j.fusengdes.2026.116126",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Research on grid connection scheme of long pulse fusion power plant based on robust optimal power flow and energy storage coordination",
+   "date": "2026-10-22",
+   "venue": "Fusion Engineering and Design",
+   "url": "https://doi.org/10.1016/j.fusengdes.2026.116124",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Roles of KSTAR toward reactor-relevant diagnostics",
+   "date": "2026-10-22",
+   "venue": "Plasma Science and Technology",
+   "url": "https://doi.org/10.1088/2058-6272/aeb854",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Thermodynamic Equilibrium Analysis of the Energy Conversion System for a Dual-Cooled Blanket Tokamak Reactor with Long-Pulse Operation",
+   "date": "2026-10-22",
+   "venue": "International Conference on Nuclear and Renewable Energy Resources (NURER)",
+   "url": "https://doi.org/10.3390/engproc2026160020",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Catalyzed deuterium fusion neutron source for the transmutation of minor actinides, production of tritium, and electrical power generation",
+   "date": "2026-10-14",
+   "venue": "Nuclear Engineering and Technology",
+   "url": "https://doi.org/10.1016/j.net.2026.104785",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "First measurement of heat flux on the W/Cu monoblock structure divertor with surface eroding thermocouple (SETC) in EAST",
+   "date": "2026-10-14",
+   "venue": "Plasma Science and Technology",
+   "url": "https://doi.org/10.1088/2058-6272/aeb488",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Integrated 3D fully kinetic simulation of field-reversed-configuration formation with embedded coils",
+   "date": "2026-10-06",
+   "venue": "Matter and Radiation at Extremes",
+   "url": "https://doi.org/10.1063/5.0347913",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Analysis of Magnetic-Compression Power Supply Based on Two-Stage Pulsed Capacitor Discharge",
+   "date": "2026-10-01",
+   "venue": "南方能源建设",
+   "url": "https://doi.org/10.16516/j.ceec.2026-153",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Error Analysis and Optimization of a Fiber Interferometer for Plasma Density Diagnostics in a Field-Reversed Configuration Thruster",
+   "date": "2026-10-01",
+   "venue": "journal not listed",
+   "url": "https://doi.org/10.1109/ciycee72717.2026.11829583",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "A Simulink-to-FunctionBlock transformation framework for rapid integration of plasma control algorithms",
+   "date": "2026-10-01",
+   "venue": "Plasma Physics and Controlled Fusion",
+   "url": "https://doi.org/10.1088/1361-6587/aeaaad",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Operational stability and beam transport constraints in long-pulse neutral beam injection on KSTAR",
+   "date": "2026-10-01",
+   "venue": "Fusion Engineering and Design",
+   "url": "https://doi.org/10.1016/j.fusengdes.2026.116076",
+   "topic": "any",
+   "seconds": 100,
+   "quote": "Whereas previous developments mainly focused on enhancing beam power and ion-source stability, this paper examines the technological and transport constraints encountered during KSTAR discharges lasting >100 s."
+  },
+  {
+   "title": "Design and development of plasma diagnostics to tackle the Divertor Tokamak Test research objectives (invited)",
+   "date": "2026-10-01",
+   "venue": "Review of Scientific Instruments",
+   "url": "https://doi.org/10.1063/5.0347686",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "WEST operation—reliability and availability of a long pulse fusion tokamak",
+   "date": "2026-09-29",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/aea832",
+   "topic": "any",
+   "seconds": 1320,
+   "quote": "The number of long-duration discharges (>100 s) increased threefold thanks to the non-inductive current drive from the lower hybrid current drive (LHCD) system, culminating in a world record plasma duration of 22 min with 2.6 GJ injected energy."
+  },
+  {
+   "title": "Fusing Global Diagnostic Signals and Spectral Data for Electron and Ion Temperature Profile Prediction on EAST via Attention-based Neural Networks",
+   "date": "2026-09-23",
+   "venue": "arXiv",
+   "url": "https://doi.org/10.48550/arxiv.2610.00243",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Engineering Design Frameworks for Commercial Fusion Energy Systems: An Assessment of Technological Architectures, Materials Qualification, and Tritium Fuel Cycle Integration",
+   "date": "2026-09-22",
+   "venue": "Fusion Science & Technology",
+   "url": "https://doi.org/10.1080/15361055.2026.2727816",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Fusion energy technologies: An overview of advanced modeling and simulation tools",
+   "date": "2026-09-08",
+   "venue": "Energy Conversion and Management: X",
+   "url": "https://doi.org/10.1016/j.ecmx.2026.102260",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Real-time total ECRH power control for reliable long-pulse operation and density feedback at Wendelstein 7-X",
+   "date": "2026-09-08",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/ae9cc9",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Equivalent Circuit Model of Field-Reversed Theta-Pinch Plasma Thruster",
+   "date": "2026-09-01",
+   "venue": "journal not listed",
+   "url": "https://doi.org/10.1109/epee71520.2026.11754606",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Progress of LHCD experiment at 4.6 GHz towards long-pulse and high-power operation on EAST",
+   "date": "2026-09-01",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/ae99f0",
+   "topic": "any",
+   "seconds": 0,
+   "quote": ""
+  },
+  {
+   "title": "Validation of hybrid-PIC simulations for advanced beam-driven FRC modeling",
+   "date": "2026-08-19",
+   "venue": "Nuclear Fusion",
+   "url": "https://doi.org/10.1088/1741-4326/ae96c0",
+   "topic": "frc",
+   "seconds": 0,
+   "quote": ""
+  }
+ ],
+ "fetched": "2026-12-26T03:37:13.914Z"
+}

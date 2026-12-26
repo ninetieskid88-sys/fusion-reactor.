@@ -1,11 +1,12 @@
 // Shot history. Every shot is recorded, kept in this browser (IndexedDB) and can be replayed through the whole room.
 import type { IonSetup } from '../physics/ions'
+import type { Guess } from '../research/learn'
 import type { Ending, Params, Rates, Verdict } from '../physics/power'
 /** One recorded moment. `w` = operator's clock in seconds since the shot started, `t` = plasma time. */
 export interface Rec { w: number; t: number; now: Rates; field: number; slow: number; ending: Ending }
 export type IonSample = { w: number; set: Omit<IonSetup, 'count'> }
-export interface ShotRecord { id: number; date: number; name: string; p: Params; first: Rates; n: number; recs: Rec[]; samples: IonSample[]; events: { w: number; label: string }[]; verdict: Verdict; peakT: number; bestQ: number; star: boolean; version: string }
-export const VERSION = '0.2.0', KEEP = 2400, ION_STEPS_PER_SECOND = 60
+export interface ShotRecord { id: number; date: number; name: string; p: Params; first: Rates; n: number; recs: Rec[]; samples: IonSample[]; events: { w: number; label: string }[]; verdict: Verdict; peakT: number; bestQ: number; star: boolean; version: string; wins?: string[]; guess?: Guess | null }
+export const VERSION = '0.3.0', KEEP = 2400, ION_STEPS_PER_SECOND = 60
 
 export const duration = (s: ShotRecord) => s.recs.at(-1)?.w ?? 0
 /** Last recorded moment at or before w. */
