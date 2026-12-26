@@ -75,7 +75,7 @@ jobs:
         with: { path: parts, pattern: "part-*" }
       - env: { NOTE: "${{ inputs.note }}" }
         # exit code 3 means it finished but a test failed: still a result, so it is saved and shown as a fail
-        run: pip install numpy scipy && { python -m experiment.real --judge parts --where github --note "$NOTE" --out new-runs || [ $? -eq 3 ]; }
+        run: pip install -r experiment/requirements.txt && { python -m experiment.real --judge parts --where github --note "$NOTE" --out new-runs || [ $? -eq 3 ]; }
       - uses: actions/upload-artifact@v4
         with: { name: runs-tight, path: new-runs, retention-days: 7 }
   collect:
@@ -107,7 +107,8 @@ jobs:
           case "$state" in
             complete) if kaggle kernels output "$id" -p kag --file-pattern '^runs/[0-9]' > /dev/null 2>&1; then note "Connected. Last run finished."; else note "There was a problem fetching the last run."; fi;;
             running|queued) note "A run is going now.";;
-            error|cancel*) note "There was a problem: the last run stopped early."; kaggle kernels logs "$id" 2>&1 | tail -30 || true;;
+            error|cancel*) kaggle kernels logs "$id" > klog.txt 2>&1 || true; tail -30 klog.txt
+              if grep -q "Could not resolve host" klog.txt; then note "There was a problem: Kaggle gave the run no internet. Confirm your phone number in Kaggle's Settings."; else note "There was a problem: the last run stopped early."; fi;;
             *) note "Connected. No runs yet.";;
           esac
           if [ "$START" = "test" ] || [ "$START" = "big" ]; then

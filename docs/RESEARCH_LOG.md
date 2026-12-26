@@ -2,6 +2,34 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 26 December 2026: the tight tests of the real model
+**Phase 2, much stricter marks, on four GitHub computers. Result: passed, 9 of 9.**
+
+- **Prediction:** T1 to T9 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** 643 million simulated ions in all, 117 computer-minutes on 4-core machines. Saved in `runs/20261226-1152-github-tight`.
+- **Evidence level:** 1, reproduces known physics.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| T1 one ion circles correctly | 0.05% | 0.031% and 0.021% | Pass |
+| T2 energy and momentum kept | 1e-12, 0.05%, 3.8 to 4.2 times | 4e-14, 0.017%, 3.97 times | Pass |
+| T3 leak at x = 5, 10, 20, 40 | 1% each | 0.50% low, 0.01% high, 0.39% low, 0.38% low | Pass |
+| T4 average of the four | 0.5% | 0.32% low | Pass |
+| T5 a second method | 2% | 1.04% low, give or take 1.06% | Pass |
+| T6 half the step, double the group | 1% each | Moves 0.37% and 0.99% | Pass, the second only just |
+| T7 collisions off | One millionth | Zero | Pass |
+| T8 the exact answer is right | 1e-6, 0.01% | 7e-10, 0.0002% | Pass |
+| T9 give or take from luck | 0.3% | 0.22% | Pass |
+
+**What it means.** The leak from ions bumping into each other is right to about half a percent. The first re-test's 4.9% gap at x = 5 is explained: it was the textbook formula, the short watch time, the steps and the groups. It does not test turbulence, electrons or fields the plasma makes itself.
+
+**Weak spots.**
+- Doubling the group moved the answer 0.99% against a limit of 1%. We expected about 0.1%. The give or take on that comparison is about 0.35%, so luck may explain it, but it is worth a closer look.
+- The answers sit slightly low, by 0.3% on average. That was predicted, 0.2 to 0.4%, and comes from the steps and groups not being infinitely fine.
+- Method 2 is the noisier check. It agrees within its own give or take.
+
+**What went wrong on the way.** The simulations finished on GitHub, but the marking step there crashed because a library was missing. We downloaded the four result files and marked them on Claude's computer. The marking code and the marks were the ones locked before the run.
+
 ## 26 December 2026: the re-test, with time steps 4 times finer
 **Phase 2, second run, on GitHub's computer. Result: passed, 6 of 6. It was a narrow pass.**
 

@@ -1,0 +1,182 @@
+{
+ "id": "20261226-1152-github-tight",
+ "date": "2026-12-26T11:52:44+00:00",
+ "where": "github",
+ "question": "Phase 2, tight",
+ "stage": 3,
+ "note": "Tight tests of the real model. Pass marks were locked beforehand.",
+ "title": "Does the real model get known heat leakage exactly right?",
+ "evidence_level": 1,
+ "passed": true,
+ "size": "full",
+ "seed": 2005,
+ "git_commit": "b252083fc1d0453a6000cfba329fb48831d8577d",
+ "uncommitted": false,
+ "minutes": 117.3,
+ "ions": 642928160,
+ "parameters": {
+  "x": [
+   5.0,
+   10.0,
+   20.0,
+   40.0
+  ],
+  "step": 0.0005,
+  "group": 512,
+  "window": 2.0,
+  "step2": 0.002,
+  "lengths": [
+   28.284271247461902,
+   40.0
+  ],
+  "stripe": 0.2,
+  "coarse": 1
+ },
+ "units": "gyroradius, 1 / gyrofrequency",
+ "assumptions": [
+  "Ions only, one species",
+  "Uniform magnetic field, no electric field, no turbulence",
+  "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor",
+  "Constant Coulomb logarithm"
+ ],
+ "not_modelled": [
+  "electrons",
+  "turbulence",
+  "self-made fields",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "T1",
+   "name": "One ion circles correctly",
+   "ok": true,
+   "result": "size +0.031%, time +0.021%"
+  },
+  {
+   "id": "T2",
+   "name": "Energy and momentum are kept",
+   "ok": true,
+   "result": "energy 4e-14, momentum 0.017%, 3.97x smaller at half the step"
+  },
+  {
+   "id": "T3",
+   "name": "Heat leak matches the exact answer",
+   "ok": true,
+   "result": "-0.50% at 5, +0.01% at 10, -0.39% at 20, -0.38% at 40"
+  },
+  {
+   "id": "T4",
+   "name": "No lean one way across all four",
+   "ok": true,
+   "result": "average -0.32%"
+  },
+  {
+   "id": "T5",
+   "name": "A second method agrees",
+   "ok": true,
+   "result": "-1.04%, give or take 1.06%"
+  },
+  {
+   "id": "T6",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "half step moves it +0.37%, double group +0.99%"
+  },
+  {
+   "id": "T7",
+   "name": "No leak with collisions off",
+   "ok": true,
+   "result": "0e+00 of normal"
+  },
+  {
+   "id": "T8",
+   "name": "The exact answer is itself right",
+   "ok": true,
+   "result": "gives Braginskii's numbers back to 7e-10, settled to 2e-06"
+  },
+  {
+   "id": "T9",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "at most 0.22%"
+  }
+ ],
+ "numbers": {
+  "method1": {
+   "5": [
+    0.9950108933072429,
+    0.0020455094156655346
+   ],
+   "10": [
+    1.0000773573431074,
+    0.0022411939345126624
+   ],
+   "20": [
+    0.9960946024373687,
+    0.002228003962723126
+   ],
+   "40": [
+    0.996214432768639,
+    0.002242879055592307
+   ]
+  },
+  "half_step": [
+   0.9986885497206313,
+   0.0028757897467807975
+  ],
+  "double_group": [
+   1.0048717357746249,
+   0.002902110877339255
+  ],
+  "method2": {
+   "28.3": [
+    0.9893829182156443,
+    0.008462237510098634
+   ],
+   "40": [
+    0.9894706073859678,
+    0.0031767309103794003
+   ],
+   "long": [
+    0.9895582965562914,
+    0.010581868492150148
+   ]
+  },
+  "control": 0.0,
+  "exact": {
+   "5": 0.37492472770998336,
+   "10": 0.19615051438857545,
+   "20": 0.09947310252641266,
+   "40": 0.04993198598262444
+  },
+  "one_ion": 0.00031244848527389735,
+  "kept": 0.37475
+ },
+ "targets": {
+  "hold_time_s": 2.6,
+  "cylinder": 0.0002897085622314742,
+  "frc": 7.780203451857985e-05,
+  "N": 21.533943498412217,
+  "ion_classical": 0.000293028556412582,
+  "omega_tau": 43681749.50832334,
+  "unit": "m2/s"
+ },
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "time",
+    "unit": "1/gyrofrequency",
+    "offset": 0,
+    "count": 41
+   },
+   {
+    "name": "stripe height",
+    "unit": "of mean temperature",
+    "offset": 41,
+    "count": 41
+   }
+  ]
+ }
+}
