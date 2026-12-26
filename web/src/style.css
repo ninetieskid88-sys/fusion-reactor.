@@ -5,8 +5,8 @@ canvas{position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;disp
 button{font:inherit;color:#dbe4e7;background:#141b1f;border:1px solid #2c373d;border-radius:7px;padding:0 4px;min-height:40px;touch-action:manipulation}
 button:active,button[aria-pressed=true]{background:#e4ebed;color:#0a0e10}button:focus-visible{outline:2px solid #8fd0ff;outline-offset:1px}
 .hot{background:#7a1f14;border-color:#b5402e;color:#fff}.hot.go{background:#8a5a10;border-color:#d1922c}
-#go,#do,#sticks{display:none}#gear{position:fixed;right:10px;top:10px;padding:0 12px;opacity:.55}#gear:hover,#gear:focus-visible{opacity:1}
-.phone #gear{display:none}.phone #go,.phone #do{display:grid;position:fixed;gap:4px;padding:4px;box-sizing:border-box;background:#080b0d}
+#go,#do,#sticks{display:none}#corner{position:fixed;right:10px;top:10px;display:flex;gap:6px;opacity:.6}#corner:hover,#corner:focus-within{opacity:1}#corner button{padding:0 12px}
+.phone #corner,body:not(.phone) .phone-only{display:none}.phone #go,.phone #do{display:grid;position:fixed;gap:4px;padding:4px;box-sizing:border-box;background:#080b0d}
 #hud{font-size:14px;line-height:1.25;align-self:center;text-align:center;overflow:hidden}#hud b{display:block;color:#ff7db1}#hud b.good{color:#7fe3a8}#hud b.warn{color:#ffb648}
 @media(orientation:landscape){.phone #go{left:0;top:0;bottom:0;width:158px;grid:repeat(5,1fr)/1fr 1fr;grid-auto-flow:column}.phone #do{right:0;top:0;bottom:0;width:92px;grid-template-rows:auto 1.5fr 1fr 1fr 1fr}.phone canvas{left:158px;width:calc(100% - 250px)}.phone #sticks{left:158px;right:92px;bottom:0}}
 @media(orientation:portrait){.phone #go{left:0;right:0;bottom:0;height:104px;grid:1fr 1fr/repeat(5,1fr)}.phone #do{left:0;right:0;bottom:104px;height:62px;grid-template-columns:1.5fr 1.3fr 1fr 1fr 1fr}.phone canvas{height:calc(100% - 166px)}.phone #sticks{left:0;right:0;bottom:166px}}
@@ -19,3 +19,9 @@ dialog h2{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:20p
 .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}.presets button{padding:0 4px}
 .rows label{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) 86px;gap:10px;align-items:center;min-height:44px}.rows output{text-align:right;color:#a9b7bd}.rows .tick{grid-template-columns:1fr 28px}
 input{accent-color:#ff5c9d;width:100%;margin:0;height:24px}.full{width:100%;margin-top:8px}[hidden]{display:none!important}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}dialog p,dialog li,dialog dd{font-weight:400;font-size:16px;line-height:1.5}#hello{text-align:center}#hello h2{justify-content:center}
+#manual{width:min(720px,96vw)}#manual summary{min-height:44px;display:flex;align-items:center;font-size:17px;cursor:pointer;border-top:1px solid #26323a}#manual summary::before{content:"+";width:24px;color:#ff7db1}#manual [open]>summary::before{content:"\2212"}#manual dl{margin:0 0 12px;display:grid;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:6px 14px}#manual dt{line-height:1.5}#manual dd{margin:0;color:#c4cfd3}#manual,#manual *{-webkit-user-select:text;user-select:text}
+#ring{position:fixed;left:0;top:0;border:3px solid #ffc94a;border-radius:12px;box-shadow:0 0 24px rgba(255,201,74,.55),inset 0 0 18px rgba(255,201,74,.25);pointer-events:none;z-index:1;animation:ring 1.8s ease-in-out infinite;box-sizing:border-box}@keyframes ring{50%{opacity:.45}}
+#tour{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:14px;width:min(620px,94vw);box-sizing:border-box;background:rgba(10,15,18,.94);border:1px solid #3b4a53;border-radius:12px;padding:12px 14px}#tour p{margin:0 0 10px;font-weight:500;font-size:17px;line-height:1.4}#tour div{display:flex;gap:8px;align-items:center}#tour small{flex:1;text-align:center;color:#a9b7bd}#tour button{padding:0 12px}button:disabled{opacity:.4}
+@media(orientation:landscape){.phone #tour{left:calc(158px + (100vw - 250px)/2);width:calc(100vw - 266px);padding:8px 10px;bottom:6px}.phone #tour p{font-size:15px;margin-bottom:6px}}@media(orientation:portrait){.phone #tour{bottom:174px}}
+@media(prefers-reduced-motion:reduce){#ring{animation:none}}

@@ -7,8 +7,12 @@
 <nav id="go" aria-label="Zoom to"><button data-go="room">Room</button><button data-go="reactor">Reactor</button><button data-go="data">Data</button><button data-go="setup">Set up</button><button data-go="knobs">Knobs</button><button data-go="switches">Switches</button><button data-go="gauges">Gauges</button><button data-go="alarms">Alarms</button><button data-go="robot">Robot</button><button data-go="window">Window</button></nav>
 <div id="do"><div id="hud" aria-live="off"></div><button id="main-key" class="hot go">Start up</button><button id="cam-key">Camera</button><button id="suggest-key">Suggest</button><button id="gear-key">Settings</button></div>
 <div id="sticks"><div id="fly" class="stick"><i></i><span>Fly</span></div><div class="lift"><button data-hold="KeyR">Up</button><button data-hold="KeyF">Down</button></div><div id="look" class="stick"><i></i><span>Look</span></div></div>
-<button id="gear">Graphics</button>
-<dialog id="gfx"><h2>Graphics <small class="fps"></small><button data-close>Done</button></h2><div class="presets"></div><div class="rows"></div><button class="full">Full screen</button></dialog>
+<div id="corner"><button data-open="guide">Guide</button><button data-open="manual">Manual</button><button data-open="settings">Settings</button></div>
+<div id="ring" hidden></div>
+<section id="tour" aria-label="Guide" hidden><p id="tour-text" aria-live="polite"></p><div><button id="tour-end">End</button><button id="tour-say">Repeat</button><small id="tour-count"></small><button id="tour-back">Back</button><button id="tour-next" class="hot go">Next</button></div></section>
+<dialog id="hello"><h2>Your first time here?</h2><p>I can show you round the control room and help you fire your first shot. It takes about three minutes, with sound.</p><div class="pair"><button id="hello-go" class="hot go">Show me round</button><button id="hello-no">I'll explore</button></div></dialog>
+<dialog id="manual"><h2>Manual <small></small><button data-close>Done</button></h2><div id="manual-body"></div></dialog>
+<dialog id="gfx"><h2>Settings <small class="fps"></small><button data-close>Done</button></h2><div class="pair phone-only"><button data-open="guide">Spoken guide</button><button data-open="manual">Manual</button></div><div class="presets"></div><div class="rows"></div><button class="full">Full screen</button></dialog>
 <div id="status" role="status"></div>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

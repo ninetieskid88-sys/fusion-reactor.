@@ -30,3 +30,8 @@ Everything here is evidence **Level 0 (toy)**. Nothing in it shows that a small 
 ## Visual only
 - The pink glow is artwork, driven by the model's temperature. The GLOW key hides it. The dots are the simulated ions.
 - Vessel, robot, confetti and sound. The plasma is always drawn 0.4 units wide, with its true length-to-width ratio up to 10.5 to 1.
+
+## Sound and voice (for show only)
+
+- Every room sound is made in code (`web/src/console/sound.ts`). Hum, roar and alarm loudness follow the live model or the replay, but nothing you hear is a measurement. A real plasma cannot be heard from a control room.
+- The guide's voice is computer generated with Kokoro-82M (Apache 2.0 licence), voice `af_heart`. The words are in `web/src/guide/script.json` and the clips in `web/src/guide/voice/`. If a line is changed, its clip must be recorded again.

@@ -51,6 +51,8 @@ export class Plant {
     if (on && s === 'gas' && !this.sw.pumps) { this.sw.gas = false; this.refuse('Pumps on first') }
   }
   private refuse(why: string) { this.lit.set('lock', 'new'); this.say(why) }
+  /** Everything off, so a start-up can be shown from the beginning. */
+  standDown() { if (!this.running) { this.sw = { pumps: false, cryo: false, bank: false, gas: false, heaters: false }; this.field = 0 } }
   quickStart() { this.sw = { pumps: true, cryo: true, bank: true, gas: true, heaters: true }; this.field = this.set.B; this.lit.delete('lock') }
   fire() {
     if (this.running) { this.say('Shot running'); return }
