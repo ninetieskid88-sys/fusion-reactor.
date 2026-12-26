@@ -1,0 +1,93 @@
+{
+ "id": "20261226-1311-github-group",
+ "date": "2026-12-26T13:11:39+00:00",
+ "where": "github",
+ "question": "Phase 2, tight",
+ "stage": 3,
+ "note": "A closer look at the 0.99% result. Pass marks were locked beforehand.",
+ "title": "Does the size of the ion groups change the answer?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "group",
+ "size": "full",
+ "seed": 2007,
+ "git_commit": "45070411dfc354185acea0c2c7bc3ff9cffa63d5",
+ "uncommitted": false,
+ "minutes": 213.0,
+ "ions": 1536688128,
+ "parameters": {
+  "x": [
+   5.0,
+   10.0,
+   20.0,
+   40.0
+  ],
+  "step": 0.0005,
+  "group": 512,
+  "window": 2.0,
+  "step2": 0.002,
+  "lengths": [
+   28.284271247461902,
+   40.0
+  ],
+  "stripe": 0.2,
+  "coarse": 1
+ },
+ "units": "gyroradius, 1 / gyrofrequency",
+ "assumptions": [
+  "Ions only, one species",
+  "Uniform magnetic field, no electric field, no turbulence",
+  "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor",
+  "Constant Coulomb logarithm"
+ ],
+ "not_modelled": [
+  "electrons",
+  "turbulence",
+  "self-made fields",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "R1",
+   "name": "Double the group gives the same answer",
+   "ok": true,
+   "result": "moves it +0.01%, give or take 0.14%"
+  },
+  {
+   "id": "R2",
+   "name": "Both still match the exact answer",
+   "ok": true,
+   "result": "-0.23% and -0.23%"
+  },
+  {
+   "id": "R3",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "0.14%"
+  }
+ ],
+ "numbers": {
+  "base": [
+   0.9976923629182789,
+   0.0010018943802734674
+  ],
+  "double_group": [
+   0.9977473710273702,
+   0.0009981468066455723
+  ]
+ },
+ "targets": {
+  "hold_time_s": 2.6,
+  "cylinder": 0.0002897085622314742,
+  "frc": 7.780203451857985e-05,
+  "N": 21.533943498412217,
+  "ion_classical": 0.000293028556412582,
+  "omega_tau": 43681749.50832334,
+  "unit": "m2/s"
+ },
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": []
+ }
+}
