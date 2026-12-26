@@ -43,3 +43,34 @@ In the same run, halving the time step at x = 10 moved the answer 2.2% closer to
 | **P3b** | P3 again with method 1's time step 4 times finer and new random seeds. Every other test runs again too | Within 5% of theory at all four values of x, and P1, P2, P4, P5 and P6 still pass | The simulator or the theory formula is wrong at x = 5. Phase 2 stays open. No third try with different settings until we know why |
 
 Weakness: we chose this after seeing the first result, so it is weaker evidence than passing first time.
+
+**26 December 2026, before the tight run: much stricter marks, on a new version of the simulator.**
+
+The re-test passed at 4.9% against a limit of 5%. The owner asked for marks tight enough that an outsider would trust them. So we looked for every cause of the gap:
+
+| Cause at x = 5 | Size | Fix |
+|---|---|---|
+| The textbook formula (Braginskii 1965) is a two-term approximation | It is 1.3% too high | Mark against the exact answer, solved separately with 12 terms in `experiment/exact.py` |
+| We watched for only two collision times | Reads 1.9% low | Compare with the exact answer for the same length of time |
+| Long time steps make ions that move together collide too weakly | A few percent, depending on the step | Better collision rule (Nanbu 1997) and small steps |
+| Ions in a small group keep meeting the same partners | About 65% divided by the group size | Groups of 512 instead of 64 |
+
+The simulator is now one C file, `model/ions.c`. The big test runs and the control room both use it unchanged.
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **T1** | One ion in a uniform field: size of its circle and time to go round | Within 0.05% |
+| **T2** | 2,000 ions in the FRC field for 1,000 time units | Energy kept to 1 part in 10^12. Typical momentum error under 0.05% of peak flux, and 3.8 to 4.2 times smaller at half the step |
+| **T3** | Method 1 at x = 5, 10, 20, 40 | Every point within **1%** of the exact answer |
+| **T4** | The average of those four | Within **0.5%** |
+| **T5** | Method 2, x = 10, slabs 28.3 and 40 gyroradii long, carried on to a very long slab | Within **2%** |
+| **T6** | Half the time step, and double the group, at x = 5 | Each moves the answer less than 1% |
+| **T7** | Control: collisions off | Less than a millionth of normal |
+| **T8** | The exact solver with two terms must give Braginskii's numbers back, and must have settled | 1 part in a million, and 0.01% |
+| **T9** | Give or take from luck on every T3 point | Under 0.3% |
+
+**All nine must pass.** If one fails it is logged as a fail, and the marks do not move.
+
+What we had already seen: short trial runs with coarse settings, used to find the causes above. From them we expect T3 to come out 0.2 to 0.4% low. Method 2's trial was too noisy to say more than "within about 3%". T2 first used the single worst ion, which was too jumpy to judge by, so it now uses all of them.
+
+This still tests only heat leaking through ions bumping into each other. Passing says nothing about turbulence, electrons or net power.

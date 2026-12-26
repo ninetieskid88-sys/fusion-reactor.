@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       simulate: { description: "Run the detailed simulation on GitHub (free, takes hours)", type: boolean, default: false }
+      tight: { description: "Run the tight tests of the real model (four computers, about an hour)", type: boolean, default: false }
       kaggle: { description: "Start Kaggle (big uses your free weekly graphics hours)", type: choice, options: ["no", "test", "big"], default: "no" }
       note: { description: "Why this simulation is being run (shown on the page)", type: string, default: "" }
 permissions:
@@ -49,9 +50,37 @@ jobs:
         run: python -m experiment.run --where github --size full --finer 4 --seed $((1000 + GITHUB_RUN_NUMBER)) --note "$NOTE" --out new-runs || [ $? -eq 3 ]
       - uses: actions/upload-artifact@v4
         with: { name: runs, path: "new-runs/*/*", retention-days: 7 }
+  tight:
+    name: Tight tests
+    if: inputs.tight
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: { fail-fast: true, matrix: { part: [0, 1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install numpy scipy && python -m experiment.real --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: parts, retention-days: 7 }
+  mark:
+    name: Mark the tight tests
+    needs: tight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@v4
+        with: { path: parts, pattern: "part-*" }
+      - env: { NOTE: "${{ inputs.note }}" }
+        # exit code 3 means it finished but a test failed: still a result, so it is saved and shown as a fail
+        run: pip install numpy scipy && { python -m experiment.real --judge parts --where github --note "$NOTE" --out new-runs || [ $? -eq 3 ]; }
+      - uses: actions/upload-artifact@v4
+        with: { name: runs-tight, path: new-runs, retention-days: 7 }
   collect:
     name: Save results
-    needs: [experiments, simulate]
+    needs: [experiments, simulate, mark]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -60,6 +89,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: got }
+      - run: mkdir -p got/runs && if [ -d got/runs-tight ]; then cp -r got/runs-tight/. got/runs/; fi
       - name: Kaggle
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
@@ -88,7 +118,7 @@ jobs:
           fi
       - name: Save to the cloud-results branch
         env:
-          PROBLEM: ${{ (needs.experiments.result == 'failure' || needs.simulate.result == 'failure') && 'Part of the last run stopped early. Older results are kept.' || '' }}
+          PROBLEM: ${{ (needs.experiments.result == 'failure' || needs.simulate.result == 'failure' || needs.mark.result == 'failure') && 'Part of the last run stopped early. Older results are kept.' || '' }}
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch --depth 1 origin cloud-results; then git worktree add -B cloud-results store FETCH_HEAD; else git worktree add --orphan -b cloud-results store; fi
