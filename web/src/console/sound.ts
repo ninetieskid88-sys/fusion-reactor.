@@ -2,9 +2,9 @@
 // plasma cannot be heard, and nothing here is a measurement.
 type Loop = { g: GainNode; f?: BiquadFilterNode; o?: OscillatorNode[] }
 export type Where = 'desk' | 'window' | 'robot'
-export interface Scene { pumps: number; cryo: boolean; charge: number; field: number; heaters: boolean; plasma: number; heat: number; robot: number; alarm: boolean; siren: number; danger: number; leak: number; muted: boolean; where: Where; mood: boolean }
+export interface Scene { pumps: number; cryo: boolean; charge: number; field: number; heaters: boolean; plasma: number; heat: number; robot: number; alarm: boolean; siren: number; danger: number; suit: boolean; leak: number; muted: boolean; where: Where; mood: boolean }
 export class Sound {
-  ctx?: AudioContext; private out!: GainNode; private hall!: BiquadFilterNode; private hallGain!: GainNode; private wet!: GainNode; private noise!: AudioBuffer; private loops: Record<string, Loop> = {}; private beepAt = 0; private hornAt = 0; private oddAt = 0; private groanAt = 0; private beatAt = 0; private hush = 0; private last = 0
+  ctx?: AudioContext; private out!: GainNode; private hall!: BiquadFilterNode; private hallGain!: GainNode; private wet!: GainNode; private noise!: AudioBuffer; private loops: Record<string, Loop> = {}; private beepAt = 0; private hornAt = 0; private oddAt = 0; private groanAt = 0; private beatAt = 0; private puffAt = 0; private hush = 0; private last = 0
   volume = 0.7; duck = 1; under = 1; muted = false
   /** Browsers only allow sound after a tap or key, so this is called from the first one. */
   wake() {
@@ -46,7 +46,8 @@ export class Sound {
     if (k > 0.03 && t > this.groanAt) { this.groanAt = t + (0.5 + 5.5 * (1 - k) ** 1.6) * (0.7 + 0.6 * Math.random()); this.groan(k) }
     if (k > 0.4 && t > this.beatAt) { this.beatAt = t + 1.05 - 0.55 * k; const v = 0.5 * k; this.tone(74, 0.16, v, 'sine', 0, 46); this.tone(150, 0.08, v * 0.5, 'triangle', 0, 80); this.tone(66, 0.18, v * 0.7, 'sine', 0.17, 42) }
     if (t < this.hush) this.out.gain.setTargetAtTime(0, now, 0.03)
-    if (s.siren) { if (t > this.hornAt) { this.hornAt = t + 2.4; this.horn(s.siren) } } else { this.hornAt = 0; if ((s.alarm || k > 0.62) && t > this.beepAt) { this.beepAt = t + (k > 0.62 ? 0.85 : 2); if (k > 0.62) this.warn(k); else this.chime() } }
+    if (s.siren) { if (t > this.hornAt) { this.hornAt = t + 1.75; this.whoop(262, 660, 2.1, 0.36 * s.siren) } } else { this.hornAt = 0; const w = k > 0.4 ? (k - 0.4) / 0.6 : 0; if ((s.alarm || w) && t > this.beepAt) { this.beepAt = t + (w ? 3 - 1.3 * w : 4.5); this.whoop(220, w ? 370 + 220 * w : 330, w ? 2.2 - 0.3 * w : 2.6, w ? 0.24 + 0.32 * w : 0.17) } } // the same siren, lower and lazier, when it is only a caution
+    if (s.suit && t > this.puffAt) { const gap = 4.4 - 2.2 * s.danger; this.puffAt = t + gap; this.burst(900, gap * 0.36, 0.2, 1500, 'bandpass'); this.burst(1100, gap * 0.42, 0.26, 420, 'bandpass', gap * 0.46); this.tone(2100, 0.03, 0.02, 'sine', gap * 0.42) } // your own breath in the helmet
     if (s.mood && !s.siren && t > this.oddAt) { if (this.oddAt) this.odd(); this.oddAt = t + 6 + Math.random() * 14 }
   }
   /** Something, somewhere in the building. */
@@ -73,15 +74,16 @@ export class Sound {
   crack(v = 1) { this.burst(4200, 0.05, 1.6 * v, 2500, 'bandpass', 0, 0.7); for (let i = 0; i < 5; i++) { const f = 2600 + Math.random() * 3800; this.tone(f, 0.18, 0.07 * v, 'sine', 0.02 + i * 0.05 * Math.random(), f, 0.6) } }
   /** Everything stops, just before the end. */
   silence(t: number) { this.hush = t + 0.5; this.last = 0 }
-  /** Two-note warning that hurries as the danger grows. */
-  private warn(k: number) { for (const [i, f] of [[0, 587.3], [0.2, 830.6]]) { this.tone(f, 0.24, 0.16 + 0.16 * k, 'sawtooth', i, f, 0.4, 3000, 0.02); this.tone(f * 1.006, 0.24, 0.12, 'triangle', i, f, 0.4) } }
-  /** Evacuation siren: two falling chords, then a rising sweep underneath. Blaring, but in tune. */
-  private horn(v: number) {
-    for (const e of [0, 1.2]) for (const [m, a] of [[1, 0.3], [1.5, 0.16], [2, 0.12]]) { const c = this.ctx!, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), t = c.currentTime + e, z = v * a * Math.max(0.65, this.under); o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * m, t); o.frequency.linearRampToValueAtTime(622 * m, t + 0.62); o.frequency.linearRampToValueAtTime(330 * m, t + 1.2); f.type = 'lowpass'; f.frequency.value = 3400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(z, t + 0.05); g.gain.setValueAtTime(z, t + 1.12); g.gain.linearRampToValueAtTime(0, t + 1.2); o.connect(f).connect(g).connect(this.out); this.send(g, 0.35); o.start(t); o.stop(t + 1.22) }
-    [[0, [220, 277.2, 329.6, 440]], [1.25, [174.6, 220, 261.6, 349.2]]].forEach(([at, f]) => (f as number[]).forEach((h) => { for (const e of [-1.4, 1.4]) this.tone(h + e, 1.2, 0.2, 'sawtooth', at as number, (h + e) * 0.985, 0.5, 2700, 0.05) })) }
+  /** One whoop of the classic siren, with the edges taken off: a slow rise, a hang, then a fall, in a warm round tone with a lot of room around it. */
+  private whoop(lo: number, hi: number, len: number, v: number, at = 0) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime + at, N = 64, curve = (f: (x: number) => number) => Float32Array.from({ length: N }, (_, i) => f(i / (N - 1)))
+    const bend = (x: number) => (x < 0.62 ? Math.sin((x / 0.62) * Math.PI / 2) ** 1.3 : 1 - 0.55 * ((x - 0.62) / 0.38) ** 1.6), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; f.Q.value = 0.4
+    f.frequency.setValueCurveAtTime(curve((x) => 700 + 1500 * bend(x)), t, len); g.gain.setValueCurveAtTime(curve((x) => v * Math.max(0.6, this.under) * Math.min(1, x / 0.16) * Math.min(1, (1 - x) / 0.3) ** 1.4), t, len)
+    for (const [m, a, type] of [[1, 0.5, 'triangle'], [1.004, 0.3, 'sawtooth'], [0.996, 0.3, 'sawtooth'], [1.5, 0.22, 'triangle'], [2, 0.16, 'sine'], [0.5, 0.3, 'triangle']] as [number, number, OscillatorType][]) { const o = c.createOscillator(), q = c.createGain(); q.gain.value = a; o.type = type; o.frequency.setValueCurveAtTime(curve((x) => (lo + (hi - lo) * bend(x)) * m), t, len); o.connect(q).connect(f); o.start(t); o.stop(t + len + 0.02) }
+    f.connect(g).connect(this.out); this.send(g, 0.7)
+  }
   /** Auto found something better: two soft rising notes. */
   found() { this.tone(880, 0.7, 0.05, 'sine', 0, 880, 0.4); this.tone(1318.5, 0.9, 0.05, 'sine', 0.16, 1318.5, 0.5) }
-  private chime() { this.tone(659.3, 0.9, 0.12, 'triangle', 0, 659.3, 0.5); this.tone(523.3, 1.1, 0.12, 'triangle', 0.28, 523.3, 0.5) }
   private tone(hz: number, len: number, v: number, type: OscillatorType = 'sine', at = 0, to = hz, wet = 0, lp = 0, rise = 0.006) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t + len); g.gain.setValueAtTime(0, t); v *= this.under; g.gain.linearRampToValueAtTime(v, t + rise); g.gain.exponentialRampToValueAtTime(0.0005, t + len); let n: AudioNode = o; if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); n = f } n.connect(g); g.connect(this.out); if (wet) this.send(g, wet); o.start(t); o.stop(t + len + 0.02) }
   private send(n: AudioNode, v: number) { const s = this.ctx!.createGain(); s.gain.value = v; n.connect(s).connect(this.wet) }
   private burst(hz: number, len: number, v: number, to = hz, type: BiquadFilterType = 'bandpass', at = 0, wet = 0) { const c = this.ctx; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at; s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(hz, t); f.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(g).connect(this.out); if (wet) this.send(g, wet); s.start(t, Math.random() * 2); s.stop(t + len) }

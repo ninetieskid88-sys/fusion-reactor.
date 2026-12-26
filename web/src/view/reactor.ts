@@ -48,7 +48,7 @@ export function buildReactor() {
   const lamps = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]
   const uniforms = {
     uTime: { value: 0 }, uPower: { value: 1 }, uPlasma: { value: new THREE.Vector2(PLASMA.radius, PLASMA.half) },
-    uGlow: { value: new THREE.Vector3(1, 0.09, 0.4) }, uLamps: { value: lamps }, uTurb: { value: 1 }, uFog: { value: 0.4 }, uClip: { value: 99 }, uSteps: { value: 88 }, uVP: { value: new THREE.Matrix4() },
+    uGlow: { value: new THREE.Vector3(1, 0.09, 0.4) }, uLamps: { value: lamps }, uTurb: { value: 1 }, uFog: { value: 0.4 }, uClip: { value: 99 }, uWallK: { value: 300 }, uMelt: { value: 0 }, uSteps: { value: 88 }, uVP: { value: new THREE.Matrix4() },
   }
   const metal = new THREE.ShaderMaterial({ uniforms, vertexShader: METAL_V, fragmentShader: METAL_F, side: THREE.DoubleSide })
 

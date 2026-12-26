@@ -1,4 +1,5 @@
 // Digital displays on the desk. Every number comes from the power-balance model, the ion simulation or the robot.
+import { degrees, kev } from '../physics/hot'
 import { PRESETS } from '../physics/power'
 import { PLASMA } from '../view/reactor'
 import type { IonLayer } from '../view/ionLayer'
@@ -45,7 +46,7 @@ export class IonStats {
 export function drawStrip(g: G, w: number, h: number, pl: Plant, view: View) {
   g.fillStyle = '#06090a'; g.fillRect(0, 0, w, h)
   const r = view.plasma ? view.r?.now : undefined, net = r ? power(r.net) : ['0.00', 'W'], [st, sub] = view.live || !view.shot || pl.note || !view.plasma ? pl.status : ['Replay', 'T+ ' + time(view.r!.t).join(' ')]
-  const cold = !view.plasma && (pl.next || pl.warming), warm = pl.magnetT > 25, cells: [string, string, string, string][] = cold ? [['Vacuum', pascals(pl.pressure).split(' ')[0], pascals(pl.pressure).split(' ')[1] + ', needs 10⁻⁴ Pa', pl.pressure > 1e-4 ? ICE : GOOD], ['Magnets', pl.magnetT.toFixed(0), pl.warming ? `K, quench at ${quenchTemp(pl.field).toFixed(0)} K` : 'K, needs 25 K', pl.warming ? BAD : warm ? ICE : GOOD], ['Power bank', (pl.charge * 100).toFixed(0), '% charged', pl.charge < 1 ? ICE : GOOD]] : [['Net electricity', net[0], net[1], !r ? '#5b676d' : r.net > 0 ? GOOD : BAD], ['Temperature', r ? (r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `keV, ${(r.T * 11.604).toFixed(r.T < 1 ? 1 : 0)} million °C` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
+  const cold = !view.plasma && (pl.next || pl.warming), warm = pl.magnetT > 25, cells: [string, string, string, string][] = cold ? [['Vacuum', pascals(pl.pressure).split(' ')[0], pascals(pl.pressure).split(' ')[1] + ', needs 10⁻⁴ Pa', pl.pressure > 1e-4 ? ICE : GOOD], ['Magnets', pl.magnetT.toFixed(0), pl.warming ? `K, quench at ${quenchTemp(pl.field).toFixed(0)} K` : 'K, needs 25 K', pl.warming ? BAD : warm ? ICE : GOOD], ['Power bank', (pl.charge * 100).toFixed(0), '% charged', pl.charge < 1 ? ICE : GOOD]] : [['Net electricity', net[0], net[1], !r ? '#5b676d' : r.net > 0 ? GOOD : BAD], ['Temperature', r ? (r.T >= 999.5 ? kev(r.T).split(' ')[0] : r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `${kev(r.T).split(' ')[1]}, ${degrees(r.T)}` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
   const cw = 370
   cells.forEach(([n, v, u, c], i) => { const x = i * cw + 26; if (i) { g.fillStyle = LINE; g.fillRect(i * cw, 26, 3, h - 52) } put(g, n, x, 66, 42, DIM, 'left', 600, cw - 40); put(g, v, x, 218, 150, c, 'left', 500, cw - 44); put(g, u, x, 288, 40, DIM, 'left', 600, cw - 40) })
   g.fillStyle = LINE; g.fillRect(3 * cw, 26, 3, h - 52); put(g, view.shot ? `Shot ${view.shot.id}` : 'No shots yet', 3 * cw + 26, 66, 42, DIM); put(g, st, 3 * cw + 26, 196, 92, pl.note ? AMBER : pl.running ? HOT : pl.next ? AMBER : GOOD, 'left', 600, w - 3 * cw - 46); put(g, sub, 3 * cw + 26, 288, 40, DIM)
@@ -59,14 +60,14 @@ export class ShotTablet {
       PRESETS.forEach((p, i) => key(g, p.name, 24 + i * 196, 118, 188, 72, i === pl.preset, pl.running))
       ROWS.forEach(([k, n], i) => { const y = 208 + i * 74; put(g, n, 34, y + 46, 40, DIM); put(g, k === 'fuel' ? pl.set.fuel : showKnob(k, pl.set[k]), 730, y + 47, 48, INK, 'right'); key(g, '−', 760, y, 112, 64, false, pl.running); key(g, '+', 884, y, 112, 64, false, pl.running) })
       const e = pl.expected; put(g, 'Expected', 34, 632, 36, DIM); put(g, e ? `${verdictText(e)[0]}${e.verdict === 'net' ? ', +' + power(e.now.net).join(' ') : ''}` : 'Working it out', 210, 633, 44, e ? (e.verdict === 'net' ? GOOD : e.verdict === 'held' ? INK : AMBER) : DIM, 'left', 600, w - 240)
-      if (e) put(g, `needs ${time(e.first.tauNeeded).join(' ') || 'more heating'} of heat hold, gets ${time(e.first.tau).join(' ')}`, 210, 674, 32, DIM, 'left', 600, w - 240)
+      if (e) put(g, e.p.sealed ? `Heat leak off: climbs to ${degrees(e.now.T)}` : `needs ${time(e.first.tauNeeded).join(' ') || 'more heating'} of heat hold, gets ${time(e.first.tau).join(' ')}`, 210, 674, 32, DIM, 'left', 600, w - 240)
       return
     }
     if (this.tab === 3) {
       const r = pl.running ? pl.shot?.now : undefined, q = quenchTemp(pl.field), rows: [string, string, number, string][] = [
         ['Coil strain', `${pl.field.toFixed(1)} T`, pl.strain, 'bursts at 100%'], ['Magnet heat', `${pl.magnetT.toFixed(0)} K of ${q.toFixed(0)} K`, pl.field > 0.5 ? (pl.magnetT - COLD_K) / Math.max(q - COLD_K, 1) : 0, 'quenches at 100%'],
-        ['Wall heat', `${pl.hurt.T.toFixed(0)} K`, pl.hurt.heatShare, 'melts at 100%'], ['Plasma pressure', `beta ${(r?.beta ?? 0).toFixed(2)}`, r?.beta ?? 0, 'breaks out at 100%'] ]
-      put(g, pl.unlocked ? 'Safety limits are OFF' : 'Safety limits are on', 34, 162, 44, pl.unlocked ? BAD : GOOD)
+        ['Wall heat', `${Math.min(pl.hurt.T, 3695).toFixed(0)} K`, pl.hurt.heatShare, 'melts at 100%'], ['Plasma pressure', `beta ${(r?.beta ?? 0).toFixed(2)}`, r?.beta ?? 0, 'breaks out at 100%'] ]
+      key(g, pl.unlocked ? 'Limits OFF' : 'Limits on', 24, 118, 470, 64, pl.unlocked); key(g, pl.leakOff ? 'Heat leak OFF' : 'Heat leak on', 506, 118, w - 530, 64, pl.leakOff, pl.running)
       rows.forEach(([n, v, f, what], i) => { const y = 190 + i * 122, c = f > 0.9 ? BAD : f > 0.7 ? AMBER : GOOD; put(g, n, 34, y + 40, 40); put(g, v, 400, y + 40, 40, DIM); put(g, `${(Math.min(f, 9.99) * 100).toFixed(0)}%`, w - 40, y + 42, 50, c, 'right'); g.fillStyle = LINE; g.fillRect(34, y + 58, w - 74, 20); g.fillStyle = c; g.fillRect(34, y + 58, (w - 74) * Math.min(1, Math.max(0, f)), 20); g.fillStyle = BAD; g.fillRect(34 + (w - 74) * 0.9, y + 54, 4, 28); put(g, what, 34, y + 106, 28, DIM) })
       return
     }
@@ -84,8 +85,8 @@ export class ShotTablet {
     }
   }
   tap(u: number, v: number, w: number, h: number, pl: Plant) {
-    const t = tabAt(4, u, v); if (t >= 0) { this.tab = t; return } if (this.tab) return
-    const x = u * w, y = v * h
+    const t = tabAt(4, u, v); if (t >= 0) { this.tab = t; return }
+    const x = u * w, y = v * h; if (this.tab === 3 && y > 112 && y < 190) { if (x < 500) pl.override(); else pl.seal(); return } if (this.tab) return
     if (y > 112 && y < 196) { const i = Math.floor((x - 20) / 196); if (i >= 0 && i < 5) pl.load(i); return }
     const r = Math.floor((y - 204) / 74); if (r < 0 || r > 4 || x < 754) return
     const d = x > 878 ? 1 : -1, k = ROWS[r][0]; if (k === 'fuel') pl.fuel(d); else { void LIMITS; pl.change(k, fromDial(k, toDial(k, pl.set[k]) + d * (k === 'beta' ? 0.0526316 : 0.04))) }

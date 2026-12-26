@@ -1,4 +1,5 @@
 // The experiment monitor: every number, the graphs, the shot history and the replay controls.
+import { degrees, kev } from '../physics/hot'
 import { drawStart } from './startup'
 import { PRESETS } from '../physics/power'
 import { power, showKnob, slowed, time, verdictText, type Plant } from './plant'
@@ -49,7 +50,7 @@ export class ExperimentMonitor {
   private research(g: G, w: number, h: number, a: Archive, plant: Plant, R: Research) {
     this.put(g, 'Research', 28, 62, 44); this.key(g, 'shots', 'Back to shots', w - 268, 24, 240, 58)
     const cw = 690; this.put(g, 'Records to beat', 28, 124, 32, DIM); let y = 142
-    const best = Math.max(0, ...a.shots.filter((s) => s.verdict === 'net' || s.verdict === 'held').map((s) => s.recs.at(-1)!.t))
+    const best = Math.max(0, ...a.shots.filter((s) => !s.p.sealed).filter((s) => s.verdict === 'net' || s.verdict === 'held').map((s) => s.recs.at(-1)!.t))
     const card = (t: string, val: string, who: string, note: string, url: string, beat: string) => { g.fillStyle = PANEL; g.beginPath(); g.roundRect(28, y, cw, 122, 10); g.fill(); this.put(g, t, 46, y + 34, 25, DIM); this.put(g, val, 46, y + 82, 46); g.font = `600 46px ${F}`; const vx = 46 + g.measureText(val).width + 20; this.put(g, who, vx, y + 80, 25, INK, 'left', 600, cw + 10 - vx); this.put(g, note, 46, y + 111, 22, DIM, 'left', 600, cw - 36); if (beat) this.put(g, beat, cw + 8, y + 34, 24, GOOD, 'right'); this.hits.push({ x: 28, y, w: cw, h: 122, id: 'open:' + url }); y += 132 }
     for (const r of R.records) card(r.label, r.seconds > 999 ? r.seconds.toLocaleString('en') + ' s' : time(r.seconds).join(' '), `${r.holder}, ${r.when}`, r.note, r.url, best > r.seconds ? 'Passed in the model' : '')
     card(GAIN.label, GAIN.value, `${GAIN.holder}, ${GAIN.when}`, GAIN.note, GAIN.url, '')
@@ -99,14 +100,14 @@ export class ExperimentMonitor {
     const n = r.now, p = s.p, over = !v.live || !a.running, [vt, vs] = over ? verdictText({ verdict: s.verdict, first: s.first, now: s.recs.at(-1)!.now } as Parameters<typeof verdictText>[0]) : [r.ending === 'steady' ? 'Holding steady' : 'Burning', slowed(r.slow)]
     this.put(g, `Shot ${s.id}  ${s.name}`, x0, 62, 46, INK, 'left', 600, 640); this.put(g, vt, x0, 112, 36, over ? tone(s) : HOT); g.font = `600 36px ${F}`; const vw = g.measureText(vt).width; this.put(g, vs, x0 + vw + 22, 111, 29, DIM, 'left', 600, W - vw - 330)
     let bx = w - 28; const tag = (t: string, bg: string, c: string) => { g.font = `700 25px ${F}`; const tw = g.measureText(t).width + 28; bx -= tw; g.fillStyle = bg; g.beginPath(); g.roundRect(bx, 28, tw, 44, 8); g.fill(); this.put(g, t, bx + tw / 2, 59, 25, c, 'center', 700); bx -= 12 }
-    tag('Level 0: toy model', '#24323a', INK); if (p.turbulence < 0.1) tag('Hypothetical', AMBER, '#1d1200'); if (!v.live) tag('Replay', '#e9f0f2', '#0a0e10')
+    tag('Level 0: toy model', '#24323a', INK); if (p.sealed) tag('Impossible: no heat leak', AMBER, '#1d1200'); else if (p.turbulence < 0.1) tag('Hypothetical', AMBER, '#1d1200'); if (!v.live) tag('Replay', '#e9f0f2', '#0a0e10')
     const G0 = s.guess, told = G0 ? `   predicted hold ${time(G0.tau).join(' ')}, got ${time(s.first.tau).join(' ')}` : ''
     if (party) { g.fillStyle = AMBER; g.beginPath(); g.roundRect(x0, 14, W, 150, 12); g.fill(); this.put(g, plant.win!.title, x0 + 24, 88, 68, '#1d1200', 'left', 700); this.put(g, plant.win!.sub, x0 + 24, 138, 32, '#1d1200', 'left', 600, W - 48) }
     else this.put(g, `${p.fuel}   ${showKnob('B', p.B)}   radius ${showKnob('radius', p.radius)}   length ${showKnob('length', p.length)}   turbulence ${p.turbulence.toFixed(2)}   Zeff ${p.zeff.toFixed(2)}${told}`, x0, 154, 27, DIM, 'left', 600, W)
     // numbers
     const pw = (x: number) => power(x).join(' '), cells: [string, string, string?][] = [
-      ['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['In degrees', `${(n.T * 11.604).toPrecision(3)} M °C`], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Stored heat', `${pw(n.W).replace(/W$/, 'J')}`],
-      ['Heat hold time', time(n.tau).join(' '), ICE], ['Hold time needed', time(n.tauNeeded).join(' ') || '∞', AMBER], ['Heat leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall load', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK], ['Neutrons', `${n.neutrons < 1 ? 0 : sci(n.neutrons)} /s`],
+      ['Temperature', kev(n.T), HOT], ['In degrees', degrees(n.T).replace('million °C', 'M °C')], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Stored heat', `${pw(n.W).replace(/W$/, 'J')}`],
+      ['Heat hold time', time(n.tau).join(' '), ICE], ['Hold time needed', time(n.tauNeeded).join(' ') || '∞', AMBER], ['Heat leakage', n.chi ? `${n.chi.toPrecision(2)} m²/s` : 'off'], ['Wall load', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK], ['Neutrons', `${n.neutrons < 1 ? 0 : sci(n.neutrons)} /s`],
       ['Fusion power', pw(n.fusion)], ['Heating power', pw(n.heat)], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q this shot', s.bestQ.toPrecision(2)], ['Net electricity', pw(n.net), n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK]]
     const cw = W / 5; cells.forEach(([l, t, c], i) => { const x = x0 + (i % 5) * cw, y = 178 + Math.floor(i / 5) * 106; g.fillStyle = PANEL; g.beginPath(); g.roundRect(x, y, cw - 12, 96, 10); g.fill(); this.put(g, l, x + 16, y + 35, 25, DIM, 'left', 600, cw - 40); this.put(g, t, x + 16, y + 79, 37, c ?? INK, 'left', 600, cw - 40) })
     // graphs
@@ -160,7 +161,7 @@ export class ExperimentMonitor {
       list.slice(this.scroll, this.scroll + n).forEach((q, i) => { const y = top + i * 84, on = q === a.picked; g.fillStyle = on ? '#2b3b44' : PANEL; g.beginPath(); g.roundRect(8, y, w - 16, 78, 9); g.fill(); this.hits.push({ x: 8, y, w: w - 16, h: 78, id: 'pick:' + q.id }); this.put(g, String(q.id), 24, y + 50, 36, DIM, 'left', 600, 60); this.put(g, q.name + (q.star ? '  ★' : ''), 96, y + 35, 28, INK, 'left', 600, 340); this.put(g, q.wins?.length ? q.wins.at(-1)! : word(q), 96, y + 67, 26, q.wins?.length ? AMBER : tone(q)); const d = new Date(q.date); this.put(g, `${d.getDate()}/${d.getMonth() + 1}  ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, w - 24, y + 35, 25, DIM, 'right'); this.put(g, `peak ${q.peakT.toPrecision(3)} keV, best Q ${q.bestQ.toPrecision(2)}`, w - 24, y + 67, 24, DIM, 'right', 600, 380) })
       this.key(g, 'suggest', 'Suggest next', 8, 424, 230, 68, false, a.running); this.key(g, 'newer', 'Newer', w - 288, 424, 136, 68, false, this.scroll === 0); this.key(g, 'older', 'Older', w - 144, 424, 136, 68, false, this.scroll >= list.length - rows); if (a.running) this.key(g, 'live', 'Go live', 250, 424, 200, 68, v.live)
     } else if (this.big === 'records') {
-      const best = Math.max(0, ...a.shots.filter((q) => q.verdict === 'net' || q.verdict === 'held').map((q) => q.recs.at(-1)!.t))
+      const best = Math.max(0, ...a.shots.filter((q) => !q.p.sealed).filter((q) => q.verdict === 'net' || q.verdict === 'held').map((q) => q.recs.at(-1)!.t))
       ;[...R.records.map((q) => [q.label, q.seconds > 999 ? q.seconds.toLocaleString('en') + ' s' : time(q.seconds).join(' '), q.holder, q.note, q.url, best > q.seconds ? 'Passed in the model' : q.when]), [GAIN.label, GAIN.value, GAIN.holder, GAIN.note, GAIN.url, GAIN.when]].forEach(([l, t, who, note, url, right], i) => { const y = 64 + i * 143; card(8, y, w - 16, 135); this.put(g, l, 22, y + 32, 25, DIM); this.put(g, right, w - 22, y + 32, 24, right.startsWith('Passed') ? GOOD : DIM, 'right'); this.put(g, t, 22, y + 80, 44); g.font = `600 44px ${F}`; const x = 40 + g.measureText(t).width; this.put(g, who, x, y + 78, 27, INK, 'left', 600, w - 24 - x); this.put(g, note, 22, y + 117, 24, DIM, 'left', 600, w - 44); this.hits.push({ x: 8, y, w: w - 16, h: 135, id: 'open:' + url }) })
     } else if (this.big === 'learned') {
       const l = learn(a.shots), g0 = a.shots.filter((q) => q.guess).slice(-10)

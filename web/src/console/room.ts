@@ -173,7 +173,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   button('quick', ['START UP'], -0.695, -0.2, 0.16, 0.06, 0xffd27a); button('fire', ['FIRE'], -0.5, -0.2, 0.16, 0.06, 0xff6a4a)
   button('ack', ['ACK ALARMS'], 0.505, -0.2, 0.16, 0.06, 0xffd27a); button('test', ['LAMP TEST'], 0.7, -0.2, 0.16, 0.06, 0xcfe6ff); button('sound', ['SOUND'], 0.895, -0.2, 0.16, 0.06, 0x7fe3a8)
   button('auto', ['FULL AUTO'], 0, -0.21, 0.19, 0.05, 0x7fd4ff)
-  button('override', ['LIMITS OFF'], -1.0, -0.155, 0.2, 0.042, 0xff5a40); button('window', ['LOOK LEFT'], -1.0, -0.225, 0.2, 0.05, 0xff9cc4)
+  button('override', ['LIMITS OFF'], -1.0, -0.138, 0.2, 0.042, 0xff5a40); button('seal', ['HEAT LEAK OFF'], -1.0, -0.188, 0.2, 0.042, 0xff8a30); button('window', ['LOOK LEFT'], -1.0, -0.238, 0.2, 0.042, 0xff9cc4)
   button('up', ['UP'], 0, -0.055, 0.085, 0.045, 0xcfe6ff); button('down', ['DOWN'], 0, -0.135, 0.085, 0.045, 0xcfe6ff)
 
   // SCRAM, under its flip cover
@@ -188,7 +188,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   add(new THREE.CylinderGeometry(0.007, 0.007, 0.2, 14), M.steel, [0.94, 0.22, 0.02], desk, [0, 0, Math.PI / 2])
   label('SCRAM', 0.036, [0.94, -0.045, 0.0045], desk, '#ff7a68')
   const ghost = (geo: THREE.BufferGeometry, p: number[], id: string, rx = 0) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); o.position.set(p[0], p[1], p[2]); o.rotation.x = rx; o.userData.act = id; desk.add(o); pick.push(o) }
-  const knobs = new Map<string, (dial: number, text: string) => void>()
+  const knobs = new Map<string, (dial: number, text: string, tone?: string) => void>()
   ;[['B', 'FIELD'], ['radius', 'RADIUS'], ['heat', 'HEATING'], ['turbulence', 'TURBULENCE']].forEach(([id, n], i) => {
     const x = -1.195 + i * 0.106, y = 0.17
     for (let j = 0; j < 11; j++) { const a = ((-60 + j * 30) * Math.PI) / 180; add(new THREE.BoxGeometry(0.0022, j % 5 ? 0.007 : 0.012, 0.001), M.white, [x + 0.045 * Math.cos(a), y + 0.045 * Math.sin(a), 0.0045], desk, [0, 0, a + Math.PI / 2]) }
@@ -201,7 +201,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.0264), new THREE.MeshBasicMaterial({ map: lcd.t, toneMapped: false })); face.position.set(x, 0.258, 0.0095); desk.add(face)
     label(n, 0.0155, [x, 0.103, 0.0045], desk); ghost(new THREE.CylinderGeometry(0.052, 0.052, 0.06, 16), [x, y, 0.03], 'knob:' + id, Math.PI / 2)
     let shown = ''
-    knobs.set(id, (dial, text) => { g.rotation.z = ((240 - 300 * dial) * Math.PI) / 180; if (text !== shown) { shown = text; lcd.redraw((c, w, h) => { c.fillStyle = '#05080a'; c.fillRect(0, 0, w, h); c.fillStyle = '#8fd0ff'; c.font = `600 50px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 3, w - 14) }) } })
+    knobs.set(id, (dial, text, tone = '#8fd0ff') => { g.rotation.z = ((240 - 300 * dial) * Math.PI) / 180; if (text + tone !== shown) { shown = text + tone; lcd.redraw((c, w, h) => { c.fillStyle = '#05080a'; c.fillRect(0, 0, w, h); c.fillStyle = tone; c.font = `600 50px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 3, w - 14) }) } })
   })
   const switches = new Map<string, (on: boolean) => void>()
   ;['pumps', 'cryo', 'bank', 'gas', 'heaters'].forEach((id, i) => {

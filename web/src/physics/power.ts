@@ -1,9 +1,10 @@
 // Live zero-dimensional power balance (REACTOR_SPEC.md section 6). SI units, temperatures in keV.
 // tag: physics = reactivities, bremsstrahlung, energy bookkeeping. tag: simplified = everything about heat leakage,
 // orbit loss, one temperature for ions and electrons, impurities that radiate but do not dilute the fuel.
+import { TOP, synchrotron } from './hot'
 export const E = 1.602176634e-19, MU0 = 4e-7 * Math.PI, AMU = 1.66053907e-27
 export type Fuel = 'D-T' | 'D-D' | 'D-He3'
-export interface Params { B: number; radius: number; length: number; beta: number; T0: number; heat: number; turbulence: number; zeff: number; fuel: Fuel; overhead: number }
+export interface Params { B: number; radius: number; length: number; beta: number; T0: number; heat: number; turbulence: number; zeff: number; fuel: Fuel; overhead: number; /** Heat leak switched off. Impossible, for curiosity only. */ sealed?: boolean }
 
 // Bosch & Hale, Nucl. Fusion 32 (1992) 611, table VII. Fits hold to 100 keV (190 keV for D-He3).
 type Fit = { BG: number; mc2: number; C: number[]; max: number }
@@ -51,6 +52,8 @@ export function rates(T: number, n: number, p: Params): Rates {
   const m = f.mass * AMU, rhoI = Math.sqrt(m * T * 1000 * E) / (f.Z * E * B)
   const nu = (4.8e-8 * f.Z4 * n * 1e-6 * 17) / Math.sqrt(f.mass) / (T * 1000) ** 1.5
   const chiClassical = 2 * rhoI ** 2 * nu, chi = chiClassical + (p.turbulence * (rhoI / a) * T * 1000) / B
+  const free = p.sealed ? xray + synchrotron(ne, T, B) * V : xray // with the leak off, circling electrons are what is left to cool it
+  if (p.sealed) { const gross = 0.35 * (fusion + p.heat); return { T, W, beta: ((1 + f.ePerIon) * n * T * 1000 * E) / (B ** 2 / (2 * MU0)), fusion, alpha, alphaLost: charged - alpha, xray: free, conduction: 0, heat: p.heat, dWdt: alpha + p.heat - free, tau: W / Math.max(free, 1e-9), tauNeeded: W / Math.max(alpha + p.heat, 1e-9), chi: 0, chiClassical, rhoI, gross, net: gross - p.heat / 0.6 - p.overhead, Q: p.heat > 0 ? fusion / p.heat : Infinity, wallLoad: (free + charged - alpha) / (2 * Math.PI * a * p.length), neutrons } }
   const tau = a ** 2 / (5.78 * chi), conduction = W / tau, gain = alpha + p.heat - xray
   const gross = 0.35 * (fusion + p.heat)
   return { T, W, beta: ((1 + f.ePerIon) * n * T * 1000 * E) / (B ** 2 / (2 * MU0)), fusion, alpha, alphaLost: charged - alpha, xray, conduction, heat: p.heat, dWdt: gain - conduction, tau, tauNeeded: gain > 0 ? W / gain : Infinity, chi, chiClassical, rhoI, gross, net: gross - p.heat / 0.6 - p.overhead, Q: p.heat > 0 ? fusion / p.heat : Infinity, wallLoad: (conduction + xray + charged - alpha) / (2 * Math.PI * a * p.length), neutrons }
@@ -60,11 +63,11 @@ export type Ending = 'running' | 'steady' | 'fizzle' | 'radiative' | 'beta' | 's
 const G = 1 - Math.SQRT1_2, COLD = 0.02
 /** One plasma, stepped with a stiffly stable implicit method (SDIRK2) and an adaptive step. */
 export class Shot {
-  t = 0; T: number; readonly n: number; ending: Ending = 'running'; now: Rates; peakT: number; bestQ = 0; steps = 0; scrammed = false
+  t = 0; T: number; n: number; private readonly n0: number; ending: Ending = 'running'; now: Rates; peakT: number; bestQ = 0; steps = 0; scrammed = false
   readonly W0: number; energy = { heat: 0, alpha: 0, xray: 0, conduction: 0 }
   private h: number; private calm = 0; private calmFrom = 0; private cap: number
   constructor(public p: Params) {
-    this.T = this.peakT = p.T0; this.n = formationDensity(p); this.cap = heatCapacity(this.n, p); this.W0 = this.cap * p.T0
+    this.T = this.peakT = p.T0; this.n = this.n0 = formationDensity(p); this.cap = heatCapacity(this.n, p); this.W0 = this.cap * p.T0
     this.now = rates(this.T, this.n, p); this.h = (1e-3 * this.W0) / (this.now.conduction + this.now.xray + this.now.alpha + p.heat)
   }
   get over() { return this.ending !== 'running' && this.ending !== 'steady' }
@@ -74,7 +77,7 @@ export class Shot {
     this.p = { ...this.p, ...c }; this.calm = 0; if (this.ending === 'steady') this.ending = 'running'
     this.now = rates(this.T, this.n, this.p); this.h = Math.min(this.h, this.now.tau * 0.01); this.check()
   }
-  scram() { this.scrammed = true; this.adjust({ heat: 0 }) }
+  scram() { this.scrammed = true; if (this.p.sealed) { this.p = { ...this.p, sealed: false }; this.ending = 'running' } this.adjust({ heat: 0, B: this.p.B * (1 + 1e-12) }) } // a SCRAM lets the heat leak again
   private f(W: number) { return rates(W / this.cap, this.n, this.p) }
   private solve(base: number, k: number, guess: number): number | null { // W - k*dW/dt(W) = base
     const g = (W: number) => W - k * this.f(W).dWdt - base
@@ -91,7 +94,7 @@ export class Shot {
   }
   /** Advance by up to dt seconds of plasma time. `each` sees every internal step. */
   advance(dt: number, each?: (s: Shot) => void) {
-    const end = this.t + dt
+    const end = this.t + dt; if (this.p.sealed) { this.boil(end, each); return }
     while (this.t < end * (1 - 1e-15) && !this.over) {
       const h = Math.min(this.h, end - this.t), W0 = this.cap * this.T
       const W1 = this.solve(W0, G * h, W0); if (W1 === null) { this.h = h / 4; continue }
@@ -105,7 +108,22 @@ export class Shot {
       this.check(); each?.(this)
     }
   }
+  /** Heat leak off: the plasma heats at the field's pressure limit, thinning as it goes, until light carries the heat off. */
+  private boil(end: number, each?: (s: Shot) => void) {
+    const most = (T: number) => (0.98 * this.p.B ** 2) / (2 * MU0) / ((1 + FUELS[this.p.fuel].ePerIon) * T * 1000 * E)
+    for (let i = 0; i < 4000 && this.t < end * (1 - 1e-15) && !this.over; i++) {
+      this.n = Math.min(this.n0, most(this.T)); const r = rates(this.T, this.n, this.p), thin = this.n < this.n0, cap = heatCapacity(this.n, this.p) * (thin ? 5 / 3 : 1) // pushing back the field costs heat too
+      const d = r.dWdt / cap, level = this.T * 0.02, h = Math.min(end - this.t, level / Math.max(Math.abs(d), 1e-30)); const T = Math.min(TOP, Math.max(COLD / 2, this.T + d * h))
+      this.t += h; this.T = T; this.n = Math.min(this.n0, most(T)); this.now = rates(T, this.n, this.p); this.steps++; this.energy.heat += r.heat * h; this.energy.alpha += r.alpha * h; this.energy.xray += r.xray * h
+      this.peakT = Math.max(this.peakT, T); if (Number.isFinite(r.Q)) this.bestQ = Math.max(this.bestQ, r.Q)
+      const next = this.now.dWdt, level2 = Math.abs(next) < 0.03 * (r.heat + r.alpha + r.xray) || T >= TOP || (Math.sign(next) !== Math.sign(r.dWdt))
+      if (T < COLD) { this.ending = this.scrammed ? 'scram' : 'radiative'; each?.(this); return }
+      if (level2) { this.ending = 'steady'; this.t = Math.max(this.t, Math.min(end, this.t + 1e30)); each?.(this); return } // balanced: light carries off all that goes in
+      this.ending = 'running'; each?.(this)
+    }
+  }
   private check() {
+    if (this.p.sealed) return
     const r = this.now
     if (r.beta > 1 + 1e-9) { this.ending = 'beta'; return }
     if (this.T < COLD) { this.ending = this.scrammed ? 'scram' : this.lossCause(); return }
@@ -116,6 +134,7 @@ export class Shot {
   /** What this run amounts to, in one word. A plasma that settled far below its start has fizzled. */
   get verdict() {
     if (this.ending !== 'steady') return this.ending
+    if (this.p.sealed) return 'held'
     if (this.T < 0.5 * this.p.T0) return this.lossCause()
     return this.now.net > 0 ? 'net' : 'held'
   }

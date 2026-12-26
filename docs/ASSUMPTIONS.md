@@ -54,6 +54,21 @@ Everything here is evidence **Level 0 (toy)**. Nothing in it shows that a small 
 | Cracks spreading before the window breaks | Follow coil strain above 60%. Real glass gives little or no warning. | visual only |
 | Smoke, shards, fog, beacons, red flashing, shaking, flicker, sounds, the reflection in the window | For show. | visual only |
 
+### Slowed disasters, warnings and the hot run
+
+| Item | What it does | Tag |
+|---|---|---|
+| Pace of disasters | Time is slowed so the wall climbs at most 170 K a second as you watch, and 1 mm melts over about 8 seconds. The field past 20 T, the coil tearing and the warming coils are also paced by hand. Temperatures and melted depth are still worked out in the shot's own time. | visual only (pace) |
+| Damage forecast before firing | The same shot run ahead of time, with its heat put into the same wall model, plus 60 seconds of holding steady. | simplified |
+| Heat leak off | Heat conduction set to nothing. No real machine can do this. The plasma is kept at 98% of the pressure the field can hold and thins as it heats. Never used for records, learning or full auto. | hypothetical |
+| Light from circling electrons (synchrotron) | Textbook formula. A smooth join between the cold and the very hot case. No light is taken as reabsorbed, though real plasma would keep much of it in. | simplified |
+| Above 100 keV | Fusion rates held level at their 100 keV value. Electron and antimatter pairs, and nuclei breaking up, are described in words but not modelled. Sums stop at 1 TeV. | estimate |
+| Ions in the picture | Slow-speed (non-relativistic) paths, sampled at no more than 50 MeV. | simplified |
+| Glow of the wall | Colour from the black-body law at the modelled temperature. Brightness squeezed to fit a screen, as a camera would. Differences between tiles are for show. | physics (colour), visual only (rest) |
+| Heat reaching you | Black-body heat through a 0.83 m window from 2 m away, three tenths passing the glass. | estimate |
+| Neutron dose | 14 MeV neutrons at 3 m with no shielding, 8 Sv taken as deadly. | estimate |
+| Space suit | Visor, breath and a 7 hour air clock. | visual only |
+
 A fusion reactor cannot explode like a bomb: the fuel in it is tiny and the reaction stops by itself. The damage shown comes from the magnet and the plasma's heat.
 The announcer is a blend of two Kokoro-82M voices (`bf_emma`, `bf_lily`). It does not copy any real person.
 

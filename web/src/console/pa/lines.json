@@ -26,5 +26,14 @@
  "glass": "The window has gone. Helium is filling the room. Keep low, and get out, please. Quickly, this time.",
  "groan": "That groaning is the magnet. It is not supposed to groan.",
  "crack": "The window is cracking. Step away from the glass, please.",
- "now": "Turn it down. Now, please. Now."
+ "now": "Turn it down. Now, please. Now.",
+ "sealed": "Heat leak off. That isn't possible, of course, but do carry on. I should keep your suit on.",
+ "glow": "The reactor wall is glowing. That is not decorative.",
+ "past": "You are past the safe limit. The machine was not built for this.",
+ "ruin": "Stop. That setting will destroy the machine.",
+ "dare": "I wouldn't press that. This shot is expected to wreck the reactor. Press fire again, if you must.",
+ "melting": "The wall is melting. Shut it down. Shut it down now.",
+ "ten": "Ten seconds to failure.",
+ "five": "Five. Four. Three. Two. One.",
+ "bulge": "The plasma is pushing through the field. It is going to break out."
 }

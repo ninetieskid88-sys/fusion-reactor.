@@ -1,7 +1,7 @@
 // Graphics settings. Presets plus every dial on its own, remembered in this browser. None of them change the physics,
 // except "ions", which sets how many test ions are followed (the counter on the ion tablet always says how many).
-export interface Gfx { sharp: number; feed: number; steps: number; msaa: number; bloom: boolean; metal: boolean; lights: boolean; ions: number; thumbs: number; fps: number; auto: boolean; phone: boolean; vol: number; voice: number; mood: boolean }
-export const PRESET: Record<string, Omit<Gfx, 'phone' | 'auto' | 'vol' | 'voice' | 'mood'>> = {
+export interface Gfx { sharp: number; feed: number; steps: number; msaa: number; bloom: boolean; metal: boolean; lights: boolean; ions: number; thumbs: number; fps: number; auto: boolean; phone: boolean; vol: number; voice: number; mood: boolean; suit: boolean }
+export const PRESET: Record<string, Omit<Gfx, 'phone' | 'auto' | 'vol' | 'voice' | 'mood' | 'suit'>> = {
   Smoothest: { sharp: 1, feed: 400, steps: 16, msaa: 0, bloom: false, metal: false, lights: false, ions: 4000, thumbs: 0, fps: 30 },
   Phone: { sharp: 1.5, feed: 600, steps: 24, msaa: 2, bloom: true, metal: false, lights: false, ions: 8000, thumbs: 1.5, fps: 30 },
   Balanced: { sharp: 1.5, feed: 840, steps: 44, msaa: 4, bloom: true, metal: false, lights: true, ions: 20000, thumbs: 0.3, fps: 60 },
@@ -11,7 +11,7 @@ const coarse = matchMedia('(pointer: coarse)').matches, small = Math.min(screen.
 export const suggested = () => (coarse && small ? 'Phone' : coarse ? 'Balanced' : 'Full')
 const KEY = 'fusion-graphics'
 export function loadGfx(preset?: string | null, phone?: boolean): Gfx {
-  const base = { ...PRESET[preset && PRESET[preset] ? preset : suggested()], auto: true, phone: phone ?? (coarse && small), vol: 70, voice: 100, mood: true }
+  const base = { ...PRESET[preset && PRESET[preset] ? preset : suggested()], auto: true, phone: phone ?? (coarse && small), vol: 70, voice: 100, mood: true, suit: true }
   if (preset) return base
   try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return base }
 }
@@ -25,7 +25,7 @@ const pc = (v: number) => (v ? v + '%' : 'off'), ROWS: Row[] = [
   { k: 'steps', name: 'Plasma detail', min: 12, max: 96, step: 4, show: String }, { k: 'ions', name: 'Ions followed', min: 2000, max: 20000, step: 2000, show: (v) => v.toLocaleString('en') },
   { k: 'thumbs', name: 'Small monitors', min: 0, max: 3, step: 0.05, show: (v) => (v ? `every ${v < 0.1 ? 'moment' : +v.toFixed(2) + ' s'}` : 'frozen') }, { k: 'msaa', name: 'Edge smoothing', min: 0, max: 4, step: 2, show: (v) => (v ? v + 'x' : 'off') },
   { k: 'fps', name: 'Frame limit', min: 20, max: 60, step: 10, show: (v) => v + ' a second' },
-  { k: 'mood', name: 'Eerie extras (flicker, odd noises)' }, { k: 'metal', name: 'Full metal detail' }, { k: 'bloom', name: 'Soft glow' }, { k: 'lights', name: 'Extra room lights' }, { k: 'auto', name: 'Lower quality by itself if slow' }, { k: 'phone', name: 'Buttons around the screen' } ]
+  { k: 'mood', name: 'Eerie extras (flicker, odd noises)' }, { k: 'suit', name: 'Space suit when it gets hot' }, { k: 'metal', name: 'Full metal detail' }, { k: 'bloom', name: 'Soft glow' }, { k: 'lights', name: 'Extra room lights' }, { k: 'auto', name: 'Lower quality by itself if slow' }, { k: 'phone', name: 'Buttons around the screen' } ]
 /** The settings sheet: plain HTML so it is always readable. */
 export function settingsSheet(g: Gfx, changed: (k: keyof Gfx | 'preset') => void) {
   const el = document.getElementById('gfx') as HTMLDialogElement, body = el.querySelector('.rows')!, pre = el.querySelector('.presets')!

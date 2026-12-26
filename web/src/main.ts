@@ -1,3 +1,5 @@
+import { degrees, doseWords, glow, holdWords, kev, milestone, onSuit, suitWords, wallWords } from './physics/hot'
+import { BREACH, Wall, coilStrain } from './physics/hazards'
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -41,10 +43,12 @@ plant.onstage = (s) => {
   const bad = s === 'quench' || s === 'melt' || s === 'explode'
   if (bad) { if (tour.on) tour.stop(); shake = s === 'explode' ? 1 : 0.5; dip = 1.6; if (s === 'explode') { wrecked = true; flash = 1 } sound.quench(); again = 1; monitor.boot = false }
   if (bad && plant.emergency!.glass) { glass.burst(); sound.shatter(); shake = 1; glassSaid = false; goTo('window') }
-  if (s === 'clear') { wrecked = false; glass.mend() }
+  if (s === 'clear') { wrecked = false; glass.mend(); $('alert').classList.remove('min') }
+  if (s === 'ruin' || s === 'dare' || s === 'past') { dip = Math.max(dip, s === 'past' ? 0.3 : 0.6); shake = Math.max(shake, s === 'past' ? 0.1 : 0.3); sound.groan(s === 'past' ? 0.4 : 0.9); warnShut = '' }
+  if (s === 'sealed' && gfx.phone) { $('meaning').classList.add('min'); $('meaning-key').textContent = 'More' }
   if (s === 'cryo' || s === 'bank' || s === 'field') { sound.relay(); dip = Math.max(dip, s === 'bank' ? 0.7 : 0.35) }
   if (s === 'final' || s === 'strain' || s === 'warming') dip = Math.max(dip, 0.5)
-  voice.say(s as Line, bad || ['warming', 'final', 'strain', 'hot', 'clear'].includes(s)); refresh()
+  voice.say(s as Line, bad || ['warming', 'final', 'strain', 'hot', 'clear', 'ruin', 'dare', 'melting', 'bulge', 'five', 'ten', 'sealed'].includes(s)); refresh()
 }
 const glass = new Glass(room.WIN, matchMedia('(prefers-reduced-motion: reduce)').matches); room.scene.add(glass.group)
 let told: { groan?: boolean; crack?: boolean; now?: boolean; hush?: boolean } = {}, cracked = 0, tremble = 0, buzzAt = 0, looked = 0, ghostAt = 9 + Math.random() * 25, ghostAge = 9
@@ -58,7 +62,7 @@ function mood(dt: number, t: number) {
   flickAge += dt; if (gfx.mood && !calm && !still && (flick -= dt) < 0) { flick = 4 + Math.random() * 14; flickAge = 0; if (Math.random() < 0.5) sound.relay() }
   // the closer to the limit, the more the room comes apart around you
   const D = em ? 1 : plant.danger, push = !em && D > 0.03; tremble = calm ? 0 : em ? 0.12 : Math.max(0, D - 0.12) ** 1.4 * 0.42; if (push) flick -= dt * 3.5 * D * D
-  if (push && D > 0.45 && !told.groan) { told.groan = true; voice.say('groan') }
+  if (push && D > 0.45 && plant.strain > 0.5 && !told.groan) { told.groan = true; voice.say('groan') }
   const cracks = em ? 0 : D > 0.62 && plant.strain > 0.6 ? (D - 0.62) / 0.38 : 0; if (cracks > cracked + 0.14) { cracked = cracks; sound.crack(0.5 + 0.5 * cracks); dip = Math.max(dip, 0.45); shake = Math.max(shake, 0.35); if (cracks > 0.3 && !told.crack) { told.crack = true; voice.say('crack', true) } }
   if (!em && plant.strain >= 1 && !told.now) { told.now = true; voice.say('now', true) }
   if (!em && plant.tear > 0.88 && !told.hush) { told.hush = true; voice.stop(); sound.silence(t) } // one breath of nothing
@@ -76,9 +80,31 @@ function mood(dt: number, t: number) {
   if (em && !plant.emergency!.silenced && (again -= dt) < 0 && !voice.busy) { if (!glassSaid) { glassSaid = true; again = 8; voice.say('glass') } else { again = 11; voice.say('again') } }
   voice.step(dt, gfx.mood && !plant.running && !em && !still)
 }
-let alertWas = ''
+let alertWas = '', warnShut = '', suited = false, suitAir = 7 * 3600, wallK = 300, wordsAt = 0, puff = 0
+/** Wall temperature to show: the live one, or worked out again from the recording when replaying. */
+let replayed: { id: number; i: number; t: number; w: Wall } | null = null
+function wallNow() {
+  const s = view.shot, r = view.r; if (view.live || !s || !r) return plant.hurt
+  const n = s.recs.indexOf(r); if (!replayed || replayed.id !== s.id || replayed.i > n) replayed = { id: s.id, i: -1, t: 0, w: new Wall() }
+  while (replayed.i < n) { const q = s.recs[++replayed.i]; replayed.w.heat(q.now.wallLoad, q.t - replayed.t); replayed.t = q.t } return replayed.w
+}
+/** The glowing wall, the warnings, the space suit, and what it would all mean for real. */
+function heat(dt: number, t: number) {
+  const W = wallNow(), K = Math.min(W.T, 3750); wallK += (K - wallK) * (dt ? 1 - Math.exp(-dt * 4) : 1); uniforms.uWallK.value = wallK; uniforms.uMelt.value = Math.min(1, W.melted / BREACH)
+  const [r, g, b] = glow(wallK), v = Math.min(1, r / 1.35); if (v > 0.002 && !wrecked) { room.spill.intensity += 30 * v; const m = v / (v + 0.3 * level + 0.01), c = Math.max(r, 1e-6); room.spill.color.lerp(new THREE.Color(1, g / c, b / c), m); room.glow.intensity += 1.4 * v; const p = room.paneMat.uniforms.uGlow.value as THREE.Color; p.setRGB(p.r + 0.3 * v, p.g + (0.3 * v * g) / c, p.b + (0.3 * v * b) / c) }
+  // the suit goes on when the heat leak is off or the wall is truly hot, and stays on until it has cooled
+  const need = gfx.suit && (plant.leakOff || wallK > (suited ? 600 : 1200)); if (need !== suited) { suited = need; $('suit').hidden = !need; if (need) suitAir = 7 * 3600 }
+  if (suited) { suitAir = Math.max(0, suitAir - dt); puff += dt / (4.4 - 2.2 * plant.danger); const a = puff % 1; ($('suit').children[1] as HTMLElement).style.opacity = calm ? '0.12' : String(a > 0.46 ? 0.5 * Math.sin(((a - 0.46) / 0.54) * Math.PI) : 0) }
+  if (t - wordsAt < 0.25 && dt) return; wordsAt = t
+  const E = plant.emergency, P = plant.peril, near = !E && plant.eta < 30, asked = plant.dare > 0, l = near ? 4 : asked ? 3 : P.level, box = $('warn')
+  const k = near ? plant.doom : `${asked}${P.title}`, show = !E && l > 0 && k !== warnShut && (near || asked || plant.fright > 0.02 || P.level >= 2); box.hidden = !show
+  if (show) { box.dataset.l = String(l); box.dataset.k = k; box.children[0].textContent = near ? `${plant.doom} in ${Math.max(0, Math.ceil(plant.eta))} s` : asked ? 'Are you sure?' : P.title; box.children[1].textContent = near ? (plant.doom === 'Magnet quench' ? 'Turn Cryo back on, or SCRAM' : plant.doom === 'Magnet tears apart' ? 'Turn the field down, or SCRAM' : 'Turn the heating down, or SCRAM') : asked ? `${P.title}. Press Fire again to do it anyway.` : P.why }
+  const n = view.plasma ? view.r?.now : undefined, shot = view.shot?.p, card = $('meaning'), on = !!n && !!shot && !E && (!!shot.sealed || wallK > 800); card.hidden = !on; const close = !['room', 'window', 'reactor', 'robot'].includes(place0); card.classList.toggle('slim', close); $('suit').classList.toggle('low', close)
+  if (on) { const [, head, why] = milestone(n.T), q = onSuit(wallK), say = (c: string, s: string) => { const e = card.querySelector(c)!; if (e.textContent !== s) e.textContent = s }; say('h2', head); say('.deg', degrees(n.T)); say('.plasma', `${why} ${holdWords(n, shot.radius)}`); say('.wall', wallWords(wallK)); say('.you', `${suitWords(q)} ${doseWords(n)}`) }
+  if (suited) { const s = Math.floor(suitAir), two = (x: number) => String(x).padStart(2, '0'); $('suit').children[2].textContent = `Suit air ${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}\nHeat on suit ${(onSuit(wallK) / 1000).toFixed(1)} kW/m²\nRoom oxygen ${(E?.air ?? 20.9).toFixed(1)}%` }
+}
 function alertBox() {
-  const E = plant.emergency, e = E && E.glass && E.age < 2.6 && !still ? null : E, box = $('alert'), key = e ? `${e.id}${e.silenced}` : ''; if (e) $('alert-air').textContent = `Oxygen in this room: ${e.air.toFixed(1)}%, ${e.air >= 19.5 ? 'safe to breathe' : e.air > 16 ? 'below the safe 19.5%' : e.air > 10 ? 'you would feel faint' : e.air > 6 ? 'you would pass out within minutes' : 'you would pass out in a breath or two'}`; if (key === alertWas) return; alertWas = key; box.hidden = !e; if (!e) return
+  const E = plant.emergency, e = E && E.glass && E.age < 2.6 && !still ? null : E, box = $('alert'), key = e ? `${e.id}${e.silenced}` : ''; if (e) $('alert-air').textContent = `Oxygen in this room: ${e.air.toFixed(1)}%, ${e.air >= 19.5 ? 'safe to breathe' : suited ? 'but your suit has its own air' : e.air > 16 ? 'below the safe 19.5%' : e.air > 10 ? 'you would feel faint' : e.air > 6 ? 'you would pass out within minutes' : 'you would pass out in a breath or two'}`; if (key === alertWas) return; alertWas = key; box.hidden = !e; if (!e) return
   $('alert-title').textContent = e.title; $('alert-why').textContent = e.why; $('alert-todo').textContent = e.todo; $('alert-ok').textContent = e.silenced ? 'Making it safe' : 'Evacuate'; ($('alert-ok') as HTMLButtonElement).disabled = e.silenced
 }
 let envBase = 0.13; party.onsound = (big) => sound.win(big)
@@ -172,12 +198,13 @@ function drawDesk(all = false) {
   hud(); alertBox()
   for (const [id, set] of room.alarms) { const a = plant.lit.get(id as Alarm); set(lampTest > 0 || a === 'seen' || (a === 'new' && (still || t % 0.8 < 0.5))) } // about one flash a second
   for (const [id, set] of room.switches) set(plant.sw[id as Switch])
-  room.buttons.get('fire')!.lit(!plant.next && !plant.running); room.buttons.get('quick')!.lit(plant.auto); room.buttons.get('override')!.lit(plant.unlocked); room.buttons.get('auto')!.lit(auto.on); room.rov.visible = right.tab === 0
+  room.buttons.get('fire')!.lit(!plant.next && !plant.running && (plant.dare <= 0 || calm || Math.floor(plant.dare * 2) % 2 === 0)); room.buttons.get('quick')!.lit(plant.auto); room.buttons.get('override')!.lit(plant.unlocked); room.buttons.get('auto')!.lit(auto.on); room.buttons.get('seal')!.lit(plant.leakOff); room.rov.visible = right.tab === 0
 }
 function drawDials() { // needles follow every frame
   const r = view.plasma ? view.r?.now : undefined
   room.needles['TEMPERATURE'](r?.T ?? 0); room.needles['MAGNETIC FIELD'](view.live ? plant.field : view.r?.field ?? 0); room.needles['HOLD TIME'](r?.tau ?? 0); room.needles['HEATING'](r?.heat ?? 0)
-  for (const [id, set] of room.knobs) { const k = id as Knob, v = plant.set[k]; set(toDial(k, v), showKnob(k, v)) }
+  const lv = plant.peril.level, tone = lv >= 3 ? '#ff5a40' : lv ? '#ffb648' : ''
+  for (const [id, set] of room.knobs) { const k = id as Knob, v = plant.set[k]; set(toDial(k, v), showKnob(k, v), tone && (k === 'B' ? coilStrain(v) > 0.32 : k === 'heat' && coilStrain(plant.set.B) <= 0.32) ? tone : undefined) }
 }
 
 // ---- the plasma in the 3D view follows the shot
@@ -201,9 +228,9 @@ const $ = (id: string) => document.getElementById(id)!, html = (s: string) => s.
 function hud() {
   if (!gfx.phone) return
   const r = view.plasma ? view.r!.now : null, [a] = view.live || !view.plasma ? plant.status : ['Replay'], lit = [...plant.lit.keys()].filter((k) => k !== 'net' && k !== 'hypo' && k !== 'out')
-  const h = plant.win && plant.running ? `<b class="good">${html(plant.win.title)}</b>in the model` : `<b${lit.length ? ' class="warn"' : ''}>${html(a)}</b>${r ? `${r.T.toPrecision(3)} keV<br>net ${power(r.net).join(" ")}` : plant.emergency || plant.next ? html(plant.status[1]) : 'No plasma'}`
+  const h = plant.win && plant.running ? `<b class="good">${html(plant.win.title)}</b>in the model` : `<b${lit.length ? ' class="warn"' : ''}>${html(a)}</b>${r ? `${kev(r.T)}<br>net ${power(r.net).join(" ")}` : plant.emergency || plant.next ? html(plant.status[1]) : 'No plasma'}`
   if (h !== hudWas) { hudWas = h; $('hud').innerHTML = h }
-  const k = $('main-key'), t = plant.running || plant.lit.has('coil') || plant.warming ? 'SCRAM' : plant.auto ? 'Skip wait' : plant.next ? 'Start up' : 'Fire'; if (k.textContent !== t) { k.textContent = t; k.className = t === 'SCRAM' ? 'hot' : 'hot go' }
+  const k = $('main-key'), t = plant.running || plant.lit.has('coil') || plant.warming ? 'SCRAM' : plant.auto ? 'Skip wait' : plant.next ? 'Start up' : plant.dare > 0 ? 'Fire anyway' : 'Fire'; if (k.textContent !== t) { k.textContent = t; k.className = t === 'SCRAM' ? 'hot' : 'hot go' }
 }
 /** A button that answers to the finger itself: browsers can swallow the click that follows a drag. */
 function press(el: HTMLElement, f: () => void) {
@@ -254,6 +281,7 @@ function act(id: string) {
     case 'dock': robot.dock(); break
     case 'quick': if (plant.next) { monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now' } plant.startUp(); break
     case 'override': plant.override(); break
+    case 'seal': plant.seal(); break
     case 'auto': autos.open(); break
     case 'fire': plant.fire(); break
     case 'ack': plant.ack(); break
@@ -401,13 +429,14 @@ function applyGfx() {
 const auto: Auto = new Auto((b) => { autos.draw(); if (b?.news.length && auto.on) { status.textContent = `Auto found a better design. ${b.news[0]}`; sound.found() } }, !still && !q.has('test'))
 const autos = autoSheet(auto, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = `Starting up for ${about(p)}` })
 const loud = () => { sound.volume = gfx.vol / 100; voice.volume = gfx.voice / 100 }; loud()
-const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
+const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood' && k !== 'suit') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
 document.querySelectorAll('.share button').forEach((b) => b.addEventListener('click', () => ($('gfx') as HTMLDialogElement).close()))
 $('manual-body').innerHTML = manual; const book = $('manual') as HTMLDialogElement; book.addEventListener('click', (e) => { if (e.target === book || (e.target as HTMLElement).dataset.close !== undefined) book.close() })
 document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; if (w === 'auto') act('auto'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
 for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => sound.wake(), true)
 
-press($('alert-ok'), () => act('ack'))
+press($('alert-ok'), () => act('ack')); press($('alert-min'), () => { const m = $('alert').classList.toggle('min'); $('alert-min').textContent = m ? 'What happened' : 'Look around' })
+press($('warn'), () => { warnShut = $('warn').dataset.k ?? ''; $('warn').hidden = true }); press($('meaning-key'), () => { const m = $('meaning').classList.toggle('min'); $('meaning-key').textContent = m ? 'More' : 'Hide' })
 
 // ---- the spoken guide
 /** Where a part of the desk, or a phone button, is on the screen right now. */
@@ -439,10 +468,10 @@ function frame(t: number, dt: number) {
   room.cover.rotation.x += ((coverOpen ? -1.9 : 0) - room.cover.rotation.x) * (1 - Math.exp(-dt * 12))
   for (const [id, b] of room.buttons) { const p = (pressed.get(id) ?? 0) - dt; pressed.set(id, p); b.cap.position.z = b.z - (p > 0 ? 0.007 : 0) }
   lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5))
-  place(); look()
+  heat(dt, t); place(); look()
   if (sees(room.main.mesh) && (osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
   if ((deskAge += dt) > (gfx.phone ? 0.4 : 0.2)) { deskAge = 0; drawDesk() }
-  tour.frame(); sound.step(t, { pumps: plant.sw.pumps ? Math.min(1, 0.1 + (5 - Math.log10(plant.pressure)) / 9) : 0, cryo: plant.sw.cryo, charge: plant.charge, field: view.live ? plant.field : view.r?.field ?? 0, heaters: plant.sw.heaters, plasma: view.plasma && !plant.paused ? level : 0, heat: Math.min(1, (view.r?.now.T ?? 0) / 32), robot: active === ROV ? Math.hypot(robot.move.x, robot.move.y, robot.move.z) : 0, alarm: [...plant.lit.values()].includes('new'), leak: plant.emergency && plant.emergency.id !== 'melt' ? (glass.broken ? 1 : 0.4) : 0, siren: plant.emergency ? (plant.emergency.silenced ? 0.45 : 1) : 0, danger: plant.danger, muted: party.muted, mood: gfx.mood, where: (turnGoal ? 'window' : active === ROV && (place0 === 'reactor' || place0 === 'robot') ? 'robot' : 'desk') as Where })
+  tour.frame(); sound.step(t, { pumps: plant.sw.pumps ? Math.min(1, 0.1 + (5 - Math.log10(plant.pressure)) / 9) : 0, cryo: plant.sw.cryo, charge: plant.charge, field: view.live ? plant.field : view.r?.field ?? 0, heaters: plant.sw.heaters, plasma: view.plasma && !plant.paused ? level : 0, heat: Math.min(1, (view.r?.now.T ?? 0) / 32), robot: active === ROV ? Math.hypot(robot.move.x, robot.move.y, robot.move.z) : 0, alarm: [...plant.lit.values()].includes('new'), leak: plant.emergency && plant.emergency.id !== 'melt' ? (glass.broken ? 1 : 0.4) : 0, siren: plant.emergency ? (plant.emergency.silenced ? 0.45 : 1) : 0, danger: plant.danger, suit: suited, muted: party.muted, mood: gfx.mood, where: (turnGoal ? 'window' : active === ROV && (place0 === 'reactor' || place0 === 'robot') ? 'robot' : 'desk') as Where })
   drawDials(); if (blind) { room.scene.updateMatrixWorld(); return }
   if (turn < 0.95) { if (gfx.thumbs && t - thumbAt > gfx.thumbs) { const n = [0, 1, 2, 3].map((k) => (tick + k) % 4).find((k) => sees(room.small[k].mesh)); if (n !== undefined) { drawThumb(n); tick = n + 1; thumbAt = t } } if ((sees(room.main.mesh) && (lean < 0.95 || focus === room.main.mesh || focus.userData.section)) || (focus === room.tabs[1].mesh && lean > 0.1 && right.tab === 0)) drawMain() }
   if (turn > 0.02) drawWindow()
@@ -450,9 +479,9 @@ function frame(t: number, dt: number) {
 }
 room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
 if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
-if (q.has('test')) Object.assign(window, { __desk: { auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
+if (q.has('test')) Object.assign(window, { __desk: { auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
-  if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire() }
+  if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire(true) }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
   if (q.has('pad')) { focus = room.tabs[+q.get('pad')!].mesh; lean = leanGoal = 1 } if (q.has('lean')) lean = leanGoal = 1
   if (q.has('exp')) { focus = room.exp.mesh; lean = leanGoal = 1 }
@@ -463,11 +492,13 @@ if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&
   if (q.has('boom')) { const f = q.get('boom'); plant.quickStart(); plant.step(0.1); if (f === 'explode') { plant.override(); plant.change('B', 42); for (let i = 0; i < 400; i++) plant.step(0.1) } else { plant.toggle('cryo'); for (let i = 0; i < (f === 'warm' ? 50 : 200); i++) plant.step(0.1) } mood(4, 3); mood(0.35, 3); if (glass.broken) { glass.burst(); for (let i = 0; i < 9; i++) glass.step(0.03, 3) } dip = shake = flash = 0; refresh() }
   if (q.has('auto')) { autos.open(); autos.tab(q.get('auto') === 'log' ? 'log' : 'best') }
   if (q.has('push')) { plant.quickStart(); plant.override(); plant.change('B', +q.get('push')!); plant.quickStart(); for (let i = 0; i < 12; i++) { plant.step(0.05); mood(0.4, 3) } }
+  if (q.has('hot')) { plant.seal(); plant.change('heat', +q.get('hot')! * 1e6); plant.quickStart(); plant.fire(true) }
+  if (q.has('risk')) { plant.load(4); plant.quickStart() }
   if (q.has('research')) monitor.page = 'research'
   if (q.has('look')) turn = turnGoal = 1
   if (q.has('tab')) { left.tab = +q.get('tab')!; right.tab = +q.get('tab')! }
-  const shoot = () => { follow(0, 9); if (plant.win) { party.start(true); party.step(3.6) } level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(true); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
-  let n = 0; const wait = +(q.get('wait') ?? 5), go = () => { if (q.has('fire')) { plant.step(0.1); follow(0, n * 0.1) } if (n++ < Math.max(wait, 12)) setTimeout(go, 30); else shoot() }; go()
+  const shoot = () => { follow(0, 9); if (q.has('wallk')) { plant.hurt.T = +q.get('wallk')!; plant.hurt.melted = +(q.get('melt') ?? 0) / 1000 } if (plant.win) { party.start(true); party.step(3.6) } level = view.plasma ? 1 : 0; frame(3.7, 0); drawDesk(true); drawOsd(); for (let i = 0; i < 4; i++) drawThumb(i); if (turn) drawWindow(); renderer.render(room.scene, eye); document.title = 'ready' }
+  let n = 0; const wait = +(q.get('wait') ?? 5), go = () => { if (q.has('fire') || q.has('hot') || q.has('risk')) { plant.step(0.1); follow(0, n * 0.1) } if (n++ < Math.max(wait, 12)) setTimeout(go, 30); else shoot() }; go()
 } else if (blind) { if (q.has('hello') && !seenGuide()) tour.hello(); let t = 0; setInterval(() => frame((t += 0.05), 0.05), 20) } else {
   if (!seenGuide()) tour.hello()
   let last = performance.now(), slow = 0, n = -20, shown = 0

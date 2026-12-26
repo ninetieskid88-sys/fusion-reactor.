@@ -2,6 +2,7 @@
 // tag: physics-method, simplified data. This is how real labs do it: fit an empirical scaling law for heat leakage to
 // every past shot, predict the next one, then compare. It never sees the live model's leakage formula, only the results.
 // Until detailed simulations or real data feed it, it is learning the behaviour of the Level 0 live model.
+import { risk } from '../physics/hazards'
 import { formationDensity, rates, type Params, type Rates } from '../physics/power'
 import { LIMITS, fromDial, toDial, type Knob } from '../physics/limits'
 export interface Past { p: Params; recs: { now: Rates; field: number }[]; first: Rates; verdict: string; guess?: Guess | null }
@@ -11,7 +12,8 @@ export const NAMES = ['field', 'radius', 'temperature', 'turbulence'] as const
 const x = (B: number, a: number, T: number, turb: number) => [Math.log(B), Math.log(a), Math.log(T), Math.log(turb + 1e-3)]
 
 /** Fit ln(leakage) = c + sum k_i x_i by ridge-damped least squares, each shot counting equally. */
-export function learn(shots: Past[]): Law | null {
+export function learn(all: Past[]): Law | null {
+  const shots = all.filter((s) => !s.p.sealed) // nothing to learn from a shot with the heat leak switched off
   const X: number[][] = [], y: number[] = [], w: number[] = []
   for (const s of shots) {
     const top = Math.max(...s.recs.map((r) => r.now.T)), good = s.recs.filter((r) => r.now.T > 0.4 * top && // the hot phase only: cold plasma leaks by a different rule
@@ -34,8 +36,16 @@ export function expect(l: Law, p: Params) {
   return { tau: p.radius ** 2 / (5.78 * chi), need: conduction + r.xray - r.alpha, fusion: r.fusion, wall: (conduction + r.xray + r.alphaLost) / (2 * Math.PI * p.radius * p.length) }
 }
 export interface Idea { p: Params; why: string }
+/** Never suggest heating that wrecks the wall: ease the heating, then the field, until the damage forecast is clear. */
+export function spare(i: Idea): Idea {
+  let p = i.p; const harm = () => { const r = risk(p).risk; return !r.burst && r.melted > 0 } // a burst from self-heating is different: near it lie the best shots, so the desk asks first instead
+  if (!harm()) return i
+  for (let k = 0; k < 40 && harm(); k++) p = p.heat > LIMITS.heat[0] * 1.5 && k < 25 ? { ...p, heat: Math.max(LIMITS.heat[0], p.heat * 0.7) } : { ...p, B: Math.max(LIMITS.B[0], p.B * 0.85) }
+  return { p, why: i.why + ' Turned down to spare the wall.' }
+}
 /** The most useful next shot: first try what has never been varied, then follow the learned law, but never more than twice outside what has been tested. */
-export function nextIdea(shots: Past[], now: Params): Idea {
+export const nextIdea = (shots: Past[], now: Params): Idea => spare(idea(shots, now))
+function idea(shots: Past[], now: Params): Idea {
   const same = shots.filter((s) => s.p.fuel === now.fuel && s.p.turbulence === now.turbulence && s.p.zeff === now.zeff), l = learn(same)
   if (!l) return { p: now, why: 'No shots yet at this leakage, impurity and fuel. Fire this one first.' }
   const base = [...same].sort((a, b) => b.first.tau / b.first.tauNeeded - a.first.tau / a.first.tauNeeded)[0].p

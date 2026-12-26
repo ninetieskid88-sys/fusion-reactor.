@@ -26,7 +26,12 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
 export const METAL_F = COMMON + /* glsl */ `
-varying vec3 vP,vN,vL,vTint,vMat,vLN; varying float vId; uniform float uClip;
+varying vec3 vP,vN,vL,vTint,vMat,vLN; varying float vId; uniform float uClip,uWallK,uMelt;
+vec3 hotE(float t){ // light from hot metal: true colour. The camera's exposure follows the hottest part, so the overall brightness is squeezed to fit a screen
+  if(uWallK<650.)return vec3(0);float b=1./t-1./6500.;
+  float s=1.05*smoothstep(650.,1700.,uWallK)+.7*max(uWallK-1700.,0.)/2000.;
+  return vec3(1.,exp(-2573.*b),exp(-7355.*b))*s*exp(-9500.*(1./t-1./uWallK));
+}
 vec3 plasmaE(vec3 p,vec3 n){            // direct plasma light
   float b=uPlasma.y,h2=dot(p.yz,p.yz)+.02,s0=-b-p.x,s1=b-p.x,q0=1./sqrt(h2+s0*s0),q1=1./sqrt(h2+s1*s1);
   float e=dot(n.yz,-p.yz)*(s1*q1-s0*q0)/h2+n.x*(q0-q1);             // exact light from a glowing line
@@ -80,7 +85,12 @@ void main(){
   float r=length(vP.yz);
   float port=length(vP.xy),ext=max(smoothstep(1.2,1.24,r),step(1.235,vP.z));
   if(ext>.5){N=normalize(mix(N,normalize(vN)*sign(dot(normalize(vN),N)),.86));R=reflect(-V,N);rough=clamp(rough*1.25,.2,.9);}
-  float ao=mix(.16,1.,smoothstep(1.035,.955,r));
+  float ao=mix(.16,1.,smoothstep(1.035,.955,r));vec3 fire=vec3(0);
+  if(ext<.5&&uWallK>650.&&(r>.86||abs(vP.x)>4.45)&&r<1.08){ // the liner: proud ribs and the middle run hottest, no two tiles quite alike
+    float k=uWallK*(1.-.17*vId-.09*smoothstep(.95,1.02,r)-.22*smoothstep(2.6,4.6,abs(vP.x))-.06*(sm-.5));
+    if(uMelt>0.){float run=fbm(vec3(vP.x*9.,atan(vP.y,vP.z)*3.-uTime*.25,vId*3.*(1.-uMelt)));N=normalize(N+(vec3(run,fbm(vP*8.+uTime*.2),run)-.5)*1.3*uMelt);R=reflect(-V,N);rough=mix(rough,.07,uMelt);k*=1.+.14*uMelt*(run-.45);}
+    fire=hotE(max(k,300.))*(1.-.45*blot)*(.6+.4*nv)*mix(.1,1.,ao);
+  }
   if(abs(vP.x)>4.42||r>1.06)ao=1.;
   vec3 col=(plasmaE(vP,N)+lampE(vP,N)*.6+.006)*tint*mix(.8,.15,metal);
   vec3 sp=plasmaMirror(vP,R,rough)*1.5+wallAt(vP+N*.01,R,rough)*1.15;
@@ -93,7 +103,8 @@ void main(){
     sp=hall(R,rough)*3.+spill*.8;ao=1.;
     ao*=mix(.45,1.,smoothstep(.62,.72,port))*step(.66,port)+step(port,.66);
   } else if(port<.42&&vP.z>.85&&abs(N.z)<.9){sp*=.45;col*=.5;}
-  col+=sp*F;col*=ao;
+  if(ext<.5)col+=hotE(uWallK*.86)*.1*tint*(.4+.6*max(dot(N,-normalize(vec3(0,vP.yz)+1e-4)),0.));
+  col+=sp*F;col*=ao*mix(1.,.3,smoothstep(1000.,2600.,uWallK)*step(ext,.5));col+=fire;
   col+=vec3(.9,.96,1.)*emis*7.;
   gl_FragColor=vec4(max(col,0.),1.);
 }`
