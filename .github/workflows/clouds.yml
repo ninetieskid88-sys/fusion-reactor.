@@ -1,17 +1,14 @@
 # GitHub's free computer: runs experiments, collects Kaggle's results, and saves everything on the cloud-results branch.
 # The control room's "Pull from all clouds" button reads that branch.
-# The daily timer and the "Run workflow" button only work once this file is on the main branch.
 name: Clouds
 on:
-  push:
-    branches: ["claude/serene-davinci-mlg51v"]
-    paths: ["experiment/*.py", "experiment/requirements.txt", ".github/workflows/clouds.yml"]
   schedule:
     - cron: "17 14 * * *"
   workflow_dispatch:
     inputs:
-      simulate: { description: "Run the detailed simulation (free, can take hours)", type: boolean, default: true }
-      kaggle: { description: "Start the big run on Kaggle (uses your free GPU hours)", type: boolean, default: false }
+      simulate: { description: "Run the detailed simulation on GitHub (free, takes hours)", type: boolean, default: false }
+      kaggle: { description: "Start Kaggle (big uses your free weekly graphics hours)", type: choice, options: ["no", "test", "big"], default: "no" }
+      note: { description: "Why this simulation is being run (shown on the page)", type: string, default: "" }
 permissions:
   contents: read
 concurrency: { group: clouds, cancel-in-progress: false }
@@ -38,7 +35,7 @@ jobs:
         with: { name: auto, path: "web/auto-run/*.json", retention-days: 7 }
   simulate:
     name: Detailed simulation
-    if: github.event_name == 'push' || inputs.simulate
+    if: inputs.simulate
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -47,8 +44,9 @@ jobs:
         with: { python-version: "3.13", cache: pip, cache-dependency-path: experiment/requirements.txt }
       - run: pip install -r experiment/requirements.txt pytest && python -m pytest -q experiment
       - name: Run Phase 2
+        env: { NOTE: "${{ inputs.note }}" }
         # exit code 3 means it finished but a test failed: still a result, so it is saved and shown as a fail
-        run: python -m experiment.run --where github --size full --seed $((1000 + GITHUB_RUN_NUMBER)) --finer 4 --note "Second try, with time steps 4 times finer. Set up after the first try missed test P3 at one setting, 5.3% against a 5% limit." --out new-runs || [ $? -eq 3 ]
+        run: python -m experiment.run --where github --size full --finer 4 --seed $((1000 + GITHUB_RUN_NUMBER)) --note "$NOTE" --out new-runs || [ $? -eq 3 ]
       - uses: actions/upload-artifact@v4
         with: { name: runs, path: "new-runs/*/*", retention-days: 7 }
   collect:
@@ -64,18 +62,29 @@ jobs:
         with: { path: got }
       - name: Kaggle
         env:
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           START: ${{ inputs.kaggle }}
           BRANCH: ${{ github.ref_name }}
         run: |
           mkdir -p kag; note() { echo "KAGGLE_NOTE=$1" >> "$GITHUB_ENV"; }
-          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then echo "Kaggle is not set up"; exit 0; fi
-          pip install -q kaggle; id="$KAGGLE_USERNAME/fusion-reactor-phase-2"
-          if kaggle kernels output "$id" -p kag > /dev/null 2>&1; then note "Connected."; else note "Connected. No finished run yet."; fi
-          if [ "$START" = "true" ]; then
-            sed -i "s|USERNAME|$KAGGLE_USERNAME|" experiment/kaggle/kernel-metadata.json; sed -i "s|BRANCH|$BRANCH|" experiment/kaggle/fusion_phase2.py
-            if kaggle kernels push -p experiment/kaggle; then note "Big run started. Results arrive with the next pull after it ends."; else note "There was a problem starting the big run."; fi
+          if [ -z "$KAGGLE_API_TOKEN" ]; then echo "Kaggle is not set up"; exit 0; fi
+          pip install -q kaggle==2.2.6
+          # the token knows whose it is. The name is kept out of this public log.
+          user=$(python -c "import kaggle; print(kaggle.api.get_config_value('username') or '')" 2> /dev/null | tail -1) || true
+          if [ -z "$user" ]; then note "There is a problem with the Kaggle token. Make a new one and save it again."; exit 0; fi
+          echo "::add-mask::$user"; id="$user/fusion-reactor-phase-2"
+          state=$(kaggle kernels status "$id" 2>&1 | grep -oiE "running|queued|complete|error|cancel" | head -1 | tr A-Z a-z) || true; echo "Last Kaggle run: ${state:-none}"
+          case "$state" in
+            complete) if kaggle kernels output "$id" -p kag --file-pattern '^runs/[0-9]' > /dev/null 2>&1; then note "Connected. Last run finished."; else note "There was a problem fetching the last run."; fi;;
+            running|queued) note "A run is going now.";;
+            error|cancel*) note "There was a problem: the last run stopped early."; kaggle kernels logs "$id" 2>&1 | tail -30 || true;;
+            *) note "Connected. No runs yet.";;
+          esac
+          if [ "$START" = "test" ] || [ "$START" = "big" ]; then
+            case "$state" in running|queued) echo "Already running, not starting another"; exit 0;; esac
+            size=quick; [ "$START" = "big" ] && size=big
+            sed -i "s|USERNAME|$user|" experiment/kaggle/kernel-metadata.json; sed -i "s|BRANCH|$BRANCH|; s|SIZE|$size|" experiment/kaggle/fusion_phase2.py
+            if kaggle kernels push -p experiment/kaggle --accelerator NvidiaTeslaT4 2>&1 | tee push.txt && ! grep -qi "error" push.txt; then note "A $START run has started. Its results arrive after the next collection."; else note "There was a problem starting the run."; fi
           fi
       - name: Save to the cloud-results branch
         env:
