@@ -1,14 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Inside the Reactor</title>
-<meta name="claude:search" content="Interactive 3D view inside a cylindrical fusion reactor vessel, with metal wall tiles, a glowing football-shaped plasma and moving ion paths. Drag to look around, switch between four cameras, change turbulence and turn on a temperature colour view. Dark steel lit by magenta plasma."></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fusion control room</title><meta name="claude:search" content="A 3D fusion reactor control room you operate from the desk. Set the knobs, start the machine, fire a shot, watch it on CCTV, through a thick glass window or from a small robot, then replay every experiment with its graphs and figures. Dark control-room look. Fusion simulator, reactor simulator, tokamak style."></head>
 <body>
-<canvas aria-label="3D view inside the reactor vessel. Drag to look around."></canvas>
-<div class="note"><span id="mode">True view: the hot core is nearly clear</span><span>Design preview, not simulation output</span></div>
-<div class="bar">
-  <div class="set" role="group" aria-label="Camera"><button data-view="vessel">Inside</button><button data-view="side">Side on</button><button data-view="axis">Down the axis</button><button data-view="window">Window</button></div>
-  <div class="set" role="group" aria-label="Layers"><button id="ions" aria-pressed="true">Ion paths</button><button id="diag" aria-pressed="false">Diagnostic</button></div>
-  <label>Turbulence <input id="turb" type="range" min="0" max="2" step="0.05" value="1"></label>
-</div>
+<canvas aria-label="Reactor control desk with five camera feeds. U readies the machine, Enter fires a shot, X is SCRAM, Q turns to the window. Keys 1 to 5 choose a camera. W A S D, R, F and the arrow keys fly the inspection robot."></canvas>
+<div class="sr"><button data-act="sw:pumps">Pumps switch</button><button data-act="sw:cryo">Cryo switch</button><button data-act="sw:bank">Magnet bank switch</button><button data-act="sw:gas">Gas switch</button><button data-act="sw:heaters">Heaters switch</button><button data-act="quick">Quick start</button><button data-act="fire">Fire shot</button><button data-act="scramnow">SCRAM</button><button data-act="ack">Acknowledge alarms</button><button data-act="test">Lamp test</button><button data-act="window">Look at the reactor window</button><button data-act="cam0">Camera 1, midplane</button><button data-act="cam1">Camera 2, long axis</button><button data-act="cam2">Camera 3, exhaust</button><button data-act="cam3">Camera 4, port</button><button data-act="cam4">Robot camera</button><button data-act="ions">Show ions</button><button data-act="fog">Show glow</button><button data-act="energy">Colour ions by energy</button><button data-act="lamp">Robot lamp</button><button data-act="dock">Send robot home</button></div>
+<div id="status" role="status"></div>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

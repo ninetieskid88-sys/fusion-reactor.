@@ -4,7 +4,7 @@ export const COMMON = /* glsl */ `
 uniform float uTime, uPower;
 uniform vec2 uPlasma;            // radius, half length
 uniform vec3 uGlow;              // colour of the plasma light on the walls
-uniform vec4 uLamps[5];          // xyz, brightness
+uniform vec4 uLamps[6];          // xyz, brightness
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -26,15 +26,16 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
 export const METAL_F = COMMON + /* glsl */ `
-varying vec3 vP,vN,vL,vTint,vMat,vLN; varying float vId;
-vec3 plasmaE(vec3 p,vec3 n){            // direct plasma light, sampled along its axis
-  vec3 s=vec3(0);vec3 far=vec3(.34,.16,1.)*dot(uGlow,vec3(.5));
-  for(int i=0;i<5;i++){vec3 l=vec3((float(i)-2.)*.42*uPlasma.y,0,0)-p;float d=dot(l,l);s+=mix(uGlow,far,smoothstep(.75,2.2,d))*max(dot(n,l)/sqrt(d)*.9+.1,0.)/(d*d*.8+d*.25+.05);}
-  return uPower*s*.085;
+varying vec3 vP,vN,vL,vTint,vMat,vLN; varying float vId; uniform float uClip;
+vec3 plasmaE(vec3 p,vec3 n){            // direct plasma light
+  float b=uPlasma.y,h2=dot(p.yz,p.yz)+.02,s0=-b-p.x,s1=b-p.x,q0=1./sqrt(h2+s0*s0),q1=1./sqrt(h2+s1*s1);
+  float e=dot(n.yz,-p.yz)*(s1*q1-s0*q0)/h2+n.x*(q0-q1);             // exact light from a glowing line
+  vec3 g=p-vec3(clamp(p.x,-b,b),0,0);vec3 far=vec3(.34,.16,1.)*dot(uGlow,vec3(.5));
+  return mix(uGlow,far,smoothstep(.75,2.2,dot(g,g)))*(max(e,0.)*.1+.012/h2*smoothstep(4.,0.,dot(g,g)))*uPower;
 }
 vec3 lampE(vec3 p,vec3 n){
   vec3 c=vec3(0);
-  for(int i=0;i<5;i++){vec3 l=uLamps[i].xyz-p;float d=dot(l,l);c+=vec3(.86,.94,1.)*uLamps[i].w*max(dot(n,l)/sqrt(d),0.)/(d+.06);}
+  for(int i=0;i<6;i++){vec3 l=uLamps[i].xyz-p;float d=dot(l,l);c+=vec3(.86,.94,1.)*uLamps[i].w*max(dot(n,l)/sqrt(d),0.)/(d+.06);}
   return c*1.5;
 }
 vec3 hall(vec3 d,float rough){          // soft strip lights of the reactor hall, for outside surfaces
@@ -54,15 +55,16 @@ vec3 plasmaMirror(vec3 p,vec3 d,float rough){ // reflected ray against the ellip
 }
 vec3 wallAt(vec3 p,vec3 d,float rough){  // reflected ray against the far wall
   float a=dot(d.yz,d.yz),b=dot(p.yz,d.yz),c=dot(p.yz,p.yz)-1.;
-  float t=(-b+sqrt(max(b*b-a*c,0.)))/max(a,1e-4);t=min(t,5.);vec3 q=p+d*t;
+  float t=(-b+sqrt(max(b*b-a*c,0.)))/max(a,1e-4);t=min(t,8.);vec3 q=p+d*t;
   float th=atan(q.y,q.z)/(2.*PI)*40.;vec2 g=vec2(q.x/.14,th);vec2 f=abs(fract(g)-.5);
   float blur=.03+rough*.35*min(t,2.);
   float gap=1.-.38*smoothstep(.5-blur-.04,.5,max(f.x,f.y))*(1.-smoothstep(.06,.22,blur));
   float k=.6+.8*mix(h21(floor(g)),.5,smoothstep(.05,.4,blur));
   vec3 n=-normalize(vec3(0,q.yz));
-  return (plasmaE(q,n)*.5+lampE(q,n)*.32+.003)*k*gap*smoothstep(3.4,1.6,abs(q.x));
+  return (plasmaE(q,n)*.5+lampE(q,n)*.32+.003)*k*gap*smoothstep(5.4,3.6,abs(q.x));
 }
 void main(){
+  if(vP.z>uClip)discard;
   vec3 N=normalize(vN),V=normalize(cameraPosition-vP);
   if(dot(N,V)<0.)N=-N;
   float rough=vMat.x,metal=vMat.y,emis=vMat.z;
@@ -79,10 +81,10 @@ void main(){
   float port=length(vP.xy),ext=max(smoothstep(1.2,1.24,r),step(1.235,vP.z));
   if(ext>.5){N=normalize(mix(N,normalize(vN)*sign(dot(normalize(vN),N)),.86));R=reflect(-V,N);rough=clamp(rough*1.25,.2,.9);}
   float ao=mix(.16,1.,smoothstep(1.035,.955,r));
-  if(abs(vP.x)>2.42||r>1.06)ao=1.;
+  if(abs(vP.x)>4.42||r>1.06)ao=1.;
   vec3 col=(plasmaE(vP,N)+lampE(vP,N)*.6+.006)*tint*mix(.8,.15,metal);
   vec3 sp=plasmaMirror(vP,R,rough)*1.5+wallAt(vP+N*.01,R,rough)*1.15;
-  for(int i=0;i<5;i++){vec3 l=uLamps[i].xyz-vP;float d=dot(l,l);l/=sqrt(d);vec3 H=normalize(l+V);float al=max(rough*rough,.012);
+  for(int i=0;i<6;i++){vec3 l=uLamps[i].xyz-vP;float d=dot(l,l);l/=sqrt(d);vec3 H=normalize(l+V);float al=max(rough*rough,.012);
     sp+=vec3(.86,.94,1.)*uLamps[i].w*ggx(max(dot(N,H),0.),al)*.34*max(dot(N,l),0.)/(d+.06);}
   if(ext>.5){
     vec3 l=vec3(0,0,1.12)-vP;float d=dot(l,l);
@@ -99,12 +101,12 @@ void main(){
 // clear hot core, filaments along the field, exhaust streaming out of both ends.
 export const PLASMA_V = /* glsl */ `varying vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`
 export const PLASMA_F = COMMON + /* glsl */ `
-varying vec3 vP;uniform float uTurb,uDiag;uniform mat4 uVP;uniform int uSteps;
+varying vec3 vP;uniform float uTurb,uFog;uniform mat4 uVP;uniform int uSteps;
 vec3 emit(vec3 p){
   float r=length(p.yz);vec2 c=p.yz/max(r,1e-3);
   float a=uPlasma.x,b=uPlasma.y,u=p.x/b;
   float spin=uTime*.35;c=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*c;
-  float tb=fbm(vec3(c*2.6,p.x*2.2)+vec3(0,uTime*.25,uTime*.4))-.47;
+  float tb=uTurb<.01?0.:fbm(vec3(c*2.6,p.x*2.2)+vec3(0,uTime*.25,uTime*.4))-.47;
   float rho=sqrt(r*r/(a*a)+u*u)+tb*.2*uTurb*smoothstep(.2,1.,r/a+abs(u));
   float n1=vn(vec3(c*15.,p.x*1.3+rho*7.-uTime*.6)),n2=vn(vec3(c*34.,p.x*2.4+rho*13.+uTime));
   float fil=pow(1.-abs(2.*n1-1.),10.)*1.3+.9*pow(1.-abs(2.*n2-1.),14.);
@@ -115,18 +117,16 @@ vec3 emit(vec3 p){
   e+=mix(violet,pink,.55)*halo*.2;
   float o=smoothstep(.72,1.05,abs(u))*exp(-r*r/(.012+.012*max(abs(u)-1.,0.)))*exp(-max(abs(u)-1.,0.)*1.1);
   e+=mix(violet,pink,.35)*o*(1.+4.*pow(1.-abs(2.*vn(vec3(p.yz*46.,p.x*2.-sign(p.x)*uTime*3.))-1.),5.))*.8;
-  float T=clamp(1.-rho,0.,1.);
-  vec3 dg=(mix(vec3(1.,.1,.02),vec3(1.,.85,.35),smoothstep(0.,.6,T))+vec3(.3,.6,1.)*smoothstep(.5,1.,T)*1.5)*smoothstep(0.,.25,T)*1.9+vec3(1.,.12,.05)*shell*.4;
-  return mix(e,dg*(.75+.8*fil),uDiag);
+  return e;
 }
 void main(){
   vec3 o=cameraPosition,d=normalize(vP-o);float rb=uPlasma.x*1.75;
   float a=max(dot(d.yz,d.yz),1e-5),b=dot(o.yz,d.yz),c=dot(o.yz,o.yz)-rb*rb,q=b*b-a*c;if(q<0.)discard;
   q=sqrt(q);float t0=max((-b-q)/a,0.),t1=(-b+q)/a;
-  vec2 x=(vec2(-2.75,2.75)-o.x)/(abs(d.x)<1e-4?1e-4:d.x);t0=max(t0,min(x.x,x.y));t1=min(t1,max(x.x,x.y));if(t1<=t0)discard;
+  vec2 x=(vec2(-4.9,4.9)-o.x)/(abs(d.x)<1e-4?1e-4:d.x);t0=max(t0,min(x.x,x.y));t1=min(t1,max(x.x,x.y));if(t1<=t0)discard;
   float n=float(uSteps),s=(t1-t0)/n,t=t0+s*h21(gl_FragCoord.xy+fract(uTime)*61.);vec3 col=vec3(0);
   for(int i=0;i<160;i++){if(i>=uSteps)break;col+=emit(o+d*t)*s;t+=s;}
-  gl_FragColor=vec4(col*uPower*1.25,1.);
+  gl_FragColor=vec4(col*uPower*1.25*uFog,1.);
   vec4 cp=uVP*vec4(o+d*max(t0,.03),1.);gl_FragDepth=cp.z/cp.w*.5+.5;
 }`
 export const FINAL_F = /* glsl */ `
