@@ -54,9 +54,6 @@ def group_judge(res):
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(base=a, double_group=b)
 
 
-SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"))
-
-
 def do(lib, j, base):
     t0 = time.time(); lib.seed(ctypes.c_uint32(base * 100003 + j["i"]))
     if j["kind"] == "walk":
@@ -113,6 +110,9 @@ def judge(res):
         ("T8", "The exact answer is itself right", book < 1e-6 and terms < 1e-4, f"gives Braginskii's numbers back to {book:.0e}, settled to {terms:.0e}"),
         ("T9", "Luck is too small to matter", err < .003, f"at most {100 * err:.2f}%")]
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(method1={str(int(x)): v for x, v in base.items()}, half_step=half, double_group=double, method2={"28.3": s1, "40": s2, "long": two}, control=control, exact={str(int(x)): exact.chi(x) for x in X}, one_ion=one["orbit"], kept=next(r for r in res if r["kind"] == "frc")["inside"][-1])
+
+
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"))
 
 
 def main():
