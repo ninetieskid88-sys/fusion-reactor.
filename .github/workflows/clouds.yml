@@ -70,7 +70,7 @@ jobs:
           if [ -z "$KAGGLE_API_TOKEN" ]; then echo "Kaggle is not set up"; exit 0; fi
           pip install -q kaggle==2.2.6
           # the token knows whose it is. The name is kept out of this public log.
-          user=$(python -c "import kaggle; print(kaggle.api.get_config_value('username') or '')" 2> /dev/null | tail -1) || true
+          user=$(python -c "import kaggle; print(kaggle.api.get_config_value('username') or '')" 2> /dev/null | grep -xE '[A-Za-z0-9_-]+' | tail -1) || true
           if [ -z "$user" ]; then note "There is a problem with the Kaggle token. Make a new one and save it again."; exit 0; fi
           echo "::add-mask::$user"; id="$user/fusion-reactor-phase-2"
           state=$(kaggle kernels status "$id" 2>&1 | grep -oiE "running|queued|complete|error|cancel" | head -1 | tr A-Z a-z) || true; echo "Last Kaggle run: ${state:-none}"
