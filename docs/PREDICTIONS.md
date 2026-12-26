@@ -138,3 +138,28 @@ N1 alone is not enough: a model that always says no would pass it. N2 is what st
 | The result says "no answer yet" whenever a check fails | The first run's summary said "supports" although checks had failed |
 
 We have now seen the first run's numbers, so this is no longer a blind prediction of A1: expect falls near 84, 60, 28 and 9 times at strengths 0.3, 1, 3 and 18. The simulator itself is unchanged. If a check fails again, that is logged as a second failure, and more ions will not be the answer a third time.
+
+**26 December 2026, the electron estimate (stage 5, question A2), written before the code.** Do electrons leak the heat anyway? This is an **estimate from published measurements, not a simulation**.
+
+*The measurement.* TAE's C-2 and C-2U, the best measured small machines of the right kind: Gota et al. 2017, figure 8 (full text). Electrons at 126 eV held their heat for 0.24 ms, with error bars from 0.10 to 0.38 ms. Hotter electrons held it longer, as temperature to the power 1.8, give or take 0.12. Radius 0.35 m and density 2.5e19 per m^3 are from the same paper. The field, 0.106 T, is worked out from its pressure figures.
+
+*Carrying it to our designs.* Nobody has measured this at our size, field or temperature, so there are two main ways, fixed now:
+
+| Way | Hold time grows with | Give or take |
+|---|---|---|
+| **M1, the measured trend** | Radius squared, temperature to the power 1.8. The trend was measured over 55 to 126 eV and we stretch it to tens of thousands | 2.6 times |
+| **M2, a fixed multiple of the minimum** | Electrons leak the same number of times more than the theoretical minimum as they did in C-2U | 2.3 times |
+
+Three others are shown for range and do not decide anything: **S1** radius squared only. **S2** 20 times the minimum, a published modelling fit we have only seen in a search summary. **S3** the measured trend and field squared together, never better than the minimum.
+
+*The mark.* The electrons' share of the heat has to be held for at least (electron heat) / (heating left after X-ray loss). Shortfall is that time over the estimated one.
+
+| M1 and M2 | Verdict for that design |
+|---|---|
+| Both short by more than their give or take | Kills it, as an estimate |
+| Both long enough by more than their give or take | Supports it |
+| Anything else | Not settled |
+
+**Not blind.** A rough hand sum before writing this put The dream about 7 times short by M1 and 13 by M2, so we expect "kills" for it. We also report how much bigger The dream would have to be for each way to work.
+
+**What this cannot show.** The measured time counts every way electrons lost heat in C-2U, including out of the ends, which may not carry over. Stretching a trend 250 times past its data is a guess, however it comes out.
