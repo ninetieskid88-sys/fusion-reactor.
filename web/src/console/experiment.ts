@@ -6,7 +6,7 @@ import { power, showKnob, slowed, time, verdictText, type Plant } from './plant'
 import { NAMES, learn } from '../research/learn'
 import type { Research } from '../research/feed'
 import { CHECKED, GAIN } from '../research/records'
-import { duration, type Archive, type Rec, type ShotRecord, type View } from './recorder'
+import { duration, heldQ, netIs, type Archive, type Rec, type ShotRecord, type View } from './recorder'
 type G = CanvasRenderingContext2D
 const F = '"Barlow","DIN Alternate","Roboto","Segoe UI",system-ui,sans-serif'
 const INK = '#eef3f5', DIM = '#93a1a8', LINE = '#263036', BG = '#090d0f', PANEL = '#12191d', HOT = '#ff5c9d', ICE = '#8fd0ff', AMBER = '#ffb648', GOOD = '#7fe3a8', BAD = '#ff7a6a'
@@ -105,10 +105,10 @@ export class ExperimentMonitor {
     if (party) { g.fillStyle = AMBER; g.beginPath(); g.roundRect(x0, 14, W, 150, 12); g.fill(); this.put(g, plant.win!.title, x0 + 24, 88, 68, '#1d1200', 'left', 700); this.put(g, plant.win!.sub, x0 + 24, 138, 32, '#1d1200', 'left', 600, W - 48) }
     else this.put(g, `${p.fuel}   ${showKnob('B', p.B)}   radius ${showKnob('radius', p.radius)}   length ${showKnob('length', p.length)}   turbulence ${p.turbulence.toFixed(2)}   Zeff ${p.zeff.toFixed(2)}${told}`, x0, 154, 27, DIM, 'left', 600, W)
     // numbers
-    const pw = (x: number) => power(x).join(' '), cells: [string, string, string?][] = [
+    const is = netIs(s, r), bq = heldQ(s), pw = (x: number) => power(x).join(' '), cells: [string, string, string?][] = [
       ['Temperature', kev(n.T), HOT], ['In degrees', degrees(n.T).replace('million °C', 'M °C')], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Stored heat', `${pw(n.W).replace(/W$/, 'J')}`],
       ['Heat hold time', time(n.tau).join(' '), ICE], ['Hold time needed', time(n.tauNeeded).join(' ') || '∞', AMBER], ['Heat leakage', n.chi ? `${n.chi.toPrecision(2)} m²/s` : 'off'], ['Wall load', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK], ['Neutrons', `${n.neutrons < 1 ? 0 : sci(n.neutrons)} /s`],
-      ['Fusion power', pw(n.fusion)], ['Heating power', pw(n.heat)], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q this shot', s.bestQ.toPrecision(2)], ['Net electricity', pw(n.net), n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK]]
+      ['Fusion power', pw(n.fusion)], ['Heating power', pw(n.heat)], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q while held', bq === null ? 'never held' : Number.isFinite(bq) ? bq.toPrecision(2) : '∞'], [is === 'coasting' ? 'Coasting, not a gain' : 'Net electricity', pw(n.net), is === 'coasting' ? AMBER : n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK]]
     const cw = W / 5; cells.forEach(([l, t, c], i) => { const x = x0 + (i % 5) * cw, y = 178 + Math.floor(i / 5) * 106; g.fillStyle = PANEL; g.beginPath(); g.roundRect(x, y, cw - 12, 96, 10); g.fill(); this.put(g, l, x + 16, y + 35, 25, DIM, 'left', 600, cw - 40); this.put(g, t, x + 16, y + 79, 37, c ?? INK, 'left', 600, cw - 40) })
     // graphs
     const gy = 506, gh = 330, gw = (W - 24) / 3
@@ -140,9 +140,9 @@ export class ExperimentMonitor {
     if (this.big === 'now') {
       if (!s || !r) none('No shots yet. Pick a preset under Set up, press Start up, then Fire.')
       else {
-        const n = r.now, pw = (x: number) => power(x).join(' '), over = !v.live || !a.running
+        const n = r.now, is = netIs(s, r), bq = heldQ(s), pw = (x: number) => power(x).join(' '), over = !v.live || !a.running
         this.put(g, `Shot ${s.id}  ${s.name}`, 12, 88, 28, INK, 'left', 600, 330); this.put(g, `${v.live ? '' : 'Replay, '}${over ? word(s).toLowerCase() : r.ending === 'steady' ? 'holding steady' : 'burning'}`, 352, 88, 26, over ? tone(s) : HOT, 'left', 600, 240); this.put(g, s.p.turbulence < 0.1 ? 'Hypothetical' : 'Toy model', w - 12, 88, 24, s.p.turbulence < 0.1 ? AMBER : DIM, 'right')
-        const C: [string, string, string?][] = [['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['Fusion power', pw(n.fusion)], ['Heating', pw(n.heat)], ['Net power', pw(n.net), n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK], ['Hold time', time(n.tau).join(' '), ICE], ['Needed', time(n.tauNeeded).join(' '), AMBER], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q', s.bestQ.toPrecision(2)], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK]]
+        const C: [string, string, string?][] = [['Temperature', `${n.T.toPrecision(3)} keV`, HOT], ['Fusion power', pw(n.fusion)], ['Heating', pw(n.heat)], [is === 'coasting' ? 'Coasting' : 'Net power', pw(n.net), is === 'coasting' ? AMBER : n.net >= 1 ? GOOD : n.net <= -1 ? BAD : INK], ['Hold time', time(n.tau).join(' '), ICE], ['Needed', time(n.tauNeeded).join(' '), AMBER], ['Q', Number.isFinite(n.Q) ? n.Q.toPrecision(2) : '∞'], ['Best Q held', bq === null ? 'never' : Number.isFinite(bq) ? bq.toPrecision(2) : '∞'], ['Density', `${sci(s.n)} /m³`], ['Beta', n.beta.toPrecision(2)], ['Leakage', `${n.chi.toPrecision(2)} m²/s`], ['Wall', `${(n.wallLoad / 1e6).toPrecision(2)} MW/m²`, n.wallLoad > 1e7 ? BAD : INK]]
         C.forEach(([l, t, c], i) => { const x = 8 + (i % 4) * 197, y = 102 + Math.floor(i / 4) * 102; card(x, y, 191, 94); this.put(g, l, x + 12, y + 33, 25, DIM, 'left', 600, 168); this.put(g, t, x + 12, y + 76, 34, c ?? INK, 'left', 600, 168) })
       }
     } else if (this.big === 'graphs') {

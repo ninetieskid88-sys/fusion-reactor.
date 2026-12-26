@@ -9,6 +9,12 @@ export interface ShotRecord { id: number; date: number; name: string; p: Params;
 export const VERSION = '0.3.0', KEEP = 2400, ION_STEPS_PER_SECOND = 60
 
 export const duration = (s: ShotRecord) => s.recs.at(-1)?.w ?? 0
+/** Is the plasma truly being held at this moment, still hot? Anything else is a flash that means nothing. */
+export const isHeld = (s: ShotRecord, r: Rec) => r.ending === 'steady' && (!!s.p.sealed || r.now.T >= 0.5 * s.p.T0)
+/** Net electricity in words. A dying plasma can show more out than in for an instant, most of all when the heaters go off: that is coasting. */
+export const netIs = (s: ShotRecord, r: Rec): 'gain' | 'coasting' | 'loss' => (r.now.net <= 0 ? 'loss' : isHeld(s, r) ? 'gain' : 'coasting')
+/** Best Q while held, or null if the plasma never was. */
+export const heldQ = (s: ShotRecord) => s.recs.reduce<number | null>((a, r) => (isHeld(s, r) ? Math.max(a ?? 0, r.now.Q) : a), null)
 /** Last recorded moment at or before w. */
 export function indexAt(s: ShotRecord, w: number) { let lo = 0, hi = s.recs.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s.recs[m].w <= w + 1e-9) lo = m; else hi = m - 1 } return lo }
 /** Which ion sample was running at w, and how many steps it had taken. The same answer live and in replay. */

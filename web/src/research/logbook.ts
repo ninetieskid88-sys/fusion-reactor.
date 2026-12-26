@@ -4,14 +4,14 @@
 import type { Params, Rates } from '../physics/power'
 import { LIMITS } from '../physics/limits'
 import { neutronWall } from './campaign'
-import { duration, type Archive, type ShotRecord } from '../console/recorder'
+import { duration, heldQ, isHeld, type Archive, type ShotRecord } from '../console/recorder'
 export type Kind = 'impossible' | 'hypothetical' | 'unreal' | 'broken' | 'model'
 export const KINDS: Record<Kind, string> = { impossible: 'Impossible', hypothetical: 'Hypothetical', unreal: 'Not a real plasma', broken: 'Past limits', model: 'Ordinary settings' }
 /** The words on the badge. Only a shot that held net power with no rule broken is worth a look. */
 export const badge = (e: Pick<Entry, 'kind' | 'bestNet'>) => (e.kind === 'model' && (e.bestNet ?? 0) > 0 ? 'Worth a look' : KINDS[e.kind])
 export interface Entry {
   v: 1; device: string; shot: number; date: string; name: string; version: string; settings: Params; kind: Kind; why: string[]
-  verdict: string; ending: string; running: boolean; removed: boolean; star: boolean; held: number; watched: number; peakT: number; bestQ: number; /** While held steady; null if it never was. */ bestNet: number | null; bestFusion: number | null; worstWall: number | null; worstNeutrons: number | null
+  verdict: string; ending: string; running: boolean; removed: boolean; star: boolean; held: number; watched: number; peakT: number; bestQ: number | null; /** While held steady; null if it never was. */ bestNet: number | null; bestFusion: number | null; worstWall: number | null; worstNeutrons: number | null
   first: Partial<Rates>; last: Partial<Rates>; leakVsClassical: number | null; wins: string[]; events: { w: number; label: string }[]; guess: number | null; curve: Record<string, (number | null)[]>
 }
 /** The honest label for a shot, and every reason a scientist would raise. All shots are Level 0: a simple model, not evidence. */
@@ -29,9 +29,9 @@ const num = (v: number, d = 5) => (Number.isFinite(v) ? +v.toPrecision(d) : null
 const POINTS = 80, CURVE: [string, (r: ShotRecord['recs'][0]) => number][] = [['plasma time s', (r) => r.t], ['temperature keV', (r) => r.now.T], ['field T', (r) => r.field], ['beta', (r) => r.now.beta], ['heating W', (r) => r.now.heat], ['fusion W', (r) => r.now.fusion], ['net W', (r) => r.now.net], ['hold time s', (r) => r.now.tau], ['leakage m2/s', (r) => r.now.chi]]
 export function entry(s: ShotRecord, device: string, running = false, removed = false): Entry {
   // only moments when the plasma was truly being held count as power made, or as strain on the wall. The first flash of any shot looks huge and means nothing.
-  const R = s.recs, S = R.filter((r) => r.ending === 'steady' && (s.p.sealed || r.now.T >= 0.5 * s.p.T0)), top = (f: (n: Rates) => number, from = S) => from.reduce((a, r) => (Number.isFinite(f(r.now)) ? Math.max(a, f(r.now)) : a), -Infinity), last = R.at(-1)!, typical = S.at(-1)?.now ?? s.first, wall = top((n) => n.wallLoad), neutrons = top((n) => neutronWall(n, s.p)), most = { ...s.p, B: Math.max(s.p.B, ...R.map((r) => r.field)), heat: Math.max(s.p.heat, top((n) => n.heat, R)) }
+  const R = s.recs, S = R.filter((r) => isHeld(s, r)), top = (f: (n: Rates) => number, from = S) => from.reduce((a, r) => (Number.isFinite(f(r.now)) ? Math.max(a, f(r.now)) : a), -Infinity), last = R.at(-1)!, typical = S.at(-1)?.now ?? s.first, wall = top((n) => n.wallLoad), neutrons = top((n) => neutronWall(n, s.p)), most = { ...s.p, B: Math.max(s.p.B, ...R.map((r) => r.field)), heat: Math.max(s.p.heat, top((n) => n.heat, R)) }
   const pick = Array.from({ length: Math.min(POINTS, R.length) }, (_, i) => R[R.length <= POINTS ? i : Math.round((i * (R.length - 1)) / (POINTS - 1))])
-  return clean({ v: 1 as const, device, shot: s.id, date: new Date(s.date).toISOString(), name: s.name, version: s.version, settings: s.p, ...judge(most, wall, neutrons), verdict: s.verdict, ending: last.ending, running, removed, star: s.star, held: last.t, watched: duration(s), peakT: s.peakT, bestQ: s.bestQ,
+  return clean({ v: 1 as const, device, shot: s.id, date: new Date(s.date).toISOString(), name: s.name, version: s.version, settings: s.p, ...judge(most, wall, neutrons), verdict: s.verdict, ending: last.ending, running, removed, star: s.star, held: last.t, watched: duration(s), peakT: s.peakT, bestQ: heldQ(s),
     bestNet: top((n) => n.net), bestFusion: top((n) => n.fusion), worstWall: wall, worstNeutrons: neutrons, first: s.first, last: last.now, leakVsClassical: typical.chiClassical ? typical.chi / typical.chiClassical : null, wins: s.wins ?? [], events: s.events.slice(0, 200), guess: s.guess?.tau ?? null,
     curve: Object.fromEntries(CURVE.map(([k, f]) => [k, pick.map((r) => num(f(r), 4))])) })
 }

@@ -7,7 +7,7 @@ import { LIMITS, power, showKnob, time, toDial, fromDial, verdictText, type Knob
 import { COLD_K, quenchTemp } from '../physics/hazards'
 import { pascals } from './startup'
 import type { Robot } from './robot'
-import type { View } from './recorder'
+import { netIs, type View } from './recorder'
 type G = CanvasRenderingContext2D
 const sci = (v: number) => v < 1 ? '0' : v.toExponential(1).replace(/e\+(\d+)/, (_, e: string) => ' × 10' + [...e].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join(''))
 const F = '"Barlow","DIN Alternate","Roboto","Segoe UI",system-ui,sans-serif'
@@ -45,8 +45,8 @@ export class IonStats {
 }
 export function drawStrip(g: G, w: number, h: number, pl: Plant, view: View) {
   g.fillStyle = '#06090a'; g.fillRect(0, 0, w, h)
-  const r = view.plasma ? view.r?.now : undefined, net = r ? power(r.net) : ['0.00', 'W'], [st, sub] = view.live || !view.shot || pl.note || !view.plasma ? pl.status : ['Replay', 'T+ ' + time(view.r!.t).join(' ')]
-  const cold = !view.plasma && (pl.next || pl.warming), warm = pl.magnetT > 25, cells: [string, string, string, string][] = cold ? [['Vacuum', pascals(pl.pressure).split(' ')[0], pascals(pl.pressure).split(' ')[1] + ', needs 10⁻⁴ Pa', pl.pressure > 1e-4 ? ICE : GOOD], ['Magnets', pl.magnetT.toFixed(0), pl.warming ? `K, quench at ${quenchTemp(pl.field).toFixed(0)} K` : 'K, needs 25 K', pl.warming ? BAD : warm ? ICE : GOOD], ['Power bank', (pl.charge * 100).toFixed(0), '% charged', pl.charge < 1 ? ICE : GOOD]] : [['Net electricity', net[0], net[1], !r ? '#5b676d' : r.net > 0 ? GOOD : BAD], ['Temperature', r ? (r.T >= 999.5 ? kev(r.T).split(' ')[0] : r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `${kev(r.T).split(' ')[1]}, ${degrees(r.T)}` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
+  const r = view.plasma ? view.r?.now : undefined, net = r ? power(r.net) : ['0.00', 'W'], is = r ? netIs(view.shot!, view.r!) : 'loss', [st, sub] = view.live || !view.shot || pl.note || !view.plasma ? pl.status : ['Replay', 'T+ ' + time(view.r!.t).join(' ')]
+  const cold = !view.plasma && (pl.next || pl.warming), warm = pl.magnetT > 25, cells: [string, string, string, string][] = cold ? [['Vacuum', pascals(pl.pressure).split(' ')[0], pascals(pl.pressure).split(' ')[1] + ', needs 10⁻⁴ Pa', pl.pressure > 1e-4 ? ICE : GOOD], ['Magnets', pl.magnetT.toFixed(0), pl.warming ? `K, quench at ${quenchTemp(pl.field).toFixed(0)} K` : 'K, needs 25 K', pl.warming ? BAD : warm ? ICE : GOOD], ['Power bank', (pl.charge * 100).toFixed(0), '% charged', pl.charge < 1 ? ICE : GOOD]] : [[is === 'coasting' ? 'Coasting, not a gain' : 'Net electricity', net[0], is === 'coasting' ? `${net[1]}, dying plasma` : net[1], !r ? '#5b676d' : is === 'gain' ? GOOD : is === 'coasting' ? AMBER : BAD], ['Temperature', r ? (r.T >= 999.5 ? kev(r.T).split(' ')[0] : r.T < 0.0995 ? r.T.toFixed(2) : r.T.toFixed(1)) : '0.0', r ? `${kev(r.T).split(' ')[1]}, ${degrees(r.T)}` : 'keV', r ? HOT : '#5b676d'], ['Q, fusion / heating', r ? (Number.isFinite(r.Q) ? (r.Q < 0.01 ? '0.00' : r.Q >= 100 ? r.Q.toFixed(0) : r.Q.toFixed(2)) : '∞') : '0.00', 'above 1 is a gain', r ? INK : '#5b676d']]
   const cw = 370
   cells.forEach(([n, v, u, c], i) => { const x = i * cw + 26; if (i) { g.fillStyle = LINE; g.fillRect(i * cw, 26, 3, h - 52) } put(g, n, x, 66, 42, DIM, 'left', 600, cw - 40); put(g, v, x, 218, 150, c, 'left', 500, cw - 44); put(g, u, x, 288, 40, DIM, 'left', 600, cw - 40) })
   g.fillStyle = LINE; g.fillRect(3 * cw, 26, 3, h - 52); put(g, view.shot ? `Shot ${view.shot.id}` : 'No shots yet', 3 * cw + 26, 66, 42, DIM); put(g, st, 3 * cw + 26, 196, 92, pl.note ? AMBER : pl.running ? HOT : pl.next ? AMBER : GOOD, 'left', 600, w - 3 * cw - 46); put(g, sub, 3 * cw + 26, 288, 40, DIM)
@@ -74,7 +74,7 @@ export class ShotTablet {
     const s = view.shot, rr = view.r
     if (!s || !rr) { put(g, 'No shot yet', w / 2, 360, 64, INK, 'center'); put(g, 'Quick start, then Fire', w / 2, 420, 42, DIM, 'center'); return }
     if (this.tab === 1) {
-      const n = rr.now, rows: [string, number, string][] = [['Fusion', n.fusion, INK], ['Heating into plasma', n.heat, INK], ['Self-heating', n.alpha, INK], ['X-ray loss', -n.xray, INK], ['Leakage loss', -n.conduction, INK], ['Electricity made', n.gross, INK], ['Heater mains draw', -n.heat / 0.6, INK], ['Net electricity', n.net, n.net > 0 ? GOOD : BAD]]
+      const n = rr.now, rows: [string, number, string][] = [['Fusion', n.fusion, INK], ['Heating into plasma', n.heat, INK], ['Self-heating', n.alpha, INK], ['X-ray loss', -n.xray, INK], ['Leakage loss', -n.conduction, INK], ['Electricity made', n.gross, INK], ['Heater mains draw', -n.heat / 0.6, INK], [netIs(s, rr) === 'coasting' ? 'Coasting, not a gain' : 'Net electricity', n.net, { gain: GOOD, coasting: AMBER, loss: BAD }[netIs(s, rr)]]]
       rows.forEach(([l, v, c], i) => { const y = 164 + i * 58 + (i > 6 ? 14 : i > 4 ? 8 : 0); if (i === 5 || i === 7) { g.fillStyle = LINE; g.fillRect(34, y - 46, w - 68, 2) } put(g, l, 34, y, 40, i === 7 ? INK : DIM); put(g, power(v).join(' '), w - 40, y, 46, c, 'right') })
       put(g, `Neutrons ${sci(n.neutrons)} per s`, 34, 676, 34, DIM); put(g, 'Pumps, cooling not included', w - 40, 676, 34, DIM, 'right')
     } else {

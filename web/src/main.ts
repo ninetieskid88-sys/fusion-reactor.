@@ -22,7 +22,7 @@ import { Glass } from './console/glass'
 import { Robot } from './console/robot'
 import { buildRoom, canvasTex } from './console/room'
 import { ExperimentMonitor } from './console/experiment'
-import { Archive, ionsAt, type View } from './console/recorder'
+import { Archive, ionsAt, type View, netIs } from './console/recorder'
 import { Research } from './research/feed'
 import { Auto } from './research/auto'
 import { about, autoSheet } from './console/autosheet'
@@ -242,7 +242,7 @@ const $ = (id: string) => document.getElementById(id)!, html = (s: string) => s.
 function hud() {
   if (!gfx.phone) return
   const r = view.plasma ? view.r!.now : null, [a] = view.live || !view.plasma ? plant.status : ['Replay'], lit = [...plant.lit.keys()].filter((k) => k !== 'net' && k !== 'hypo' && k !== 'out')
-  const h = plant.win && plant.running ? `<b class="good">${html(plant.win.title)}</b>in the model` : `<b${lit.length ? ' class="warn"' : ''}>${html(a)}</b>${r ? `${kev(r.T)}<br>net ${power(r.net).join(" ")}` : plant.emergency || plant.next ? html(plant.status[1]) : 'No plasma'}`
+  const h = plant.win && plant.running ? `<b class="good">${html(plant.win.title)}</b>in the model` : `<b${lit.length ? ' class="warn"' : ''}>${html(a)}</b>${r ? `${kev(r.T)}<br>${netIs(view.shot!, view.r!) === 'coasting' ? 'coasting' : `net ${power(r.net).join(' ')}`}` : plant.emergency || plant.next ? html(plant.status[1]) : 'No plasma'}`
   if (h !== hudWas) { hudWas = h; $('hud').innerHTML = h }
   const k = $('main-key'), t = plant.running || plant.lit.has('coil') || plant.warming ? 'SCRAM' : plant.auto ? 'Skip wait' : plant.next ? 'Start up' : plant.dare > 0 ? 'Fire anyway' : 'Fire'; if (k.textContent !== t) { k.textContent = t; k.className = t === 'SCRAM' ? 'hot' : 'hot go' }
 }
@@ -264,6 +264,8 @@ function goTo(where: string) {
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => press(b, () => { if (b.dataset.go === 'robot') goTo(active === ROV && place0 === 'reactor' ? 'robot' : 'fly'); else goTo(b.dataset.go!) }))
+const closer = (k: number) => { const c = new THREE.Vector2(0.5, 0.5); zoomTo(zoom * k, under(c), c) }
+document.querySelectorAll<HTMLElement>('[data-zoom]').forEach((b) => press(b, () => closer(+b.dataset.zoom!)))
 press($('main-key'), () => { if ($('main-key').textContent === 'SCRAM') act('scramnow'); else if (plant.next) { act('quick'); if (plant.auto && place0 === 'room') goTo('data') } else { act('fire'); if (place0 === 'room' || place0 === 'setup' || place0 === 'knobs' || place0 === 'switches') goTo('reactor') } })
 press($('cam-key'), () => { act('cam' + (place0 === 'reactor' ? (active + 1) % 5 : active)); goTo('reactor') })
 press($('suggest-key'), () => { monitor.big = 'list'; act('exp:suggest'); goTo('data') })
@@ -276,6 +278,7 @@ document.querySelectorAll<HTMLElement>('[data-hold]').forEach((b) => { b.addEven
 const lit = (id: string, on: boolean) => room.buttons.get(id)!.lit(on)
 function refresh() {
   for (let i = 0; i < 5; i++) lit('cam' + i, i === active)
+  document.body.classList.toggle('near', leanGoal > 0)
   document.querySelectorAll<HTMLElement>('[data-go]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.go === (place0 === 'reactor' && active === ROV ? 'robot' : place0))))
   room.small.forEach((s, i) => (s.tally!.emissiveIntensity = i === active ? 3 : 0))
   lit('ions', ions.wanted); lit('fog', glowOn); lit('energy', ions.uniforms.uEnergy.value > 0); lit('lamp', robot.lamp); lit('window', turnGoal > 0); lit('sound', !party.muted)
@@ -325,6 +328,7 @@ addEventListener('keydown', (e) => {
   if (KEYS[e.code] && !e.repeat) act(KEYS[e.code])
   if (e.code === 'Escape') { if (!document.querySelector('dialog[open]')) { if (tour.on) tour.stop(); else goTo('room') } }
   if (e.code === 'KeyZ') { if (lean < 0.02) focus = room.main.mesh; leanGoal = leanGoal ? 0 : 1 }
+  if (e.code === 'Equal' || e.code === 'NumpadAdd') closer(1.4); if (e.code === 'Minus' || e.code === 'NumpadSubtract') closer(1 / 1.4)
   if (FLY.includes(e.code)) { held.add(e.code); e.preventDefault(); if (active !== ROV) act('cam4') }
 })
 addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => held.clear())
@@ -356,7 +360,10 @@ canvas.addEventListener('pointerdown', (e) => {
     grab('head', 0, o === room.pane ? () => goTo('window') : cam >= 0 ? () => { act('cam' + cam); goTo('reactor') } : name ? () => goTo(name) : undefined); return
   }
   if (leanGoal && !focus.userData.section && o !== focus && !gfx.phone) { goTo('room'); return }
-  if (!o) { grab('head', turnGoal); return }
+  if (!o) { // on a computer a click on any readout, gauge or label zooms in, and a click on nothing goes back out
+    const m = gfx.phone || turnGoal ? undefined : sectionAt(), name = m && Object.keys(room.sections).find((k) => room.sections[k] === m)
+    grab('head', turnGoal, gfx.phone || turnGoal ? undefined : leanGoal ? () => goTo('room') : name ? () => goTo(name) : undefined); return
+  }
   const pad = room.tabs.findIndex((d) => d.mesh === o)
   if (pad >= 0) { // the first tap leans in, further taps work the screen
     if (!leanGoal) { run(() => goTo(pad ? 'robot' : 'setup')); return }
@@ -383,7 +390,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') head.set(((e.clientX - view0.x) / view0.w) * 2 - 1, 1 - ((e.clientY - view0.y) / view0.h) * 2)
   if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && fingers.size === 2) { const { d, s } = pair(); zoomTo((pinch.z * d) / pinch.d, pinch.at, s); return } }
   const g = grabs.get(e.pointerId)
-  if (!g) { if (e.pointerType === 'mouse') { const o = hitAll(e)?.object; canvas.style.cursor = o?.userData.act?.startsWith?.('knob:') ? 'ns-resize' : o ? 'pointer' : 'grab' } return }
+  if (!g) { if (e.pointerType === 'mouse') { const o = hitAll(e)?.object; canvas.style.cursor = o?.userData.act?.startsWith?.('knob:') ? 'ns-resize' : o ? 'pointer' : leanGoal ? 'zoom-out' : !turnGoal && sectionAt() ? 'zoom-in' : 'grab' } return }
   const dx = e.clientX - g.x, dy = e.clientY - g.y
   if (Math.hypot(dx, dy) > 6) g.moved = true
   if (g.id === 'fly' || g.id === 'look') { const k = Math.max(1, Math.hypot(dx, dy) / 60); room.sticks[g.id].x = dx / 60 / k; room.sticks[g.id].y = dy / 60 / k }

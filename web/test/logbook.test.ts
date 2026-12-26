@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Archive, append, VERSION, type ShotRecord } from '../src/console/recorder'
+import { Archive, append, heldQ, netIs, VERSION, type ShotRecord } from '../src/console/recorder'
 import { PRESETS, Shot } from '../src/physics/power'
 import { Logbook, entry, goodEntry, judge, table } from '../src/research/logbook'
 const shoot = (i: number, id: number): ShotRecord => {
@@ -32,4 +32,9 @@ describe('lab book', () => {
     expect(Object.entries(wrote).find(([k]) => k.startsWith('journal/'))![1].lines![0].did).toMatch(/Deleted shot 1/)
     broken = true; b.note('x'); await tick(); expect(b.state).toBe('stuck'); vi.unstubAllGlobals()
   })
+})
+it('calls a dying plasma with the heaters off coasting, and a held one a gain', () => {
+  const p = PRESETS[named('Honest try')].p, s = new Shot({ ...p, heat: 0 }), rec = { ...shoot(named('Honest try'), 1) }, r = { w: 0, t: 0, now: s.now, field: 5, slow: 1, ending: s.ending }
+  expect(s.now.net).toBeGreaterThan(0); expect(netIs(rec, r)).toBe('coasting'); expect(heldQ(rec)).toBeNull()
+  const d = shoot(named('The dream'), 2); expect(netIs(d, d.recs.at(-1)!)).toBe('gain'); expect(heldQ(d)).toBeGreaterThan(1)
 })

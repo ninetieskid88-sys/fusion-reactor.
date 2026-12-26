@@ -66,3 +66,6 @@ input{accent-color:#ff5c9d;width:100%;margin:0;height:24px}.full{width:100%;marg
 #logbook{width:min(680px,96vw)}#logbook .where{color:#a9b7bd;margin:4px 0 8px;font-size:15px}#logbook .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px;font-size:14px;color:#a9b7bd}#logbook .sum b{display:block;font-size:26px;color:#e8eef1}
 #logbook summary{list-style:none;cursor:pointer;padding:10px 0;border-top:1px solid #26323a}#logbook summary b{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}#logbook small{display:block;color:#a9b7bd;font-weight:400;font-size:14px;line-height:1.4}#logbook details p{margin:0 0 6px;font-size:15px}
 #logbook i{font-style:normal;font-size:14px;font-weight:500;color:#ffb648}#logbook i.plain{color:#a9b7bd}#logbook i.model{color:#7fe3a8}#logbook i.impossible{color:#ff9a88}
+/* computers: a bar under the picture jumps to any part of the desk */
+.phone #views{display:none}body:not(.phone) canvas{height:calc(100% - 50px)}#views{position:fixed;left:0;right:0;bottom:0;height:50px;box-sizing:border-box;z-index:1;display:flex;justify-content:center;gap:5px;padding:4px 8px;background:#080b0d;overflow-x:auto}#views button{padding:0 13px;flex:none}#views [data-zoom]{font-size:20px;min-width:44px}
+body.near:not(.phone) #corner{display:none}body:not(.phone) #tour{bottom:62px}
