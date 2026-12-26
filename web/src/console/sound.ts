@@ -55,6 +55,8 @@ export class Sound {
   private clang(f: number, v: number, at = 0) { for (const [m, l] of [[1, 2.2], [2.76, 1.5], [5.4, 0.8], [8.9, 0.4]]) this.tone(f * m, l, v / m ** 0.6, 'sine', at, f * m, 1); this.burst(1400, 0.05, v * 4, 1400, 'bandpass', at, 1) }
   /** Evacuation horn: two slow falling chords, loud but in tune. */
   private horn() { [[0, [220, 277.2, 329.6, 440]], [1.25, [174.6, 220, 261.6, 349.2]]].forEach(([at, f]) => (f as number[]).forEach((h) => { for (const e of [-1.4, 1.4]) this.tone(h + e, 1.2, 0.2, 'sawtooth', at as number, (h + e) * 0.985, 0.5, 2700, 0.05) })) }
+  /** Auto found something better: two soft rising notes. */
+  found() { this.tone(880, 0.7, 0.05, 'sine', 0, 880, 0.4); this.tone(1318.5, 0.9, 0.05, 'sine', 0.16, 1318.5, 0.5) }
   private chime() { this.tone(659.3, 0.9, 0.12, 'triangle', 0, 659.3, 0.5); this.tone(523.3, 1.1, 0.12, 'triangle', 0.28, 523.3, 0.5) }
   private tone(hz: number, len: number, v: number, type: OscillatorType = 'sine', at = 0, to = hz, wet = 0, lp = 0, rise = 0.006) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t + len); g.gain.setValueAtTime(0, t); v *= this.under; g.gain.linearRampToValueAtTime(v, t + rise); g.gain.exponentialRampToValueAtTime(0.0005, t + len); let n: AudioNode = o; if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); n = f } n.connect(g); g.connect(this.out); if (wet) this.send(g, wet); o.start(t); o.stop(t + len + 0.02) }
   private send(n: AudioNode, v: number) { const s = this.ctx!.createGain(); s.gain.value = v; n.connect(s).connect(this.wet) }

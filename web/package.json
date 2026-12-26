@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "auto": "node -e \"import('vite').then((v) => v.runnerImport('./scripts/auto.ts'))\"",
     "papers": "node -e \"import('vite').then((v) => v.runnerImport('./scripts/papers.ts'))\""
   },
   "dependencies": {

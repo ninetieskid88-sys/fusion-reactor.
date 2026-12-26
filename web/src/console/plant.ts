@@ -62,6 +62,13 @@ export class Plant {
   foretell(p = this.set): Guess | null { const same = this.archive.shots.filter((s) => s.p.fuel === p.fuel), l = learn(same); return l ? { tau: expect(l, p).tau, from: l.shots } : null }
   pause() { if (this.running) this.paused = !this.paused }
   faster(d: 1 | -1) { if (this.shot?.ending !== 'steady') { this.say('Not steady yet'); return } this.boost = Math.min(10000, Math.max(1, d > 0 ? this.boost * 10 : this.boost / 10)); this.paused = false }
+  /** Watch one of the automatic experiments: its settings, then the real start-up, then it fires itself. */
+  watch(p: Params) { if (this.running && !this.emergency) this.scram(); this.queued = { ...p }; this.serve() }
+  private queued: Params | null = null; private watching = ''; private hush = 0
+  private serve() { // waits for the shot in progress to die down, or an emergency to clear
+    const p = this.queued; if (!p || this.running || this.emergency) return
+    this.queued = null; this.standDown(); this.set = p; this.preset = -1; this.idea = ''; this.foresee(); this.startUp(); this.watching = JSON.stringify(p); this.hush = 1.5
+  }
   clone(p: Params, name: string) { if (this.running) { this.say('Locked in shot'); return } this.idea = ''; this.set = { ...p }; this.preset = PRESETS.findIndex((q) => q.name === name && JSON.stringify(q.p) === JSON.stringify(p)); this.foresee(); this.say('Settings loaded') }
   load(i: number) { if (this.running) { this.say('Locked in shot'); return } this.set = { ...PRESETS[i].p }; this.preset = i; this.idea = ''; this.foresee() }
   toggle(s: Switch) {
@@ -84,7 +91,8 @@ export class Plant {
     this.lit.clear(); this.scramming = false; this.wall = 0; this.clock = 0; this.rec = null; this.running = true; this.busy = true; this.paused = false; this.boost = 1; this.win = null; this.idea = ''; this.seen.clear(); this.guess = this.foretell({ ...this.set }); this.hurt = new Wall(); this.wallT = 0
     this.ask({ id: 'start', p: { ...this.set, heat: this.sw.heaters ? this.set.heat : 0 } })
   }
-  scram() { if (this.running ? !this.scramming : this.sw.bank) this.onstage?.('scram'); this.auto = false; this.sw.heaters = false; this.paused = false; if (this.running) this.scramming = true; else this.sw.bank = false }
+  private watched = ''
+  scram() { this.watching = ''; this.queued = null; if (this.running ? !this.scramming : this.sw.bank) this.onstage?.('scram'); this.auto = false; this.sw.heaters = false; this.paused = false; if (this.running) this.scramming = true; else this.sw.bank = false }
   ack() { if (this.emergency) this.emergency.silenced = true; for (const k of this.lit.keys()) this.lit.set(k, 'seen'); if (!this.running && !this.emergency) this.lit.clear() }
   private hear(r: Reply) {
     if (r.id === 'preview') { this.expected = r.s; return }
@@ -92,7 +100,7 @@ export class Plant {
     const ion = (keV: number, seed: number) => ({ w: this.clock, set: { seed, radius: x.p.radius, halfLength: x.p.length / 2, B0: x.p.B, keV, mass: x.p.fuel === 'D-D' ? 2 : 2.5, charge: x.p.fuel === 'D-He3' ? 1.5 : 1 } })
     if (!this.rec) {
       const id = this.archive.nextId
-      this.rec = { id, date: Date.now(), name: this.preset >= 0 ? PRESETS[this.preset].name : 'Custom', p: x.p, first: x.first, n: x.n, recs: [], samples: [ion(x.p.T0, id * 1000)], events: [], verdict: x.verdict, peakT: x.peakT, bestQ: x.bestQ, star: false, version: VERSION, wins: [], guess: this.guess }
+      this.rec = { id, date: Date.now(), name: this.preset >= 0 ? PRESETS[this.preset].name : JSON.stringify(this.set) === this.watched ? 'From auto' : 'Custom', p: x.p, first: x.first, n: x.n, recs: [], samples: [ion(x.p.T0, id * 1000)], events: [], verdict: x.verdict, peakT: x.peakT, bestQ: x.bestQ, star: false, version: VERSION, wins: [], guess: this.guess }
       this.archive.begin(this.rec)
     }
     const rec = this.rec; append(rec, { w: this.clock, t: x.t, now: x.now, field: this.field, slow: x.slow, ending: x.ending }); rec.verdict = x.verdict; rec.peakT = x.peakT; rec.bestQ = x.bestQ
@@ -120,7 +128,8 @@ export class Plant {
   }
   step(dt: number) {
     if ((this.noteAge -= dt) < 0) this.note = ''
-    this.machine(dt)
+    this.serve(); this.machine(dt)
+    if (this.watching && !this.next && !this.running && !this.emergency && (this.hush -= dt) < 0) { this.watched = this.watching; this.watching = ''; this.fire() }
     // a SCRAM holds the field until the plasma has cooled, then ramps it down
     const goal = this.sw.bank && this.charge >= 1 ? this.set.B : 0, d = goal - this.field, rate = (this.emergency?.id === 'quench' ? 16 : d < 0 ? 7 : this.field > 33 ? 0.4 : this.field > 20 ? 1.2 : this.settled ? 7 : Math.min(this.set.B, 20) / 10) * dt; // past its rating the supply struggles, so there is time to heed the warnings
     this.field += Math.sign(d) * Math.min(Math.abs(d), rate)

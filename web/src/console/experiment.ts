@@ -93,7 +93,7 @@ export class ExperimentMonitor {
     if (list.length > rows) { this.key(g, 'newer', 'Newer', 24, h - 80, 200, 60, false, this.scroll === 0); this.key(g, 'older', 'Older', 236, h - 80, 200, 60, false, this.scroll >= list.length - rows) }
     g.fillStyle = LINE; g.fillRect(SX, 0, 2, h)
     const x0 = SX + 30, W = w - x0 - 28, s = v.shot, r = v.r
-    if (!s || !r) { this.put(g, 'Ready for the first experiment', x0, 90, 56); this.put(g, 'Pick a preset on the left tablet, press Quick start, then Fire.', x0, 144, 34, DIM); const e = plant.expected; if (e) { this.put(g, `${plant.preset >= 0 ? PRESETS[plant.preset].name : 'Your settings'}: expect ${verdictText(e)[0].toLowerCase()}`, x0, 230, 40, AMBER); this.put(g, verdictText(e)[1], x0, 280, 32, DIM) } return }
+    if (!s || !r) { this.put(g, 'Ready for the first experiment', x0, 90, 56); this.put(g, 'Pick a preset on the left tablet, press Start up, then Fire.', x0, 144, 34, DIM); const e = plant.expected; if (e) { this.put(g, `${plant.preset >= 0 ? PRESETS[plant.preset].name : 'Your settings'}: expect ${verdictText(e)[0].toLowerCase()}`, x0, 230, 40, AMBER); this.put(g, verdictText(e)[1], x0, 280, 32, DIM) } return }
     // headline
     const party = plant.win && v.live
     const n = r.now, p = s.p, over = !v.live || !a.running, [vt, vs] = over ? verdictText({ verdict: s.verdict, first: s.first, now: s.recs.at(-1)!.now } as Parameters<typeof verdictText>[0]) : [r.ending === 'steady' ? 'Holding steady' : 'Burning', slowed(r.slow)]

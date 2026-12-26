@@ -55,3 +55,21 @@ Everything here is evidence **Level 0 (toy)**. Nothing in it shows that a small 
 
 A fusion reactor cannot explode like a bomb: the fuel in it is tiny and the reaction stops by itself. The damage shown comes from the magnet and the plasma's heat.
 The announcer is a blend of two Kokoro-82M voices (`bf_emma`, `bf_lily`). It does not copy any real person.
+
+## Full auto (`web/src/research/campaign.ts`, `web/scripts/auto.ts`)
+
+The question it asks: at each size, how leaky may the plasma be and still give 1 kW of net electricity?
+
+| What | How it is done | Tag |
+|---|---|---|
+| Experiments | The same Level 0 live model as a shot from the desk, run to its end without slowing time down. | simplified |
+| Leakage score | Heat diffusivity at the resting temperature, divided by what the model gives at turbulence 1. "Normal" is therefore this model's own estimate, not a measurement. | simplified |
+| A design counts if | It holds steady, nets at least 1 kW before pumps and cooling, keeps the wall under 10 MW/m² and neutrons under 5 MW/m², and stays under 90% of coil strength. | limits are estimates |
+| Allowed range | Beta 0.5 to 0.95, impurity (Zeff) 1.1 or more, starting temperature 2 to 60 keV, 20 T at most. | estimate |
+| Sturdy check | 24 copies with every setting up to 3% out. At least 22 must still work. | physics-method |
+| Second method | The power balance solved directly at its resting point must agree within 2%. | physics-method |
+| House-size | Fits a double garage: 6 m long, and 3 m across the magnet. | estimate |
+| Search | One fifth blind guesses, the rest changes to the best design at some size. A seed and the same starting point repeat a batch exactly on one core. | physics-method |
+
+It finds what this model allows, including any loophole in the model. It is not the search described in section 11 of the spec, which has to wait for detailed simulations. Its designs are starting points for those.
+Under 10% of normal leakage is marked hypothetical. The history keeps totals for every batch and a sample of its experiments, not every one.

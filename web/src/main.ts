@@ -21,6 +21,8 @@ import { buildRoom, canvasTex } from './console/room'
 import { ExperimentMonitor } from './console/experiment'
 import { Archive, ionsAt, type View } from './console/recorder'
 import { Research } from './research/feed'
+import { Auto } from './research/auto'
+import { about, autoSheet } from './console/autosheet'
 import './style.css'
 
 const q = new URLSearchParams(location.search), still = q.has('still'), blind = q.has('blind') // blind = run everything but the drawing, for tests
@@ -158,7 +160,7 @@ function drawDesk(all = false) {
   hud(); alertBox()
   for (const [id, set] of room.alarms) { const a = plant.lit.get(id as Alarm); set(lampTest > 0 || a === 'seen' || (a === 'new' && (still || t % 0.8 < 0.5))) } // about one flash a second
   for (const [id, set] of room.switches) set(plant.sw[id as Switch])
-  room.buttons.get('fire')!.lit(!plant.next && !plant.running); room.buttons.get('quick')!.lit(plant.auto); room.buttons.get('override')!.lit(plant.unlocked); room.rov.visible = right.tab === 0
+  room.buttons.get('fire')!.lit(!plant.next && !plant.running); room.buttons.get('quick')!.lit(plant.auto); room.buttons.get('override')!.lit(plant.unlocked); room.buttons.get('auto')!.lit(auto.on); room.rov.visible = right.tab === 0
 }
 function drawDials() { // needles follow every frame
   const r = view.plasma ? view.r?.now : undefined
@@ -240,6 +242,7 @@ function act(id: string) {
     case 'dock': robot.dock(); break
     case 'quick': if (plant.next) { monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now' } plant.startUp(); break
     case 'override': plant.override(); break
+    case 'auto': autos.open(); break
     case 'fire': plant.fire(); break
     case 'ack': plant.ack(); break
     case 'test': lampTest = 1.5; break
@@ -252,7 +255,7 @@ function act(id: string) {
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)))
-const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
+const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
 const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
@@ -381,10 +384,14 @@ function applyGfx() {
   for (const p of [feed, pane]) { p.bloom.enabled = gfx.bloom; for (const t of [p.c.renderTarget1, p.c.renderTarget2]) if (t.samples !== gfx.msaa) { t.samples = gfx.msaa; t.dispose() } }
   if (hdr.samples !== gfx.msaa) { hdr.samples = gfx.msaa; hdr.dispose() } size(); refresh()
 }
+// ---- full auto: experiments run flat out in the background; watching one uses the real start-up and timing
+const auto: Auto = new Auto((b) => { autos.draw(); if (b?.news.length && auto.on) { status.textContent = `Auto found a better design. ${b.news[0]}`; sound.found() } }, !still && !q.has('test'))
+const autos = autoSheet(auto, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = `Starting up for ${about(p)}` })
 const loud = () => { sound.volume = gfx.vol / 100; voice.volume = gfx.voice / 100 }; loud()
 const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
+document.querySelectorAll('.share button').forEach((b) => b.addEventListener('click', () => ($('gfx') as HTMLDialogElement).close()))
 $('manual-body').innerHTML = manual; const book = $('manual') as HTMLDialogElement; book.addEventListener('click', (e) => { if (e.target === book || (e.target as HTMLElement).dataset.close !== undefined) book.close() })
-document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
+document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; if (w === 'auto') act('auto'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
 for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => sound.wake(), true)
 
 press($('alert-ok'), () => act('ack'))
@@ -430,7 +437,7 @@ function frame(t: number, dt: number) {
 }
 room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
 if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
-if (q.has('test')) Object.assign(window, { __desk: { tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
+if (q.has('test')) Object.assign(window, { __desk: { auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire() }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
@@ -441,6 +448,7 @@ if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&
   if (q.has('zoom')) zoomTo(+q.get('zoom')!, new THREE.Vector2(0.5, 0.5), new THREE.Vector2(0.5, 0.5))
   if (q.has('boot')) { plant.startUp(); monitor.boot = true; for (let i = 0; i < +q.get('boot')! * 10; i++) plant.step(0.1) }
   if (q.has('boom')) { const f = q.get('boom'); plant.quickStart(); plant.step(0.1); if (f === 'explode') { plant.override(); plant.change('B', 42); for (let i = 0; i < 400; i++) plant.step(0.1) } else { plant.toggle('cryo'); for (let i = 0; i < (f === 'warm' ? 50 : 200); i++) plant.step(0.1) } mood(4, 3); mood(0.35, 3); if (glass.broken) { glass.burst(); for (let i = 0; i < 9; i++) glass.step(0.03, 3) } dip = shake = flash = 0; refresh() }
+  if (q.has('auto')) { autos.open(); autos.tab(q.get('auto') === 'log' ? 'log' : 'best') }
   if (q.has('research')) monitor.page = 'research'
   if (q.has('look')) turn = turnGoal = 1
   if (q.has('tab')) { left.tab = +q.get('tab')!; right.tab = +q.get('tab')! }
