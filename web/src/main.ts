@@ -29,6 +29,8 @@ import { about, autoSheet } from './console/autosheet'
 import { CloudLink } from './research/clouds'
 import { cloudSheet } from './console/cloudsheet'
 import { Coffee } from './console/coffee'
+import { Logbook } from './research/logbook'
+import { logSheet } from './console/logsheet'
 import './style.css'
 
 const q = new URLSearchParams(location.search), still = q.has('still'), blind = q.has('blind') // blind = run everything but the drawing, for tests
@@ -43,7 +45,9 @@ const ions = new IonLayer(); scene.add(ions.group)
 const room = buildRoom(renderer), robot = new Robot(), archive = new Archive(() => refresh(), !still), plant = new Plant(archive), monitor = new ExperimentMonitor(), research = new Research(() => queueMicrotask(() => refresh()), !still && !blind), party = new Party(), stats = new IonStats(), left = new ShotTablet(), right = new RobotTablet()
 const sound = new Sound(), voice = new Voice(sound); voice.quiet = () => guiding()
 // everything the machine wants to tell the operator
+const SAID: Partial<Record<string, string>> = { ready: 'Machine ready', scram: 'SCRAM', explode: 'Magnet exploded', quench: 'Magnet quench', melt: 'Wall burned through', melting: 'Wall started to melt', warming: 'Magnet cooling lost', saved: 'Magnet cooling back', strain: 'Coils under strain', clear: 'Emergency over', over: 'Limits off', safe: 'Limits back on', sealed: 'Heat leak off' }
 plant.onstage = (s) => {
+  if (SAID[s]) labBook.note(SAID[s])
   const bad = s === 'quench' || s === 'melt' || s === 'explode'
   if (bad) { if (tour.on) tour.stop(); shake = s === 'explode' ? 1 : 0.5; dip = 1.6; if (s === 'explode') { wrecked = true; flash = 1 } sound.quench(); again = 1; monitor.boot = false }
   if (bad && plant.emergency!.glass) { glass.burst(); sound.shatter(); shake = 1; glassSaid = false; goTo('window') }
@@ -277,8 +281,10 @@ function refresh() {
   lit('ions', ions.wanted); lit('fog', glowOn); lit('energy', ions.uniforms.uEnergy.value > 0); lit('lamp', robot.lamp); lit('window', turnGoal > 0); lit('sound', !party.muted)
   drawOsd(); drawDesk()
 }
+const DID: Record<string, string> = { quick: 'Pressed Start up', fire: 'Pressed Fire', override: 'Pressed Limits off', seal: 'Pressed Heat leak off', scramnow: 'Pressed SCRAM', refill: 'Asked for coffee', auto: 'Opened full auto', ack: 'Acknowledged alarms' } // for the lab book
 const held = new Set<string>(), pressed = new Map<string, number>()
 function act(id: string) {
+  if (DID[id]) labBook.note(DID[id]); else if (id.startsWith('sw:')) labBook.note(`Flicked ${id.slice(3)} ${plant.sw[id.slice(3) as Switch] ? 'off' : 'on'}`)
   pressed.set(id, 0.14); if (id.startsWith('sw:') || id === 'cover' || id.startsWith('scram')) { sound.clack(); if (id === 'sw:gas') sound.gas() } else if (id.startsWith('cam')) sound.camera(); else sound.click()
   if (id.startsWith('cam')) { const i = +id[3]; if (i !== active) { active = i; document.body.classList.toggle('flying', i === ROV && place0 === 'reactor'); breakUp = 1; status.textContent = `Now showing ${CAMS[i].name.toLowerCase()} camera` } }
   if (id.startsWith('exp:')) monitor.press(id.slice(4), archive, plant, research)
@@ -293,6 +299,7 @@ function act(id: string) {
     case 'override': plant.override(); break
     case 'seal': plant.seal(); break
     case 'auto': autos.open(); break
+    case 'log': logs.open(); break
     case 'clouds': clouds.open(); void link.pull(); break
     case 'sip': coffee.sip(); break
     case 'refill': coffee.refill(!!plant.emergency); break
@@ -309,7 +316,7 @@ function act(id: string) {
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)))
-const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', KeyP: 'clouds', KeyC: 'sip', KeyV: 'refill', KeyB: 'clipboard', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
+const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', KeyP: 'clouds', KeyN: 'log', KeyC: 'sip', KeyV: 'refill', KeyB: 'clipboard', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
 const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
@@ -443,11 +450,12 @@ function applyGfx() {
 const auto: Auto = new Auto((b) => { autos.draw(); if (b?.news.length && auto.on) { status.textContent = `Auto found a better design. ${b.news[0]}`; sound.found() } }, !still && !q.has('test'))
 const autos = autoSheet(auto, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = `Starting up for ${about(p)}` })
 const link: CloudLink = new CloudLink(auto, () => { clouds.draw(); autos.draw() }, !still && !blind), clouds = cloudSheet(link, auto)
+const labBook: Logbook = new Logbook(archive, () => logs.draw(), (!still && !blind) || q.has('book')), logs = logSheet(labBook); archive.onremove = (s) => labBook.remove(s)
 const loud = () => { sound.volume = gfx.vol / 100; voice.volume = gfx.voice / 100 }; loud()
 const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood' && k !== 'suit') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
 document.querySelectorAll('.share button').forEach((b) => b.addEventListener('click', () => ($('gfx') as HTMLDialogElement).close()))
 $('manual-body').innerHTML = manual; const book = $('manual') as HTMLDialogElement; book.addEventListener('click', (e) => { if (e.target === book || (e.target as HTMLElement).dataset.close !== undefined) book.close() })
-document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; ($('auto') as HTMLDialogElement).close(); if (w === 'auto') act('auto'); else if (w === 'clouds') act('clouds'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
+document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; ($('auto') as HTMLDialogElement).close(); if (w === 'auto') act('auto'); else if (w === 'clouds') act('clouds'); else if (w === 'log') act('log'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
 for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => sound.wake(), true)
 
 press($('alert-ok'), () => act('ack')); press($('alert-min'), () => { const m = $('alert').classList.toggle('min'); $('alert-min').textContent = m ? 'What happened' : 'Look around' })
@@ -483,7 +491,7 @@ function frame(t: number, dt: number) {
   room.cover.rotation.x += ((coverOpen ? -1.9 : 0) - room.cover.rotation.x) * (1 - Math.exp(-dt * 12))
   for (const [id, b] of room.buttons) { const p = (pressed.get(id) ?? 0) - dt; pressed.set(id, p); b.cap.position.z = b.z - (p > 0 ? 0.007 : 0) }
   lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5))
-  heat(dt, t); place(); look(); coffee.step(dt, t, eye)
+  heat(dt, t); place(); look(); coffee.step(dt, t, eye); labBook.step(dt, plant.set)
   if (sees(room.main.mesh) && (osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
   if ((deskAge += dt) > (gfx.phone ? 0.4 : 0.2)) { deskAge = 0; drawDesk() }
   tour.frame(); sound.step(t, { pumps: plant.sw.pumps ? Math.min(1, 0.1 + (5 - Math.log10(plant.pressure)) / 9) : 0, cryo: plant.sw.cryo, charge: plant.charge, field: view.live ? plant.field : view.r?.field ?? 0, heaters: plant.sw.heaters, plasma: view.plasma && !plant.paused ? level : 0, heat: Math.min(1, (view.r?.now.T ?? 0) / 32), robot: active === ROV ? Math.hypot(robot.move.x, robot.move.y, robot.move.z) : 0, alarm: [...plant.lit.values()].includes('new'), leak: plant.emergency && plant.emergency.id !== 'melt' ? (glass.broken ? 1 : 0.4) : 0, siren: plant.emergency ? (plant.emergency.silenced ? 0.45 : 1) : 0, danger: plant.danger, suit: suited, muted: party.muted, mood: gfx.mood, where: (turnGoal ? 'window' : active === ROV && (place0 === 'reactor' || place0 === 'robot') ? 'robot' : 'desk') as Where })
@@ -494,7 +502,7 @@ function frame(t: number, dt: number) {
 }
 room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
 if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
-if (q.has('test')) Object.assign(window, { __desk: { coffee, link, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
+if (q.has('test')) Object.assign(window, { __desk: { coffee, link, labBook, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire(true) }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
@@ -509,6 +517,7 @@ if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&
   if (q.has('push')) { plant.quickStart(); plant.override(); plant.change('B', +q.get('push')!); plant.quickStart(); for (let i = 0; i < 12; i++) { plant.step(0.05); mood(0.4, 3) } }
   if (q.has('hot')) { plant.seal(); plant.change('heat', +q.get('hot')! * 1e6); plant.quickStart(); plant.fire(true) }
   if (q.has('clouds')) clouds.open()
+  if (q.has('log')) setTimeout(logs.open, 250)
   if (q.has('sip')) { place(); coffee.sip(); coffee.step(+q.get('sip')!, 3, eye) }
   if (q.has('risk')) { plant.load(4); plant.quickStart() }
   if (q.has('research')) monitor.page = 'research'

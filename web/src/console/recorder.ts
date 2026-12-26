@@ -29,8 +29,11 @@ export class Archive {
   private async write(f: (s: IDBObjectStore) => void) { const db = await this.db; if (!db) { this.saved = false; return } try { const t = db.transaction('shots', 'readwrite'); f(t.objectStore('shots')); t.onerror = t.onabort = () => (this.saved = false) } catch { this.saved = false } }
   begin(s: ShotRecord) { this.live = s; this.running = true; this.picked = null }
   finish() { if (!this.live) return; this.running = false; this.shots.push(this.live); const s = this.live; void this.write((o) => o.put(s)); if (!this.picked) { this.picked = s; this.pos = duration(s); this.playing = false; this.speed = 1 } }
+  /** Save the shot in progress too, so closing the page does not lose it. */
+  keep() { const s = this.live; if (this.running && s?.recs.length) void this.write((o) => o.put(s)) }
+  onremove?: (s: ShotRecord) => void
   star() { const s = this.picked; if (s) { s.star = !s.star; void this.write((o) => o.put(s)) } }
-  remove() { const s = this.picked; if (!s) return; const i = this.shots.indexOf(s); this.shots.splice(i, 1); void this.write((o) => o.delete(s.id)); const n = this.shots[Math.min(i, this.shots.length - 1)]; if (n) this.pick(n); else this.picked = null }
+  remove() { const s = this.picked; if (!s) return; const i = this.shots.indexOf(s); this.shots.splice(i, 1); void this.write((o) => o.delete(s.id)); this.onremove?.(s); const n = this.shots[Math.min(i, this.shots.length - 1)]; if (n) this.pick(n); else this.picked = null }
   pick(s: ShotRecord) { this.picked = s; this.pos = 0; this.playing = true; this.speed = 1 }
   goLive() { if (this.running) this.picked = null }
   toggle() { const s = this.picked; if (!s) return; if (!this.playing && this.pos >= duration(s) - 1e-6 && this.speed > 0) this.pos = 0; this.playing = !this.playing; if (this.speed < 0) this.speed = 1 }
