@@ -172,7 +172,7 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
   const sticks = { fly: makeStick(-0.2, 'FLY', 'W A S D', 'fly'), look: makeStick(0.2, 'LOOK', 'ARROWS', 'look') }
   button('quick', ['START UP'], -0.695, -0.2, 0.16, 0.06, 0xffd27a); button('fire', ['FIRE'], -0.5, -0.2, 0.16, 0.06, 0xff6a4a)
   button('ack', ['ACK ALARMS'], 0.505, -0.2, 0.16, 0.06, 0xffd27a); button('test', ['LAMP TEST'], 0.7, -0.2, 0.16, 0.06, 0xcfe6ff); button('sound', ['SOUND'], 0.895, -0.2, 0.16, 0.06, 0x7fe3a8)
-  button('auto', ['FULL AUTO'], 0, -0.21, 0.19, 0.05, 0x7fd4ff)
+  button('auto', ['FULL AUTO'], -0.066, -0.208, 0.122, 0.05, 0x7fd4ff); button('clouds', ['PULL', 'CLOUDS'], 0.066, -0.208, 0.122, 0.05, 0x7fd4ff); button('refill', ['REFILL'], 1.15, -0.178, 0.13, 0.044, 0xffb46a)
   button('override', ['LIMITS OFF'], -1.0, -0.138, 0.2, 0.042, 0xff5a40); button('seal', ['HEAT LEAK OFF'], -1.0, -0.188, 0.2, 0.042, 0xff8a30); button('window', ['LOOK LEFT'], -1.0, -0.238, 0.2, 0.042, 0xff9cc4)
   button('up', ['UP'], 0, -0.055, 0.085, 0.045, 0xcfe6ff); button('down', ['DOWN'], 0, -0.135, 0.085, 0.045, 0xcfe6ff)
 
@@ -281,5 +281,5 @@ export function buildRoom(renderer: THREE.WebGLRenderer) {
     if (!geo) continue
     const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; scene.add(m); for (const o of list) { o.geometry.dispose(); if (o.children.length) o.visible = false; else o.removeFromParent() }
   }
-  return { scene, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra, rov, spook, beacon, domes, dust, lamps: { key, rim, flood } }
+  return { scene, desk, main, small, strip, exp, tabs, needles, alarms, knobs, switches, cover, pane, paneMat, spill, WIN, pick, buttons, sticks, glow, sections, extra, rov, spook, beacon, domes, dust, lamps: { key, rim, flood } }
 }

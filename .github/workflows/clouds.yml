@@ -1,0 +1,88 @@
+# GitHub's free computer: runs experiments, collects Kaggle's results, and saves everything on the cloud-results branch.
+# The control room's "Pull from all clouds" button reads that branch.
+# The daily timer and the "Run workflow" button only work once this file is on the main branch.
+name: Clouds
+on:
+  push:
+    branches: ["claude/serene-davinci-mlg51v"]
+    paths: ["experiment/*.py", "experiment/requirements.txt", ".github/workflows/clouds.yml"]
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+    inputs:
+      simulate: { description: "Run the detailed simulation (free, can take hours)", type: boolean, default: true }
+      kaggle: { description: "Start the big run on Kaggle (uses your free GPU hours)", type: boolean, default: false }
+permissions:
+  contents: read
+concurrency: { group: clouds, cancel-in-progress: false }
+jobs:
+  experiments:
+    name: Quick experiments
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Ten minutes of experiments on every core
+        working-directory: web
+        env: { AUTO_WHERE: github }
+        run: |
+          npm ci && npm test
+          mkdir -p auto-run
+          # carry on from last time, or start from the page's saved designs with GitHub's own count at zero
+          if git fetch --depth 1 origin cloud-results && git show FETCH_HEAD:auto/now.json > auto-run/now.json; then echo "Carrying on"; else
+            node -e 'const c=JSON.parse(require("fs").readFileSync("src/research/campaign.json")).now; console.log(JSON.stringify({...c,fired:0,checks:0,passed:0,batches:0,since:0,at:0,log:[]}))' > auto-run/now.json; fi
+          npm run auto -- 600 auto-run
+      - uses: actions/upload-artifact@v4
+        with: { name: auto, path: "web/auto-run/*.json", retention-days: 7 }
+  simulate:
+    name: Detailed simulation
+    if: github.event_name == 'push' || inputs.simulate
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: experiment/requirements.txt }
+      - run: pip install -r experiment/requirements.txt pytest && python -m pytest -q experiment
+      - name: Run Phase 2
+        # exit code 3 means it finished but a test failed: still a result, so it is saved and shown as a fail
+        run: python -m experiment.run --where github --size full --seed $((1000 + GITHUB_RUN_NUMBER)) --out new-runs || [ $? -eq 3 ]
+      - uses: actions/upload-artifact@v4
+        with: { name: runs, path: "new-runs/*/*", retention-days: 7 }
+  collect:
+    name: Save results
+    needs: [experiments, simulate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: got }
+      - name: Kaggle
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          START: ${{ inputs.kaggle }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          mkdir -p kag; note() { echo "KAGGLE_NOTE=$1" >> "$GITHUB_ENV"; }
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then echo "Kaggle is not set up"; exit 0; fi
+          pip install -q kaggle; id="$KAGGLE_USERNAME/fusion-reactor-phase-2"
+          if kaggle kernels output "$id" -p kag > /dev/null 2>&1; then note "Connected."; else note "Connected. No finished run yet."; fi
+          if [ "$START" = "true" ]; then
+            sed -i "s|USERNAME|$KAGGLE_USERNAME|" experiment/kaggle/kernel-metadata.json; sed -i "s|BRANCH|$BRANCH|" experiment/kaggle/fusion_phase2.py
+            if kaggle kernels push -p experiment/kaggle; then note "Big run started. Results arrive with the next pull after it ends."; else note "There was a problem starting the big run."; fi
+          fi
+      - name: Save to the cloud-results branch
+        env:
+          PROBLEM: ${{ (needs.experiments.result == 'failure' || needs.simulate.result == 'failure') && 'Part of the last run stopped early. Older results are kept.' || '' }}
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin cloud-results; then git worktree add -B cloud-results store FETCH_HEAD; else git worktree add --orphan -b cloud-results store; fi
+          kag=kag; [ -d kag/runs ] && kag=kag/runs
+          python3 -m experiment.collect --store store --auto got/auto --runs got/runs --kaggle "$kag" --kaggle-note "${KAGGLE_NOTE:-}" --problem "$PROBLEM"
+          cd store && git add -A && git commit -qm "Cloud results from run $GITHUB_RUN_NUMBER" && git push origin cloud-results

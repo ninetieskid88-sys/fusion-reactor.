@@ -47,7 +47,7 @@ export function autoSheet(auto: Auto, watch: (p: Params) => void) {
   function history(body: HTMLElement) {
     for (const b of auto.log.slice(0, logs)) {
       const id = b.where + b.n, d = el('details') as HTMLDetailsElement, s = el('summary'), t = el('div'); d.open = open.has(id); d.addEventListener('toggle', () => { if (d.open) { open.add(id); fill() } else open.delete(id) })
-      t.append(el('b', `${when(b.at)}, ${b.where === 'cloud' ? 'cloud' : 'this device'}`), el('small', `${n(b.fired)} experiments, ${n(b.passed)} made net power${b.news.length ? `, ${b.news.length === 8 || b.news.length === 10 ? b.news.length + ' or more' : b.news.length} better designs` : ', nothing better'}`)); s.append(t); d.append(s)
+      t.append(el('b', `${when(b.at)}, ${{ cloud: 'Claude cloud', github: 'GitHub', kaggle: 'Kaggle', page: 'this device' }[b.where]}`), el('small', `${n(b.fired)} experiments, ${n(b.passed)} made net power${b.news.length ? `, ${b.news.length === 8 || b.news.length === 10 ? b.news.length + ' or more' : b.news.length} better designs` : ', nothing better'}`)); s.append(t); d.append(s)
       const fill = () => { if (d.childElementCount > 1) return; for (const q of b.news) d.append(el('p', q)); d.append(el('h4', 'Some of what it tried, failures included')); b.sample.slice(0, 16).forEach((q) => d.append(card(q, 0))) }
       if (d.open) fill(); body.append(d)
     }
@@ -57,7 +57,7 @@ export function autoSheet(auto: Auto, watch: (p: Params) => void) {
     if (!box.open) return
     const all = auto.all, l = lists(all), top = [...l.home, ...l.hypo][0]
     go.textContent = auto.on ? 'Stop' : 'Start on this device'; go.className = 'go hot' + (auto.on ? '' : ' go'); $('.count').textContent = n(auto.fired)
-    $('.rate').textContent = auto.on ? `${n(auto.speed)} a second on this device` : `${n(auto.mine.fired)} on this device`; $('.cloud').textContent = `Cloud: ${n(auto.cloud.fired)}, last ran ${when(auto.cloud.at)}${auto.live ? '' : ' (saved copy, not live here)'}`
+    $('.rate').textContent = auto.on ? `${n(auto.speed)} a second on this device` : `${n(auto.mine.fired)} on this device`; $('.cloud').textContent = `Clouds: ${n(auto.cloud.fired + auto.others.reduce((a, o) => a + o.campaign.fired, 0))}, last ran ${when(Math.max(auto.cloud.at, ...auto.others.map((o) => o.campaign.at)))}`
     $('.head').textContent = top ? `The best house-size design still needs heat to leak ${slower(top.leak)} slower than normal.` : 'No house-size design has made net power yet.'
     for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab))
     const sig = `${tab}${shown}${logs}${picked}${Object.values(all.cells).reduce((a, t) => a + t.score, 0)}${tab === 'log' ? auto.log.map((b) => b.fired).join() : ''}`; if (sig === drawn) return; drawn = sig // leave the lists alone unless they changed

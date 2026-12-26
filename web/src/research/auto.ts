@@ -6,15 +6,17 @@ import bundled from './campaign.json'
 type Snap = { exists: boolean; id: string; data(): Record<string, unknown> | undefined }
 type DB = { doc(p: string): { onSnapshot(f: (s: Snap) => void, e: () => void): void }; collection(p: string): { orderBy(f: string, d: string): { limit(n: number): { onSnapshot(f: (q: { docs: Snap[] }) => void, e: () => void): void } } } }
 const KEY = 'fusion-auto', KEEP = 60
-const good = (c: unknown): c is Campaign => { const q = c as Campaign; return !!q && typeof q.fired === 'number' && typeof q.cells === 'object' && Object.values(q.cells).every((t) => t?.p && typeof t.leak === 'number' && typeof t.p.radius === 'number') }
+export const good = (c: unknown): c is Campaign => { const q = c as Campaign; return !!q && typeof q.fired === 'number' && typeof q.cells === 'object' && Object.values(q.cells).every((t) => t?.p && typeof t.leak === 'number' && typeof t.p.radius === 'number') }
 export class Auto {
   on = false; mine: Campaign = fresh(); cloud: Campaign = bundled.now as unknown as Campaign; cloudLog: Batch[] = bundled.log as unknown as Batch[]; live = false; speed = 0; now = 0
+  /** What the other clouds have found, set by clouds.ts. Each counts its own experiments, so the totals add up. */
+  others: { campaign: Campaign; log: Batch[] }[] = []
   private worker: Worker | null = null; private t0 = 0
   constructor(private changed: (found: Batch | null) => void, private persist = true) { if (persist) try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (good(s) && Array.isArray(s.log)) this.mine = s } catch { /* starts again */ } void this.join() }
-  /** Everything known: the cloud's designs and this page's. */
-  get all() { return merge(this.cloud, this.mine) }
-  get fired() { return this.cloud.fired + this.mine.fired + this.now }
-  get log() { return [...this.cloudLog, ...this.mine.log].sort((a, b) => b.at - a.at) }
+  /** Everything known: every cloud's designs and this page's. */
+  get all() { return this.others.reduce((a, o) => merge(a, o.campaign), merge(this.cloud, this.mine)) }
+  get fired() { return this.cloud.fired + this.mine.fired + this.now + this.others.reduce((a, o) => a + o.campaign.fired, 0) }
+  get log() { return [...this.cloudLog, ...this.others.flatMap((o) => o.log), ...this.mine.log].sort((a, b) => b.at - a.at) }
   start() { if (this.on) return; this.on = true; this.next(); this.changed(null) }
   stop() { this.on = false; this.worker?.terminate(); this.worker = null; this.now = this.speed = 0; this.changed(null) } // a half-finished batch is dropped
   private next() {

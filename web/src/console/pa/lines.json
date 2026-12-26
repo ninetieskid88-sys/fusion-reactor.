@@ -1,4 +1,9 @@
 {
+ "coffee": "Coffee request received. Someone is on their way with the pot.",
+ "poured": "Fresh cup. Careful, it is cooler than the plasma, but only just.",
+ "empty": "Your cup is empty. Press Refill for another.",
+ "full": "Your cup is already full.",
+ "notnow": "The coffee will have to wait until this emergency is over.",
  "pumps": "Beginning start-up. Vacuum pumps are running.",
  "cryo": "Vacuum is good. Cooling the magnets.",
  "bank": "The magnets are cold. Charging the bank.",

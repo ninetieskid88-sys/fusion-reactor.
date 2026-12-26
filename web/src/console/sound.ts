@@ -89,6 +89,11 @@ export class Sound {
   private burst(hz: number, len: number, v: number, to = hz, type: BiquadFilterType = 'bandpass', at = 0, wet = 0) { const c = this.ctx; if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + at; s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(hz, t); f.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len); s.connect(f).connect(g).connect(this.out); if (wet) this.send(g, wet); s.start(t, Math.random() * 2); s.stop(t + len) }
   /** Play a recorded announcement through the building's speakers. */
   speak(b: AudioBuffer, v: number) { const c = this.ctx!, s = c.createBufferSource(), hp = c.createBiquadFilter(), mid = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; hp.type = 'highpass'; hp.frequency.value = 170; mid.type = 'peaking'; mid.frequency.value = 1500; mid.gain.value = 3; g.gain.value = 1.5 * v; s.connect(hp).connect(mid).connect(g).connect(this.out); this.send(g, 0.22); s.start(); return s }
+  sip() { this.burst(900, 0.55, 0.5, 2600); this.burst(3200, 0.4, 0.25, 4200, 'highpass', 0.1); this.tone(210, 0.16, 0.3, 'sine', 0.72, 85); this.tone(160, 0.14, 0.2, 'sine', 0.95, 70); this.burst(420, 0.9, 0.3, 260, 'bandpass', 1.15, 0.2) } // slurp, swallow, and a satisfied breath
+  mug() { this.burst(1100, 0.05, 0.7); this.tone(720, 0.12, 0.09, 'triangle', 0, 640) }
+  /** Somebody walking up with the pot. */
+  steps() { for (let i = 0; i < 6; i++) { this.burst(420, 0.09, 0.12 + 0.06 * i, 180, 'bandpass', 1.1 + i * 0.62, 0.7); this.tone(96, 0.12, 0.05 + 0.02 * i, 'sine', 1.1 + i * 0.62, 60, 0.6) } }
+  pour() { this.burst(620, 2.8, 0.5, 1900, 'bandpass', 0.1); this.burst(2800, 2.7, 0.16, 4200, 'bandpass', 0.15); for (let i = 0; i < 14; i++) this.tone(300 + i * 26 + Math.random() * 80, 0.07, 0.05, 'sine', 0.2 + i * 0.18, 520 + i * 40) }
   click() { this.burst(2600, 0.03, 0.5); this.tone(190, 0.04, 0.1, 'triangle') }
   tick() { this.burst(4200, 0.012, 0.35) }
   clack() { this.burst(1500, 0.05, 0.9); this.tone(120, 0.09, 0.22, 'triangle', 0, 70) }

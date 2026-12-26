@@ -1,0 +1,11 @@
+{
+ "id": "USERNAME/fusion-reactor-phase-2",
+ "title": "Fusion reactor phase 2",
+ "code_file": "fusion_phase2.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": "true",
+ "enable_gpu": "true",
+ "enable_internet": "true",
+ "dataset_sources": [], "competition_sources": [], "kernel_sources": []
+}

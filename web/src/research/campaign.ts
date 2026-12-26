@@ -12,7 +12,7 @@ export const homely = (p: Params) => p.length <= 6 && p.radius <= 0.4
 const FUELS: Fuel[] = ['D-T', 'D-He3', 'D-D'], BINS = 20, COPIES = 24, NEED = 22
 export interface Trial { p: Params; ok: boolean; score: number; why: string; net: number; fusion: number; wall: number; neutron: number; T: number; tau: number; leak: number }
 export interface Best extends Trial { id: number; at: number; sturdy: number; agree: number }
-export interface Batch { n: number; at: number; seed: number; fired: number; checks: number; passed: number; best: number; news: string[]; sample: Trial[]; where: 'cloud' | 'page' }
+export interface Batch { n: number; at: number; seed: number; fired: number; checks: number; passed: number; best: number; news: string[]; sample: Trial[]; where: 'cloud' | 'page' | 'github' | 'kaggle' }
 export interface Campaign { fired: number; checks: number; passed: number; batches: number; since: number; at: number; cells: Record<string, Best | Trial>; log: Batch[] }
 export const fresh = (at = 0): Campaign => ({ fired: 0, checks: 0, passed: 0, batches: 0, since: at, at, cells: {}, log: [] })
 export const neutronWall = (r: Rates, p: Params) => (r.neutrons * (p.fuel === 'D-D' ? 2.45 : 14.1) * 1e6 * E) / (2 * Math.PI * p.radius * p.length)

@@ -14,6 +14,7 @@ import { Plant, dotWeight, fromDial, power, showKnob, slowed, time, toDial, type
 import { loadGfx, settingsSheet } from './console/gfx'
 import { Sound, type Where } from './console/sound'
 import { Voice, type Line } from './console/voice'
+import lines from './console/pa/lines.json'
 import { Tour, seenGuide } from './guide/tour'
 import manual from './guide/manual.html?raw'
 import { Party } from './console/party'
@@ -25,6 +26,9 @@ import { Archive, ionsAt, type View } from './console/recorder'
 import { Research } from './research/feed'
 import { Auto } from './research/auto'
 import { about, autoSheet } from './console/autosheet'
+import { CloudLink } from './research/clouds'
+import { cloudSheet } from './console/cloudsheet'
+import { Coffee } from './console/coffee'
 import './style.css'
 
 const q = new URLSearchParams(location.search), still = q.has('still'), blind = q.has('blind') // blind = run everything but the drawing, for tests
@@ -51,6 +55,7 @@ plant.onstage = (s) => {
   voice.say(s as Line, bad || ['warming', 'final', 'strain', 'hot', 'clear', 'ruin', 'dare', 'melting', 'bulge', 'five', 'ten', 'sealed'].includes(s)); refresh()
 }
 const glass = new Glass(room.WIN, matchMedia('(prefers-reduced-motion: reduce)').matches); room.scene.add(glass.group)
+const coffee = new Coffee(room, sound, matchMedia('(prefers-reduced-motion: reduce)').matches, (l) => { voice.say(l); status.textContent = lines[l] })
 let told: { groan?: boolean; crack?: boolean; now?: boolean; hush?: boolean } = {}, cracked = 0, tremble = 0, buzzAt = 0, looked = 0, ghostAt = 9 + Math.random() * 25, ghostAge = 9
 /** Now and then, with the machine idle, the window reflects someone standing behind you. For show only, and never while there is a plasma to look at. */
 function ghost(dt: number, busy: boolean) { const g = room.spook, m = g.material as THREE.MeshBasicMaterial; if (turn > 0.95 && gfx.mood && !busy && !view.plasma && !still) { looked += dt; if (looked > ghostAt) { looked = 0; ghostAt = 60 + Math.random() * 120; ghostAge = 0 } } else looked = Math.max(0, looked - dt); ghostAge += dt; const k = ghostAge < 3.2 ? Math.min(1, ghostAge / 1.6) * (ghostAge > 2.9 ? 0 : 1) : 0; m.opacity = (busy || turn < 0.9 ? 0 : 0.15) * k; g.visible = m.opacity > 0.002 }
@@ -195,10 +200,15 @@ function drawDesk(all = false) {
   if (all || sees(room.tabs[0].mesh)) room.tabs[0].redraw((g, w, h) => left.draw(g, w, h, plant, view))
   if (all || sees(room.tabs[1].mesh)) room.tabs[1].redraw((g, w, h) => right.draw(g, w, h, robot, active, ions, stats, dotWeight(view.shot?.p ?? plant.set, ions.set.count)))
   if (all || sees(room.exp.mesh)) room.exp.redraw((g, w, h) => (gfx.phone ? monitor.drawBig(g, w, h, archive, view, plant, research) : monitor.draw(g, w, h, archive, view, plant, research)))
-  hud(); alertBox()
+  hud(); alertBox(); if (all || sees(room.sections.clipboard)) notes()
   for (const [id, set] of room.alarms) { const a = plant.lit.get(id as Alarm); set(lampTest > 0 || a === 'seen' || (a === 'new' && (still || t % 0.8 < 0.5))) } // about one flash a second
   for (const [id, set] of room.switches) set(plant.sw[id as Switch])
   room.buttons.get('fire')!.lit(!plant.next && !plant.running && (plant.dare <= 0 || calm || Math.floor(plant.dare * 2) % 2 === 0)); room.buttons.get('quick')!.lit(plant.auto); room.buttons.get('override')!.lit(plant.unlocked); room.buttons.get('auto')!.lit(auto.on); room.buttons.get('seal')!.lit(plant.leakOff); room.rov.visible = right.tab === 0
+}
+/** The clipboard: what this shift has done and what comes next. */
+function notes() {
+  const r = link.runs.find((q) => q.tests.length), ok = r?.tests.filter((t) => t.ok).length ?? 0, shots = archive.shots.length
+  coffee.write('SHIFT NOTES', [{ text: 'Machine started up', done: !plant.next }, { text: `Shots on record: ${shots}`, done: shots > 0 }, { text: `Auto experiments: ${(auto.fired / 1e6).toFixed(1)} million`, done: auto.fired > 0 }, { text: `Phase 2, simulator checked: ${r ? `${ok} of ${r.tests.length}` : 'not yet'}`, done: !!r && ok === r.tests.length }, { text: 'Next: do big orbits beat turbulence?', done: false }])
 }
 function drawDials() { // needles follow every frame
   const r = view.plasma ? view.r?.now : undefined
@@ -283,6 +293,10 @@ function act(id: string) {
     case 'override': plant.override(); break
     case 'seal': plant.seal(); break
     case 'auto': autos.open(); break
+    case 'clouds': clouds.open(); void link.pull(); break
+    case 'sip': coffee.sip(); break
+    case 'refill': coffee.refill(!!plant.emergency); break
+    case 'clipboard': goTo(place0 === 'clipboard' ? 'room' : 'clipboard'); break
     case 'fire': plant.fire(); break
     case 'ack': plant.ack(); break
     case 'test': lampTest = 1.5; break
@@ -295,7 +309,7 @@ function act(id: string) {
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)))
-const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
+const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', KeyP: 'clouds', KeyC: 'sip', KeyV: 'refill', KeyB: 'clipboard', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
 const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
@@ -428,11 +442,12 @@ function applyGfx() {
 // ---- full auto: experiments run flat out in the background; watching one uses the real start-up and timing
 const auto: Auto = new Auto((b) => { autos.draw(); if (b?.news.length && auto.on) { status.textContent = `Auto found a better design. ${b.news[0]}`; sound.found() } }, !still && !q.has('test'))
 const autos = autoSheet(auto, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = `Starting up for ${about(p)}` })
+const link: CloudLink = new CloudLink(auto, () => { clouds.draw(); autos.draw() }, !still && !blind), clouds = cloudSheet(link, auto)
 const loud = () => { sound.volume = gfx.vol / 100; voice.volume = gfx.voice / 100 }; loud()
 const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood' && k !== 'suit') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
 document.querySelectorAll('.share button').forEach((b) => b.addEventListener('click', () => ($('gfx') as HTMLDialogElement).close()))
 $('manual-body').innerHTML = manual; const book = $('manual') as HTMLDialogElement; book.addEventListener('click', (e) => { if (e.target === book || (e.target as HTMLElement).dataset.close !== undefined) book.close() })
-document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; if (w === 'auto') act('auto'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
+document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; ($('auto') as HTMLDialogElement).close(); if (w === 'auto') act('auto'); else if (w === 'clouds') act('clouds'); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
 for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => sound.wake(), true)
 
 press($('alert-ok'), () => act('ack')); press($('alert-min'), () => { const m = $('alert').classList.toggle('min'); $('alert-min').textContent = m ? 'What happened' : 'Look around' })
@@ -468,7 +483,7 @@ function frame(t: number, dt: number) {
   room.cover.rotation.x += ((coverOpen ? -1.9 : 0) - room.cover.rotation.x) * (1 - Math.exp(-dt * 12))
   for (const [id, b] of room.buttons) { const p = (pressed.get(id) ?? 0) - dt; pressed.set(id, p); b.cap.position.z = b.z - (p > 0 ? 0.007 : 0) }
   lean += Math.sign(leanGoal - lean) * Math.min(Math.abs(leanGoal - lean), dt * 2.2); turn += Math.sign(turnGoal - turn) * Math.min(Math.abs(turnGoal - turn), dt * 1.5); headNow.lerp(head, 1 - Math.exp(-dt * 5))
-  heat(dt, t); place(); look()
+  heat(dt, t); place(); look(); coffee.step(dt, t, eye)
   if (sees(room.main.mesh) && (osdAge += dt) > (active === ROV ? 0.12 : 0.25)) { osdAge = 0; drawOsd() }
   if ((deskAge += dt) > (gfx.phone ? 0.4 : 0.2)) { deskAge = 0; drawDesk() }
   tour.frame(); sound.step(t, { pumps: plant.sw.pumps ? Math.min(1, 0.1 + (5 - Math.log10(plant.pressure)) / 9) : 0, cryo: plant.sw.cryo, charge: plant.charge, field: view.live ? plant.field : view.r?.field ?? 0, heaters: plant.sw.heaters, plasma: view.plasma && !plant.paused ? level : 0, heat: Math.min(1, (view.r?.now.T ?? 0) / 32), robot: active === ROV ? Math.hypot(robot.move.x, robot.move.y, robot.move.z) : 0, alarm: [...plant.lit.values()].includes('new'), leak: plant.emergency && plant.emergency.id !== 'melt' ? (glass.broken ? 1 : 0.4) : 0, siren: plant.emergency ? (plant.emergency.silenced ? 0.45 : 1) : 0, danger: plant.danger, suit: suited, muted: party.muted, mood: gfx.mood, where: (turnGoal ? 'window' : active === ROV && (place0 === 'reactor' || place0 === 'robot') ? 'robot' : 'desk') as Where })
@@ -493,6 +508,7 @@ if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&
   if (q.has('auto')) { autos.open(); autos.tab(q.get('auto') === 'log' ? 'log' : 'best') }
   if (q.has('push')) { plant.quickStart(); plant.override(); plant.change('B', +q.get('push')!); plant.quickStart(); for (let i = 0; i < 12; i++) { plant.step(0.05); mood(0.4, 3) } }
   if (q.has('hot')) { plant.seal(); plant.change('heat', +q.get('hot')! * 1e6); plant.quickStart(); plant.fire(true) }
+  if (q.has('clouds')) clouds.open()
   if (q.has('risk')) { plant.load(4); plant.quickStart() }
   if (q.has('research')) monitor.page = 'research'
   if (q.has('look')) turn = turnGoal = 1
