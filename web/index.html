@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Inside the Reactor</title>
+<meta name="claude:search" content="Interactive 3D view inside a cylindrical fusion reactor vessel, with metal wall tiles, a glowing football-shaped plasma and moving ion paths. Drag to look around, switch between four cameras, change turbulence and turn on a temperature colour view. Dark steel lit by magenta plasma."></head>
+<body>
+<canvas aria-label="3D view inside the reactor vessel. Drag to look around."></canvas>
+<div class="note"><span id="mode">True view: the hot core is nearly clear</span><span>Design preview, not simulation output</span></div>
+<div class="bar">
+  <div class="set" role="group" aria-label="Camera"><button data-view="vessel">Inside</button><button data-view="side">Side on</button><button data-view="axis">Down the axis</button><button data-view="window">Window</button></div>
+  <div class="set" role="group" aria-label="Layers"><button id="ions" aria-pressed="true">Ion paths</button><button id="diag" aria-pressed="false">Diagnostic</button></div>
+  <label>Turbulence <input id="turb" type="range" min="0" max="2" step="0.05" value="1"></label>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body></html>

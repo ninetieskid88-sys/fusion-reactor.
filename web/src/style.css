@@ -1,0 +1,10 @@
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#020203;overflow:hidden;color:#eef1f2;font:500 13px/1.35 "Barlow","DIN Alternate","Roboto Condensed",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:44px 20px max(18px,env(safe-area-inset-bottom));display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;background:linear-gradient(transparent,#000c);pointer-events:none}
+.bar>*{pointer-events:auto}.set{display:flex;border:1px solid #ffffff2e;border-radius:4px;overflow:hidden;background:#07080ab8}
+button{font:inherit;color:#cfd6d9;background:none;border:0;border-right:1px solid #ffffff1f;padding:0 15px;min-height:44px;cursor:pointer}button:last-child{border:0}
+button:hover{background:#ffffff14}button[aria-pressed=true]{background:#e9edef;color:#101316}button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}input{accent-color:#fff;width:120px}
+.note{position:fixed;top:0;left:0;right:0;padding:max(16px,env(safe-area-inset-top)) 20px 0;display:flex;justify-content:space-between;gap:16px;text-shadow:0 1px 6px #000;color:#dfe5e7;pointer-events:none}
+.bare .bar,.bare .note{display:none}
+@media(max-width:640px){.bar{gap:8px;padding-inline:12px}button{padding:0 12px}.note{font-size:12px;padding-inline:12px}}
