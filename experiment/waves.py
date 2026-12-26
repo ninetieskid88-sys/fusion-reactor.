@@ -19,17 +19,17 @@ def step(rho): return min(0.1, 0.5 / max(rho, 1e-9))
 
 
 def jobs(size):
-    share, out = (0.01 if size == "quick" else 1), []
+    share, out = (0.001 if size == "quick" else 1), []
     def add(tag, rho, ions, one=0, drift=.02, K=1.0, broad=1, N=64, dt=None, T=None, cut=1):
         T = T or (math.ceil((40 if K < 10 else 25) * max(K, .5) / drift / 100) * 100 if K else 500); dt = (dt or step(rho)) / cut
-        dt = T / (math.ceil(T / dt / MARKS) * MARKS); pieces = max(1, round(ions * T / dt * N / 6e10)); each = max(1, round(ions * share / pieces / 16))
+        dt = T / (math.ceil(T / dt / MARKS) * MARKS); pieces = 1 if size == "quick" else max(1, round(ions * T / dt * N / 6e10)); each = max(1, round(ions * share / pieces / 16))
         for _ in range(pieces): out.append(dict(kind="waves", tag=tag, rho=rho, one=one, drift=drift, K=K, broad=broad, N=N, dt=dt, T=T, batches=each))
-    for rho in (0.0, 1.0, 2.404826, 5.0): add("weak", rho, 100000, one=1, drift=.005, K=.05, broad=0, T=500)
-    for rho in (1.0, 5.0): add("weak spread", rho, 100000, drift=.005, K=.05, T=500)
+    for rho in (0.0, 1.0, 2.404826, 5.0): add("weak", rho, 400000, one=1, drift=.005, K=.05, broad=0, T=500)
+    for rho in (1.0, 5.0): add("weak spread", rho, 1000000, drift=.005, K=.05, T=500)
     add("still", 1.0, 3200, K=0); add("none", 1.0, 3200, drift=0.0, K=0)
     for r in (0.0, *PUBLISHED): add("strong", r * math.sqrt(2), 12000, one=1, K=18.0)
     for K in STRENGTHS:
-        for r in (0.0, *RATIOS): add("main", r * WAVELENGTH, 40000 if K < 10 else 12000, K=K)
+        for r in (0.0, *RATIOS): add("main", r * WAVELENGTH, 100000 if K < 10 else 60000, K=K)
     for r in (.1, 10.0): add("half step", r * WAVELENGTH, 40000, cut=2); add("double waves", r * WAVELENGTH, 40000, N=128)
     for r in RATIOS: add("one size", r * math.sqrt(2) * WAVELENGTH, 20000, broad=0); add("faster", r * WAVELENGTH, 20000, drift=.05)
     return [dict(j, i=i) for i, j in enumerate(out)]
@@ -41,7 +41,9 @@ def theory(rho, one, drift, K, broad, heat=False):
     if one: g = j0(k * rho) ** 2
     elif not heat: g = ive(0, (k * rho) ** 2)
     else:  # ions carry heat in proportion to ((e - 1)^2 + 1/2) / 1.5, e = circling energy / temperature
-        e, u = np.polynomial.laguerre.laggauss(80); g = ((((e - 1) ** 2 + .5) / 1.5 * u)[:, None] * j0(np.sqrt(2 * e)[:, None] * k[None] * rho) ** 2).sum(0)
+        # exact: with b = (k rho)^2, the averages of J0^2, e J0^2 and e^2 J0^2 over a bell curve of speeds (the first run used a sum that was 6% low at orbit 5)
+        b = (k * rho) ** 2; G, H = ive(0, b), ive(1, b); d1 = H - G; d2 = 2 * G - 2 * H - ive(1, b) / np.maximum(b, 1e-12)
+        g = np.where(b < 1e-10, 1.0, ((2 * G + 4 * b * d1 + b * b * d2) - 2 * (G + b * d1) + 1.5 * G) / 1.5)
     return drift * K * math.sqrt(math.pi / 2) * float((g * w).sum() / w.sum())
 
 
@@ -75,4 +77,5 @@ def judge(res):
     f = falls["1.0"][0]; verdict = "supports" if f >= 10 else "partial" if f >= 2 else "kills"
     finding = f"Going from small orbits to big ones (0.1 to 10 wavelengths) cut the heat leak {f:.3g} times, give or take {falls['1.0'][1]:.2g}. The mark was 10 to support the idea, 2 to kill it: {verdict}. Weaker waves: {falls['0.3'][0]:.3g} times. Stronger waves: {falls['3.0'][0]:.3g} times. Very strong: {falls['18.0'][0]:.3g} times. These waves were made up, so this does not show that a reactor works."
     curve = lambda m: {str(r): [p["v"] / m[0.0]["v"], p["e"] / m[0.0]["v"]] for r, p in m.items()}
+    if not all(ok for _, _, ok, _ in T): finding, verdict = f"No answer yet, because not every check passed. For the record: {finding}", "no answer yet"
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(a1=verdict, finding=finding, falls=falls, one_size=one, faster=fast, curves={str(K): curve(m) for K, m in main.items()}, strong={str(k): v for k, v in strong.items()})

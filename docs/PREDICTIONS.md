@@ -128,3 +128,13 @@ Seen beforehand: short trials of W1, W2 and W3 only, which agreed with theory to
 | **N2** | The same machines | The heat hold time comes out within a factor of 2 of what was measured | As above, or the model is too harsh |
 
 N1 alone is not enough: a model that always says no would pass it. N2 is what stops that. The machines and their numbers are to be chosen and written here before the model is run on them.
+
+**26 December 2026, the turbulence re-test, declared before it runs.** The first run failed W2, W6 and W8 (see RESEARCH_LOG.md). All of W1 to W8 run again, from new random numbers. **Every mark and the A1 rule stay exactly as they were.** What changes, and why:
+
+| Change | Why |
+|---|---|
+| The exact heat answer in W2 now uses a closed formula, checked against a plain sum in `experiment/test_waves.py` | The old sum was 6.2% low at orbit 5 |
+| Ions per point: W1 from 100,000 to 400,000, W2 to 1,000,000, main scan from 40,000 to 100,000, strength 18 from 12,000 to 60,000 | Luck was bigger than the marks could stand |
+| The result says "no answer yet" whenever a check fails | The first run's summary said "supports" although checks had failed |
+
+We have now seen the first run's numbers, so this is no longer a blind prediction of A1: expect falls near 84, 60, 28 and 9 times at strengths 0.3, 1, 3 and 18. The simulator itself is unchanged. If a check fails again, that is logged as a second failure, and more ions will not be the answer a third time.

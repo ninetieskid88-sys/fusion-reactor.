@@ -2,6 +2,49 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 26 December 2026: do big ion orbits average out turbulence? First run
+**Phase 4, question A1, on four GitHub computers. Result: failed, 5 of 8 checks. By the rules set beforehand, A1 has no answer yet.**
+
+- **Prediction:** W1 to W8 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** 1.8 million simulated ions, 64 random waves each, 123 computer-minutes. Saved in `runs/20261226-1345-github-waves`.
+- **Evidence level:** 0.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| W1 weak waves of one size | 2%, under 1% left | 0.3% high, 0.6% low, 0.2% high, 0.00% left | Pass |
+| W2 hot ions in mixed waves | 2% | Ions 0.7% and 1.0% high. Heat 0.9% and **8.8% high** | **Fail** |
+| W3 steady waves | 2% | 0.98% | Pass |
+| W4 against published simulations | One fifth | 0.85, 0.37, 0.21 against 0.85, 0.37, 0.20 | Pass |
+| W5 finer settings | 5% | At most 2.8% | Pass |
+| W6 the spread is steady | 10% | **11.4%** at strength 18, orbit 0.1 | **Fail** |
+| W7 no waves | A ten-thousandth | 3e-11 | Pass |
+| W8 give or take from luck | 3% | **3.8%** at strength 18, no orbit | **Fail** |
+
+**Why it failed.**
+- **W2 was mostly our theory sum, not the simulator.** The exact answer for heat was added up too coarsely, and read 6.2% low at orbit 5. A separate calculation showed it. Against the right number the simulator is 2.01% high, give or take 1.45%. That is still over the mark, by a hair, and too noisy to say more.
+- **W6 and W8 were too few ions.** Strength 18 got 12,000 ions a point where the others got 40,000. At W6's worst point, the three separate batches put luck alone at about 7%. One point at strength 0.3 was also over W8's mark, at 3.2%.
+
+**For the record, not an answer.** The heat leak fell 60 times at strength 1, 84 times at 0.3, 28 times at 3 and 9.3 times at 18.
+
+**Next.** A re-test with the sum fixed and more ions, declared in PREDICTIONS.md. No mark moves.
+
+## 26 December 2026: does the size of the ion groups matter?
+**A closer look at test T6, on four GitHub computers. Result: passed, 3 of 3.**
+
+- **Prediction:** R1 to R3 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** 1.5 billion simulated ions, new random seed, x = 5, groups of 512 and 1,024. 213 computer-minutes. Saved in `runs/20261226-1311-github-group`.
+- **Evidence level:** 1, reproduces known physics.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| R1 doubling the group | Under 0.5% | Moves 0.01%, give or take 0.14% | Pass |
+| R2 both against the exact answer | Within 1% | 0.23% low and 0.23% low | Pass |
+| R3 give or take from luck | Under 0.2% | 0.14% | Pass |
+
+**What it means.** The 0.99% in T6 was mostly luck. Group size does not matter at this level. T6 keeps its original result in the log: this was one separate check, not a second go.
+
+**What went wrong on the way.** The first launch (run 51944937627) had a bug and was cancelled before it gave any result. It was fixed and launched again with the same marks.
+
 ## 26 December 2026: the tight tests of the real model
 **Phase 2, much stricter marks, on four GitHub computers. Result: passed, 9 of 9.**
 

@@ -1,5 +1,7 @@
 """The marking of the turbulence run, on made-up results."""
 import math
+import numpy as np
+from scipy.special import j0
 from . import waves
 
 
@@ -19,8 +21,16 @@ def fake(fall, spoil=1.0):
 def test_marks_and_verdicts():
     ok, a = fake(50); assert all(ok.values()), ok
     assert a == "supports" and fake(4)[1] == "partial" and fake(1.5)[1] == "kills"
-    assert not fake(50, 1.04)[0]["W1"] and not fake(50, 1.04)[0]["W2"]
+    assert fake(50, 1.04)[1] == "no answer yet" and not fake(50, 1.04)[0]["W1"] and not fake(50, 1.04)[0]["W2"]
 
 
 def test_theory_limits():
     assert math.isclose(waves.theory(0, 1, 1, 1, 0), math.sqrt(math.pi / 2)) and math.isclose(waves.theory(0, 0, 1, 1, 1, True), math.sqrt(math.pi / 2), rel_tol=1e-6)
+
+
+def test_heat_theory_against_a_plain_sum():
+    """Add up a bell curve of speeds and all the wave sizes the long way."""
+    k = np.linspace(1e-3, 9, 1200); w = k**3 * np.exp(-k * k / 2); v = np.linspace(0, 9, 6001); e = v * v / 2; u = v * np.exp(-e); h = ((e - 1)**2 + .5) / 1.5
+    for rho in (.5, 1., 5.):
+        slow = sum(a * (u * h * j0(q * v * rho)**2).sum() / u.sum() for q, a in zip(k, w)) / w.sum()
+        assert math.isclose(waves.theory(rho, 0, 1, 1, 1, True) / math.sqrt(math.pi / 2), slow, rel_tol=1e-3)
