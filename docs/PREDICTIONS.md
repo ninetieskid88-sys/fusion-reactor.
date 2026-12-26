@@ -74,3 +74,13 @@ The simulator is now one C file, `model/ions.c`. The big test runs and the contr
 What we had already seen: short trial runs with coarse settings, used to find the causes above. From them we expect T3 to come out 0.2 to 0.4% low. Method 2's trial was too noisy to say more than "within about 3%". T2 first used the single worst ion, which was too jumpy to judge by, so it now uses all of them.
 
 This still tests only heat leaking through ions bumping into each other. Passing says nothing about turbulence, electrons or net power.
+
+**26 December 2026, before the group check.** The tight tests passed, but doubling the ion group moved the answer 0.99% against a limit of 1%. From the causes table we expect about 0.06%, or 65% divided by 1,024. The give or take was 0.35%, so luck could explain it. We run the same comparison again with new random numbers and four to eight times as many groups.
+
+| Test | What we do | Pass if | If it fails |
+|---|---|---|---|
+| **R1** | x = 5, groups of 512 against groups of 1,024, a million groups each | The answer moves less than 0.5% | Group size matters more than we think. Find out why before relying on the model |
+| **R2** | The same two answers | Both within 1% of the exact answer | As T3 |
+| **R3** | Give or take on the comparison | Under 0.2% | Not enough ions to say |
+
+This is one check, not a second go at T6. T6 stays as it was: passed, only just.

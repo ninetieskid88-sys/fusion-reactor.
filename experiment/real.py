@@ -37,6 +37,26 @@ def jobs(size):
     return [dict(j, i=i) for i, j in enumerate(out)]
 
 
+def group_jobs(size):
+    """The closer look at group size (R1 to R3): the same point twice, with 512 and with 1,024 ions in a group."""
+    c, k, m = (8, 1, 16) if size == "quick" else (1, 1000, 64)
+    return [dict(kind="walk", tag=t, x=5.0, h=STEP * c, n=n, on=1, batches=max(1, round(k * 1000 / m / 16)), i=q * m + i) for q, (t, n) in enumerate((("base", GROUP), ("double group", 2 * GROUP))) for i in range(m)]
+
+
+def group_judge(res):
+    q = exact.wander(5.0, WINDOW * 5) / (WINDOW * 5); v = {}
+    for t in ("base", "double group"):
+        s = np.sum([r["sums"] for r in res if r["tag"] == t], 0); m = s[0] / s[2]; v[t] = (m / q, math.sqrt((s[1] / s[2] - m * m) / s[2]) / q)
+    a, b = v["base"], v["double group"]; move, luck = b[0] / a[0] - 1, math.hypot(a[1], b[1])
+    T = [("R1", "Double the group gives the same answer", abs(move) < .005, f"moves it {100 * move:+.2f}%, give or take {100 * luck:.2f}%"),
+        ("R2", "Both still match the exact answer", max(abs(a[0] - 1), abs(b[0] - 1)) < .01, f"{100 * (a[0] - 1):+.2f}% and {100 * (b[0] - 1):+.2f}%"),
+        ("R3", "Luck is too small to matter", luck < .002, f"{100 * luck:.2f}%")]
+    return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(base=a, double_group=b)
+
+
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"))
+
+
 def do(lib, j, base):
     t0 = time.time(); lib.seed(ctypes.c_uint32(base * 100003 + j["i"]))
     if j["kind"] == "walk":
@@ -96,25 +116,25 @@ def judge(res):
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument("--part", type=int, default=0); p.add_argument("--parts", type=int, default=1); p.add_argument("--judge"); p.add_argument("--size", choices=SIZES, default="full")
+    p = argparse.ArgumentParser(); p.add_argument("--part", type=int, default=0); p.add_argument("--parts", type=int, default=1); p.add_argument("--judge"); p.add_argument("--suite", choices=SUITES, default="tight"); p.add_argument("--size", choices=SIZES, default="full")
     p.add_argument("--where", default="claude"); p.add_argument("--seed", type=int, default=1); p.add_argument("--out", default="parts"); p.add_argument("--note", default=""); p.add_argument("--cores", type=int, default=os.cpu_count())
-    a = p.parse_args(); git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True, cwd=ROOT).stdout.strip()
-    stamp = dict(size=a.size, seed=a.seed, git_commit=git("rev-parse", "HEAD"), uncommitted=bool(git("status", "--porcelain", "--", "experiment", "model")))
+    a = p.parse_args(); make, mark, title = SUITES[a.suite]; git = lambda *c: subprocess.run(["git", *c], capture_output=True, text=True, cwd=ROOT).stdout.strip()
+    stamp = dict(suite=a.suite, size=a.size, seed=a.seed, git_commit=git("rev-parse", "HEAD"), uncommitted=bool(git("status", "--porcelain", "--", "experiment", "model")))
     if not a.judge:
-        lib, t0 = library(), time.time(); mine = [j for j in jobs(a.size) if j["i"] % a.parts == a.part]
+        lib, t0 = library(), time.time(); mine = [j for j in make(a.size) if j["i"] % a.parts == a.part]
         solo = [j for j in mine if j["kind"] not in ("walk", "stripe")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
         res = [do(lib, j, a.seed) for j in solo]
         with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
         out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); (out / f"part-{a.part}-of-{a.parts}.json").write_text(json.dumps(dict(stamp, minutes=(time.time() - t0) / 60, results=res))); return
-    parts = [json.loads(f.read_text()) for f in sorted(pathlib.Path(a.judge).rglob("part-*.json"))]; res = sorted((r for q in parts for r in q["results"]), key=lambda r: r["i"]); first = parts[0]
-    assert [r["i"] for r in res] == [j["i"] for j in jobs(first["size"])], "some parts are missing"
-    assert all(q[k] == first[k] for q in parts for k in ("size", "seed", "git_commit")), "the parts come from different runs"
-    tests, numbers = judge(res); quick = first["size"] == "quick"; ok = all(t["ok"] for t in tests) and not quick; now = datetime.datetime.now(datetime.timezone.utc)
-    rid = f"{now:%Y%m%d-%H%M}-{a.where}" + ("-quick" if quick else "") + "-tight"
-    man = dict(id=rid, date=now.isoformat(timespec="seconds"), where=a.where, question="Phase 2, tight", stage=3, note=a.note, title="Does the real model get known heat leakage exactly right?", evidence_level=1 if ok else 0, passed=ok, **{k: first[k] for k in stamp},
+    parts = [json.loads(f.read_text()) for f in sorted(pathlib.Path(a.judge).rglob("part-*.json"))]; make, mark, title = SUITES[parts[0].get("suite", "tight")]; res = sorted((r for q in parts for r in q["results"]), key=lambda r: r["i"]); first = parts[0]
+    assert [r["i"] for r in res] == [j["i"] for j in make(first["size"])], "some parts are missing"
+    assert all(q[k] == first[k] for q in parts for k in ("size", "seed", "git_commit") + (("suite",) if "suite" in first else ())), "the parts come from different runs"
+    tests, numbers = mark(res); quick = first["size"] == "quick"; ok = all(t["ok"] for t in tests) and not quick; now = datetime.datetime.now(datetime.timezone.utc)
+    rid = f"{now:%Y%m%d-%H%M}-{a.where}" + ("-quick" if quick else "") + "-" + first.get("suite", "tight")
+    man = dict(id=rid, date=now.isoformat(timespec="seconds"), where=a.where, question="Phase 2, tight", stage=3, note=a.note, title=title, evidence_level=1 if ok else 0, passed=ok, **{k: first[k] for k in stamp if k in first},
         minutes=round(sum(q["minutes"] for q in parts), 1), ions=int(sum(r["sums"][2] * r["n"] if r["kind"] == "walk" else r.get("ions", 0) for r in res)), parameters=dict(x=X, step=STEP, group=GROUP, window=WINDOW, step2=STEP2, lengths=LENGTHS, stripe=AMP, coarse=SIZES[first["size"]]["coarse"]), units="gyroradius, 1 / gyrofrequency",
         assumptions=["Ions only, one species", "Uniform magnetic field, no electric field, no turbulence", "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor", "Constant Coulomb logarithm"], not_modelled=["electrons", "turbulence", "self-made fields", "fusion"], tests=tests, numbers=numbers, targets=targets())
-    st = next(r for r in res if r["kind"] == "stripe"); save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])])
+    st = next((r for r in res if r["kind"] == "stripe"), None); save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])] if st else [])
     print(json.dumps(dict(tests=tests, numbers=numbers), indent=1)); sys.exit(0 if ok or quick else 3)
 
 

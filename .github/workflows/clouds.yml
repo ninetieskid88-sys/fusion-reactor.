@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       simulate: { description: "Run the detailed simulation on GitHub (free, takes hours)", type: boolean, default: false }
-      tight: { description: "Run the tight tests of the real model (four computers, about an hour)", type: boolean, default: false }
+      tight: { description: "Run tests of the real model (four computers, about an hour)", type: choice, options: ["no", "tight", "group"], default: "no" }
       kaggle: { description: "Start Kaggle (big uses your free weekly graphics hours)", type: choice, options: ["no", "test", "big"], default: "no" }
       note: { description: "Why this simulation is being run (shown on the page)", type: string, default: "" }
 permissions:
@@ -52,7 +52,7 @@ jobs:
         with: { name: runs, path: "new-runs/*/*", retention-days: 7 }
   tight:
     name: Tight tests
-    if: inputs.tight
+    if: inputs.tight && inputs.tight != 'no'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy: { fail-fast: true, matrix: { part: [0, 1, 2, 3] } }
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: pip install numpy scipy && python -m experiment.real --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
+      - run: pip install numpy scipy && python -m experiment.real --suite ${{ inputs.tight }} --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
       - uses: actions/upload-artifact@v4
         with: { name: "part-${{ matrix.part }}", path: parts, retention-days: 7 }
   mark:
