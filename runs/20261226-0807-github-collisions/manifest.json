@@ -1,0 +1,156 @@
+{
+ "id": "20261226-0807-github-collisions",
+ "date": "2026-12-26T08:07:09+00:00",
+ "where": "github",
+ "size": "full",
+ "question": "Phase 2",
+ "stage": 3,
+ "note": "Second try, with time steps 4 times finer. Set up after the first try missed test P3 at one setting, 5.3% against a 5% limit.",
+ "title": "Does the simulator reproduce known heat leakage?",
+ "evidence_level": 1,
+ "passed": true,
+ "git_commit": "9bdb5116e1a0bd638b30eeb106843d85adf5d959",
+ "uncommitted": false,
+ "seed": 1002,
+ "minutes": 102.3,
+ "ions": 6299296,
+ "parameters": {
+  "groups": 2000,
+  "windows": 2,
+  "ions": 131072,
+  "time": 200,
+  "frc": 100000,
+  "coarse": 1,
+  "x": [
+   5,
+   10,
+   20,
+   40
+  ],
+  "step": 0.00025,
+  "step2": 0.002,
+  "stripe_length": 40.0,
+  "seeds": 5
+ },
+ "units": "gyroradius, 1 / gyrofrequency",
+ "assumptions": [
+  "Ions only, one species of mass 2.5 u",
+  "Uniform magnetic field, no electric field, no turbulence",
+  "Collisions sped up: 5 to 40 radians of gyration per collision time, against tens of millions in a reactor",
+  "Constant Coulomb logarithm"
+ ],
+ "not_modelled": [
+  "electrons",
+  "turbulence",
+  "self-made fields",
+  "fusion"
+ ],
+ "convergence": {
+  "walk, half step": -0.0064813743515078626,
+  "walk, double ions": -0.001918798333274352,
+  "stripe, half step": 0.01476073796457511,
+  "stripe, double ions": -0.003530366453731393,
+  "stripe, double resolution": 0.006888201512704306
+ },
+ "tests": [
+  {
+   "id": "P1",
+   "name": "One ion circles correctly",
+   "ok": true,
+   "result": "orbit +0.031%, period +0.021%"
+  },
+  {
+   "id": "P2",
+   "name": "Energy and momentum are kept",
+   "ok": true,
+   "result": "energy error 4e-14, momentum error 0.07%, 4.0x smaller at half the step"
+  },
+  {
+   "id": "P3",
+   "name": "Heat leak matches theory",
+   "ok": true,
+   "result": "-4.9% at 5, -1.7% at 10, -0.8% at 20, -0.3% at 40"
+  },
+  {
+   "id": "P4",
+   "name": "A second method agrees",
+   "ok": true,
+   "result": "-2.7% from theory, give or take 1.4%"
+  },
+  {
+   "id": "P5",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "largest change 1.5%"
+  },
+  {
+   "id": "P6",
+   "name": "No leak with collisions off",
+   "ok": true,
+   "result": "0.00% and 0.00% of normal"
+  }
+ ],
+ "numbers": {
+  "theory": 1.0,
+  "method1": {
+   "5": [
+    0.9508625449324188,
+    0.008479368984854053
+   ],
+   "10": [
+    0.9831105283808507,
+    0.005811277149563051
+   ],
+   "20": [
+    0.9915563846566542,
+    0.002755700902344419
+   ],
+   "40": [
+    0.9970786997075916,
+    0.005423125707622829
+   ]
+  },
+  "method2": [
+   0.9732103872227507,
+   0.013899822666913376
+  ],
+  "convergence": {
+   "walk, half step": -0.0064813743515078626,
+   "walk, double ions": -0.001918798333274352,
+   "stripe, half step": 0.01476073796457511,
+   "stripe, double ions": -0.003530366453731393,
+   "stripe, double resolution": 0.006888201512704306
+  },
+  "control": {
+   "walk": 2.0250248930078813e-11,
+   "stripe": 3.9922380932370184e-07
+  }
+ },
+ "targets": {
+  "hold_time_s": 2.6,
+  "cylinder": 0.0002897085622314742,
+  "frc": 7.780203451857985e-05,
+  "N": 21.533943498412217,
+  "ion_classical": 0.000293028556412582,
+  "omega_tau": 43681749.50832334,
+  "unit": "m2/s"
+ },
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "time",
+    "unit": "1/gyrofrequency",
+    "offset": 0,
+    "count": 41
+   },
+   {
+    "name": "stripe height",
+    "unit": "of mean temperature",
+    "offset": 41,
+    "count": 41
+   }
+  ]
+ }
+}
