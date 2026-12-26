@@ -2,6 +2,33 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 26 December 2026: do electrons leak the heat anyway?
+**Stage 5, question A2. An estimate from published measurements, not a simulation. Result: electrons kill both designs at their present size, by the rule set beforehand. The range is very wide.**
+
+- **Method and marks:** in PREDICTIONS.md, pushed before the code. Not blind: a rough hand sum came first and pointed the same way.
+- **Code:** `web/src/research/electrons.ts`, checked in `web/test/electrons.test.ts`.
+- **Evidence level:** 0. It rests on stretching measurements far past where they were taken.
+
+How many times too short the electrons hold their heat (under 1 means long enough):
+
+| Way | The dream | Honest try |
+|---|---|---|
+| **M1** the measured trend | **7.1 times short** | **2.7 times short** |
+| **M2** a fixed multiple of the minimum | **11.5 times short** | **26 times short** |
+| S1 size only | 152,000 | 7,200 |
+| S2 20 times the minimum | 0.36, long enough | 0.81, just long enough |
+| S3 trend and field squared | 0.02, long enough | 0.04, long enough |
+| **Verdict by M1 and M2** | **Kills, as an estimate** | **Kills, as an estimate, M1 only just** |
+
+**What it means.** If electrons in our machine behave like those in C-2U, The dream cannot hold its heat. It would have to be 2.3 times wider by M1 or 2.8 by M2, a plasma 30 to 37 cm across instead of 13, at the same field, heat and density.
+
+**Reasons to doubt it, both ways.**
+- C-2U lost electron heat 640 times faster than the minimum by our sum. A published model fit said about 20 times. Much of C-2U's loss was probably out of the ends, which our sum blames on the core. If 20 is right, The dream passes.
+- C-2U ran at 0.1 T. We found no measurement of what a 5 T field does. If it helps as much as theory allows, electrons stop being the problem.
+- M1 stretches a trend 250 times past its hottest point.
+
+**Next.** The one number that decides this is how much of C-2U's electron loss was through the core and how much out of the ends. The wider version is worth testing as a new design, written down first.
+
 ## 26 December 2026: do big ion orbits average out turbulence? First run
 **Phase 4, question A1, on four GitHub computers. Result: failed, 5 of 8 checks. By the rules set beforehand, A1 has no answer yet.**
 
