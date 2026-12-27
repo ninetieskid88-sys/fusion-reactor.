@@ -33,5 +33,5 @@ def fake(k=.4, grow=1.0, books=1e-5, fade=.05, noise=.01):
 
 def test_marks():
     ok, v = fake(); assert all(ok.values()) and v == "kills", ok
-    assert fake(k=2.0)[1] == "partial" and fake(k=6.0)[1] == "supports"
+    assert fake(k=.8)[1] == "partial" and fake(k=2.0)[1] == "partial" and fake(k=6.0)[1] == "supports"
     for bad, kw in (("S1", dict(grow=1.02)), ("S2", dict(books=.01)), ("S3", dict(fade=.9))): ok, v = fake(**kw); assert not ok[bad] and v == "no answer yet"

@@ -209,3 +209,30 @@ Three others are shown for range and do not decide anything: **S1** radius squar
 **What this cannot show.** One wave at a time, in even plasma, with electrons as a massless fluid. It is not turbulence.
 
 **27 December 2026, progress on the proper simulation.** Steps 1 to 4 of 8 have passed. Step 5, turbulence the plasma makes itself, is being built. Its marks will be added here before it runs.
+
+**27 December 2026, step 5 of the proper simulation, before the run: turbulence the plasma makes itself (question A3).** WarpX follows every turn of every ion, which is too slow for this on free computers. So we wrote a small solver of the standard kind for this job (gyrokinetic: ions averaged round their orbits). It uses no random ions, so no random noise. Code: `experiment/swirls.py`. A steady temperature slope drives it, in a straight field with a slight tilt.
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **S1** | Four single waves, very small | Growth and pitch each within 1% of exact |
+| **S2** | Count the heat in and the friction out, in every run | Under 0.1% unaccounted for |
+| **S3** | Control: no temperature slope | Swirls fade below 0.3 of the start |
+| **S4** | Control: a machine so short that theory says no swirl can grow | Fade below 0.3 of the start |
+| **S5** | Compare the third and last quarters of each main run | Leak differs by under 25% |
+| **S6** | Half step, finer speeds, finer grid, bigger box | Leak within 25%, wavenumber within 10% |
+| **S7** | Three sets of random starts | Leak known to 10% |
+| **S8** | Half the friction, and three times the friction | Wavenumber within 20%. The leak is reported, not marked |
+
+*Then the answer.* We measure orbit size over wavelength, averaged over the swirls by strength. The lines come from our own turbulence result (A1, strength 1), where the leak was down 2 times at 0.114 and 10 times at 0.826. The **smallest and biggest** values from every settled run count, not just the main one, except the extra long machine, which is only reported.
+
+| Orbit / wavelength | Verdict |
+|---|---|
+| Every run above 0.826 | Supports: the swirls are small enough for big orbits to beat |
+| Anything else | Partial |
+| Every run below 0.114 | Kills: big orbits do not even halve the leak from swirls the plasma makes itself |
+
+If any of S1 to S8 fail, there is no answer yet.
+
+*Seen beforehand:* three trials to time 400. Values were 0.110, 0.082 and 0.096, so "supports" is very unlikely, and it is close to the line between "kills" and "partial". Three times the friction cut the leak about 3.5 times. That is why S8 is separate and why we will not quote one leak number. These rules were changed after seeing the trials and before the real run. Both controls faded in a smaller trial.
+
+**What this cannot show.** One kind of turbulence (driven by the ion temperature slope), in a simple straight slab. Electrons have no turbulence of their own. No curved field, no wobble of the field, no reactor shape. It assumes orbits much smaller than the temperature slope, which our small machine strains: its orbit is about 6 mm and its slope 22 to 66 mm.
