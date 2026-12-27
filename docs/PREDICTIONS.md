@@ -190,3 +190,20 @@ Three others are shown for range and do not decide anything: **S1** radius squar
 | 6 | The real field shape, held together by its own current | Ions only, fixed field |
 | 7 | Electrons, by a better estimate or as particles | First estimate only |
 | 8 | Matches real machines, N1 and N2 | Not started |
+
+**27 December 2026, step 4 of the proper simulation, before the run.** Step 3 passed, 5 of 5. Now the two things turbulence is made of: waves **across** the magnetic field, and an instability that **grows by itself**. Same free code, WarpX 26.12. Both have exact answers. Code: `experiment/across.py`.
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **G1** | A bump in density, across the field, at 0.5 and 1 radian per gyroradius. It rings at several known pitches at once | All pitches together within 1% of exact, each case |
+| **G2** | The same ringing | Under 8% of it is anything other than the exact waves |
+| **G3** | Ions 3 times hotter across the field than along it. This is unstable, and twists the field into a growing corkscrew | Growth rate and pitch each within 4% of exact |
+| **G4** | Control: evenly heated ions | The twist ends smaller than it started, where the unstable one grows over 4 times |
+| **G5** | Half the step, and a finer grid | Pitch moves under 1%, growth under 4% |
+| **G6** | Again with new random numbers | Pitch moves under 0.5%, growth under 3% |
+
+*Why growth gets 4%.* The wave has to be measured after it has settled but before it gets big enough to slow itself down, which leaves a short window.
+
+*Seen beforehand:* trials with 15 to 200 times fewer ions. Pitches 0.1 to 0.8% off. Growth within about 2% in the best trial and 40% off in the smallest, which was nearly all noise. A bigger starting twist grew 5 to 15% too slowly late on, as it began to limit itself, so we start it small. We expect a pass, with growth the most likely to miss.
+
+**What this cannot show.** One wave at a time, in even plasma, with electrons as a massless fluid. It is not turbulence.
