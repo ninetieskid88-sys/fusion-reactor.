@@ -236,3 +236,5 @@ If any of S1 to S8 fail, there is no answer yet.
 *Seen beforehand:* three trials to time 400. Values were 0.110, 0.082 and 0.096, so "supports" is very unlikely, and it is close to the line between "kills" and "partial". Three times the friction cut the leak about 3.5 times. That is why S8 is separate and why we will not quote one leak number. These rules were changed after seeing the trials and before the real run. Both controls faded in a smaller trial.
 
 **What this cannot show.** One kind of turbulence (driven by the ion temperature slope), in a simple straight slab. Electrons have no turbulence of their own. No curved field, no wobble of the field, no reactor shape. It assumes orbits much smaller than the temperature slope, which our small machine strains: its orbit is about 6 mm and its slope 22 to 66 mm.
+
+**27 December 2026, progress on the proper simulation.** Step 5 failed, 4 of 8 (S2, S5, S6 and S7). No answer yet on self-made swirls. Steps 1 to 4 stand. The cause is being tested before any re-test is declared.

@@ -2,6 +2,38 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 27 December 2026: how big are the swirls the plasma makes by itself?
+**Stage 6, step 5 of 8, on four GitHub computers. Result: FAILED, 4 of 8. No answer yet.**
+
+- **Prediction:** S1 to S8 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** our own solver, `experiment/swirls.py`, 161 computer-minutes. Saved in `runs/20261227-0745-github-swirls`.
+- **Evidence level:** 0. Nothing here can be relied on beyond the single-wave checks.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| S1 growth of single waves | 1% | Under 0.01% off | Pass |
+| S2 books balance | 0.1% | 4.3% out at worst, in the bigger box | **Fail** |
+| S3 no temperature slope | Below 0.3 | 0.13 | Pass |
+| S4 very short machine | Below 0.3 | 0.00 | Pass |
+| S5 settled | 25% | 49%, 38% and 2% | **Fail** |
+| S6 finer settings agree | 25% and 10% | Leak up to 226% different, wavenumber 22% | **Fail** |
+| S7 luck | 10% | 15% | **Fail** |
+| S8 friction and swirl size | 20% | At most 8.8% | Pass |
+
+**For the record, not an answer.** The swirls repeated every 8 to 12 orbit sizes.
+
+**What went wrong.** The leak kept climbing to the end instead of levelling off. On the finer grid it levelled off early, at less than half the value, and stayed there. The likely cause is our set-up: energy moves to the finest scales, and the smoothing there was about 20 times weaker than the growth of the waves, so it piled up. The strongest swirls then outran the time step, which broke the books. The trials before the run stopped at time 400, too early to see the climb. We mistook a slow climb for settling.
+
+**What happens next.** Trials with proper smoothing are running. If they settle, a re-test will be declared in PREDICTIONS.md with every mark unchanged.
+
+**Side result, theory only: is The dream too short for these swirls?** Exact single-wave theory says none can grow once (2 pi x slope length / wavelength along the field) passes a limit that depends on electron over ion temperature:
+
+| Electron / ion temperature | 0.33 | 0.5 | 1 | 2 |
+|---|---|---|---|---|
+| Limit | 0.089 | 0.122 | 0.192 | 0.273 |
+
+The dream assumes equal temperatures, so its limit is 0.192. It is 1.24 m long, with a slope between 22 and 66 mm. If one whole wave has to fit in the machine it sits at 0.11 to 0.33. If half a wave can fit, 0.06 to 0.17. So **it is mostly on the wrong side**, and safe only with the gentlest slope and whole waves. Cooler electrons move the limit in our favour. This uses a straight field, so the real shape could move it either way.
+
 ## 27 December 2026: do cross-field waves and a growing instability come out right?
 **Stage 6, step 4 of 8, on four GitHub computers. Result: passed, 6 of 6.**
 
