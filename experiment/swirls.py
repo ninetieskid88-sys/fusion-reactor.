@@ -41,12 +41,14 @@ class Slab:
 
     def phi(s, g): return (s.J * np.einsum("mv,mvxy->mxy", s.w, g)).sum(0) / s.den * s.keep
 
+    def smooth(s, H): m, v = H.shape[:2]; return (s.hop @ H.view(H.real.dtype).reshape(m, v, -1)).view(H.dtype).reshape(H.shape)  # neighbouring speeds share
+
     def rate(s, g):
         p = s.phi(g); Jp = s.J * p; H = g + Jp[:, None]; out = (-1j * s.kpar * s.v[None, :, None, None] - s.blur) * H + 1j * s.ky * s.drive * s.E[:, :, None, None] * Jp[:, None]
         if s.nl:
             F = lambda a: fft.irfft2(a, s.shape, norm="forward")
             out -= fft.rfft2(F(1j * s.kx * Jp)[:, None] * F(1j * s.ky * g) - F(1j * s.ky * Jp)[:, None] * F(1j * s.kx * g), norm="forward") * s.keep
-        return out + s.damp * np.einsum("uv,mvxy->muxy", s.hop, H) if s.damp else out
+        return out + s.damp * s.smooth(H) if s.damp else out
 
     def step(s):
         g, h = s.g, s.dt; a = s.rate(g); b = s.rate(g + h / 2 * a); c = s.rate(g + h / 2 * b); d = s.rate(g + h * c); s.g = g + h / 6 * (a + 2 * b + 2 * c + d); s.t += h
@@ -62,7 +64,7 @@ class Slab:
         p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0))).sum())
 
     def loss(s):
-        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * np.einsum("uv,mvxy->muxy", s.hop, H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum())
+        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum())
 
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
@@ -81,11 +83,12 @@ def jobs(size):
 
 
 def trials(size):
-    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result."""
-    base = dict(nm=6, nv=24, nx=64, ny=64, dt=.05, blur=.1, start=.05); fine = dict(nx=96, ny=96); big = dict(fine, box=(94.2, 94.2)); out = []
-    for tag, tilt, T, kw in (("finest", .11, 700, dict(nx=128, ny=128)), ("fine", .11, 1000, fine), ("fine", .08, 1000, fine), ("big", .11, 1000, big), ("big", .08, 1000, big), ("quarter step", .11, 600, dict(dt=.025)),
-        *(("base", t, 1500, {}) for t in (.05, .08, .11, .15)), ("strong", .11, 1500, dict(blur=.4)), ("strong", .08, 1500, dict(blur=.4)), ("less friction", .11, 1500, dict(damp=.005)), ("more friction", .11, 1500, dict(damp=.03)), ("less friction", .08, 1500, dict(damp=.005)), ("old step", .11, 1500, dict(dt=.1))):
-        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=1, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
+    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Second round: a finer grid throughout."""
+    base = dict(nm=6, nv=24, nx=128, ny=128, dt=.05, blur=.1, start=.05); out = []
+    for tag, tilt, T, kw in (("finer grid", .11, 1200, dict(nx=192, ny=192)), ("bigger box", .11, 1200, dict(nx=192, ny=192, box=(94.2, 94.2))), ("finer speeds", .11, 1200, dict(nm=10, nv=40)), ("half step", .11, 1200, dict(dt=.025)),
+        *(("base", t, 1200, {}) for t in (.05, .08, .11, .15)), ("less friction", .11, 1200, dict(damp=.005, blur=.05)), ("more friction", .11, 1200, dict(damp=.03, blur=.2)), ("bigger start", .11, 1200, dict(start=1.0)), ("bigger start", .08, 1200, dict(start=1.0)),
+        ("base", .065, 1200, {}), ("finer grid", .08, 1200, dict(nx=192, ny=192)), ("less friction", .08, 1200, dict(damp=.005, blur=.05)), ("bigger box", .08, 1200, dict(nx=192, ny=192, box=(94.2, 94.2)))):
+        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=7, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
     return out
 
 
