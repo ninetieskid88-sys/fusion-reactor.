@@ -1,0 +1,188 @@
+{
+ "id": "20261227-0745-github-swirls",
+ "date": "2026-12-27T07:45:06+00:00",
+ "where": "github",
+ "question": "A3",
+ "stage": 6,
+ "note": "Step 5 of 8: how big are the swirls the plasma makes by itself? Marks locked beforehand.",
+ "title": "How big are the swirls the plasma makes by itself?",
+ "evidence_level": 0,
+ "passed": false,
+ "suite": "swirls",
+ "size": "full",
+ "seed": 2013,
+ "git_commit": "7f54a097cba7d1c3bf32f309b55a39a74b547628",
+ "uncommitted": false,
+ "minutes": 161.1,
+ "ions": 0,
+ "parameters": {
+  "tilts": [
+   0.08,
+   0.11,
+   0.15
+  ],
+  "nm": 6,
+  "nv": 24,
+  "nx": 64,
+  "ny": 64,
+  "dt": 0.1
+ },
+ "units": "orbit size, slope length / thermal speed",
+ "assumptions": [
+  "Ions averaged round their orbits (gyrokinetic), which needs orbits much smaller than the temperature slope",
+  "Even density, a steady temperature slope, a straight tilted field",
+  "Electrons at one temperature, smoothed along the field, as hot as the ions"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "curved field lines",
+  "magnetic wobble",
+  "collisions between ions, beyond a little smoothing",
+  "edges",
+  "the reactor's shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "S1",
+   "name": "Swirls start growing at the exact rate",
+   "ok": true,
+   "result": "-0.0% at 0.3, -0.0% at 0.5, -0.0% at 0.7, -0.0% at 0.5"
+  },
+  {
+   "id": "S2",
+   "name": "The books balance",
+   "ok": false,
+   "result": "at worst 4.291% of the heat unaccounted for"
+  },
+  {
+   "id": "S3",
+   "name": "No temperature slope, no swirls",
+   "ok": true,
+   "result": "faded to 0.13 of the start"
+  },
+  {
+   "id": "S4",
+   "name": "A short enough machine has none either",
+   "ok": true,
+   "result": "faded to 0.00, where theory says none can grow"
+  },
+  {
+   "id": "S5",
+   "name": "The turbulence has settled",
+   "ok": false,
+   "result": "49%, 38%, 2% change late on"
+  },
+  {
+   "id": "S6",
+   "name": "Finer settings give the same answer",
+   "ok": false,
+   "result": "half step: leak -33.0%, wavenumber +6.1%, finer speeds: leak +0.6%, wavenumber +2.9%, finer grid: leak -59.7%, wavenumber -22.1%, bigger box: leak +226.0%, wavenumber -10.7%"
+  },
+  {
+   "id": "S7",
+   "name": "Luck is too small to matter",
+   "ok": false,
+   "result": "15.1% on the leak"
+  },
+  {
+   "id": "S8",
+   "name": "Friction does not decide how big the swirls are",
+   "ok": true,
+   "result": "less friction: wavenumber -7.0%, leak +184.2%, more friction: wavenumber -8.8%, leak -81.6%"
+  }
+ ],
+ "numbers": {
+  "verdict": "no answer yet",
+  "orbit_over_wavelength": {
+   "0.08": 0.12128566775230636,
+   "0.11": 0.10205500796447826,
+   "0.15": 0.08149244071492438
+  },
+  "leak": 0.4634378064423799,
+  "k": 0.6513349336882432,
+  "main": {
+   "0.08": {
+    "leak": 0.7175966270267964,
+    "k": 0.7620603255927563,
+    "flat": 0.21795582538470626,
+    "drift": 0.4900233863673226
+   },
+   "0.11": {
+    "leak": 0.6003274925053119,
+    "k": 0.6412305265665055,
+    "flat": 0.2520459100604057,
+    "drift": 0.38419663312201857
+   },
+   "0.15": {
+    "leak": 0.1197463259100914,
+    "k": 0.5120321061462164,
+    "flat": 0.5274046845734119,
+    "drift": 0.01740824793565298
+   }
+  },
+  "long": {
+   "leak": 0.3995812263339758,
+   "k": 1.0639412075281143,
+   "flat": 0.19823570530861617,
+   "drift": 0.04467092663184841
+  },
+  "fine": {
+   "half step": [
+    0.6698212427500091,
+    1.0608616373429889
+   ],
+   "finer speeds": [
+    1.0059295529559986,
+    1.0293590085769961
+   ],
+   "finer grid": [
+    0.40290264814210414,
+    0.778518233307921
+   ],
+   "bigger box": [
+    3.2597151228311976,
+    0.8933770960043182
+   ],
+   "less friction": [
+    2.841831762654986,
+    0.9299519059073873
+   ],
+   "more friction": [
+    0.18362537092703535,
+    0.9120761328928184
+   ]
+  },
+  "luck": 0.1513273216387532,
+  "books": 0.04290831517023284,
+  "fade": {
+   "no slope": 0.1316518038118476,
+   "short machine": 1.977095623917972e-06
+  },
+  "growth": {
+   "0.3 0.11": [
+    0.9999696015473956,
+    0.9999689080732495
+   ],
+   "0.5 0.11": [
+    0.9999954251411622,
+    0.999988115823921
+   ],
+   "0.7 0.11": [
+    0.9999977020452591,
+    0.9999907599315191
+   ],
+   "0.5 0.15": [
+    0.9999927670004649,
+    0.9999903524868691
+   ]
+  },
+  "finding": "No answer yet, because not every check passed. For the record: Left to itself, this plasma makes swirls that repeat every 8 to 12 orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below 1.2, and not even 2 times when it is above 9. The verdict on self-made swirls is: no answer yet. The heat leak depends on friction, so no single number is claimed for it. This is a simple straight slab without electrons of its own, not a reactor."
+ },
+ "finding": "No answer yet, because not every check passed. For the record: Left to itself, this plasma makes swirls that repeat every 8 to 12 orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below 1.2, and not even 2 times when it is above 9. The verdict on self-made swirls is: no answer yet. The heat leak depends on friction, so no single number is claimed for it. This is a simple straight slab without electrons of its own, not a reactor.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": []
+ }
+}
