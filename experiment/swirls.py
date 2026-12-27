@@ -6,6 +6,8 @@ and what is left is the tilt (angle x LT / orbit) and the electron over ion temp
 Every ion speed is on a grid, so there is no random noise. tag: physics, for orbits much smaller than LT.
 """
 import math
+import os
+import time
 import numpy as np
 from scipy import fft
 from scipy.optimize import newton
@@ -68,6 +70,7 @@ class Slab:
 
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
+LAST = time.time() + 60 * float(os.environ.get("TRIAL_MINUTES", "1e9"))
 MAIN, LONG = dict(nm=6, nv=24, nx=64, ny=64, dt=.1), 800.0
 FALLS2, FALLS10 = .114, .826  # orbit / wavelength at which our own A1 result (strength 1) has the leak down 2 times and 10 times
 
@@ -103,6 +106,7 @@ def do(j, seed, load=None, keep=None, wait=None):
     if old: s.g, s.t, books, into, q0, l0, W0, rows, first = old["g"], *(float(x) for x in old["sums"]), [list(map(float, x)) for x in old["rows"]], int(old["n"]) + 1
     for n in range(first, round(j["T"] / s.dt) + 1):
         if wait: wait()
+        if j.get("trial") and rows and time.time() > LAST: break  # a look-only run out of time hands over what it has. A marked run never does this
         s.step(); q, l = s.heat(), s.loss(); books += (s.drive * (q0 + q) - (l0 + l)) / 2 * s.dt; into += (abs(q0) + abs(q)) / 2 * s.dt; q0, l0 = q, l
         if n % every == 0: k, flat = s.size(); rows.append([s.t, q, k, flat, float(np.sqrt((s.two * np.abs(s.phi(s.g)) ** 2 * (s.ky > 0)).sum()))])
         if keep and n % every == 0: keep(dict(g=s.g, sums=[s.t, books, into, q0, l0, W0], rows=rows, n=n))

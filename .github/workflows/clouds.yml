@@ -66,7 +66,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mm" && curl -sSfL https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.0.5-0.tar.bz2 | tar xj -C "$RUNNER_TEMP/mm" bin/micromamba
           MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mm" "$RUNNER_TEMP/mm/bin/micromamba" create -y -q -n w -c conda-forge warpx=26.12
           echo "WARPX=$RUNNER_TEMP/mm/envs/w/bin" >> "$GITHUB_ENV"
-      - run: pip install numpy scipy && python -m experiment.real --suite ${{ inputs.tight }} --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
+      - env: { TRIAL_MINUTES: "325" }
+        run: pip install numpy scipy && python -m experiment.real --suite ${{ inputs.tight }} --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
       - uses: actions/upload-artifact@v4
         with: { name: "part-${{ matrix.part }}", path: parts, retention-days: 7 }
   mark:
