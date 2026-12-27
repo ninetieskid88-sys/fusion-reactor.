@@ -2,6 +2,14 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 27 December 2026: how much of C-2U's electron heat went out of the ends?
+**Reading, not a simulation. It weakens the electron verdict below, but does not overturn it.**
+
+- TAE measured the heat each escaping electron and ion pair carried out along the open field at the ends, as a multiple of the electron temperature. The ideal is 5 to 6. **C-2U was about 30. Its successor C-2W got 6 to 8.** Source: Gota et al. 2021, full text.
+- So C-2U lost electron heat out of its ends 4 to 5 times faster per particle than it needed to. Our A2 estimate blamed all of its loss on the core, so it was probably too harsh. **We still do not know the split**, because we found no published figure for how much of the total that was.
+- C-2W passed 500 eV, 4 times hotter than the data we used. Its authors say the old temperature trend is being reworked with better accounting. We have not found the new version.
+- **A2 stays as logged:** "kills, as an estimate", with this known lean. Changing it needs numbers, not hope.
+
 ## 26 December 2026: do big ion orbits average out turbulence? The re-test
 **Phase 4, question A1, second run, on four GitHub computers. Result: passed, 8 of 8 checks. A1: supported, for made-up waves.**
 

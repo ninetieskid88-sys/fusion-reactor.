@@ -163,3 +163,30 @@ Three others are shown for range and do not decide anything: **S1** radius squar
 **Not blind.** A rough hand sum before writing this put The dream about 7 times short by M1 and 13 by M2, so we expect "kills" for it. We also report how much bigger The dream would have to be for each way to work.
 
 **What this cannot show.** The measured time counts every way electrons lost heat in C-2U, including out of the ends, which may not carry over. Stretching a trend 250 times past its data is a guess, however it comes out.
+
+**27 December 2026, the first step towards self-made fields (stage 6), before the run.** Next the plasma has to make its own electric field, instead of us making one up. For that we use WarpX, a free research code, version 26.12, with ions as particles and electrons as a fluid. **First it has to match an exact answer in our hands.** A bump in density should ring like sound and fade, and for hot ions the whole curve is known exactly. Code: `experiment/fields.py`.
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **F1** | Electrons 3, 5 and 10 times hotter than the ions | Typical gap from the exact curve under 2% of the starting bump, each |
+| **F2** | Size of the ringing | Within 2% of exact, each |
+| **F3** | Control: cool electrons (0.3), where it should not ring | Typical gap under 2% |
+| **F4** | Half the step, a finer grid, double the ions | Typical change under 2% each |
+| **F5** | The same again with new random numbers | Luck under 1% |
+
+*Seen beforehand:* small trials with 40 to 400 times fewer ions, 2 to 17% off, and the gap halves with four times the ions. They found four mistakes of ours, all fixed before this was written: ions crossing more than one grid square a step, a field too strong for the grid, reading the field at too few points on the finer grid, and a bump too big for the simple theory (a second method, solving the same equations on a grid, gave the same 2.5% shift WarpX showed). We expect a pass, with about 1% luck.
+
+**What this cannot show.** Waves along the field only. No swirls, no turbulence, no electrons as particles.
+
+**What "a proper simulation" means here.** All of these, each with marks written first. Until then nothing is called a full simulation, and no net power figure from it counts.
+
+| Step | What it needs | Now |
+|---|---|---|
+| 1 | Ions bumping into each other | Done, 9 of 9 |
+| 2 | Ions in made-up turbulence | Done, 8 of 8 on the second run |
+| 3 | Plasma that makes its own field, waves along the field | This run |
+| 4 | The same for waves across the field, and growth of a known instability | Not started |
+| 5 | Self-made turbulence: how big are its swirls, and does it leak | Not started |
+| 6 | The real field shape, held together by its own current | Ions only, fixed field |
+| 7 | Electrons, by a better estimate or as particles | First estimate only |
+| 8 | Matches real machines, N1 and N2 | Not started |
