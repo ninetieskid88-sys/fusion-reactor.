@@ -1,0 +1,37 @@
+"""Step 5's solver against exact theory and its own energy books, and its marking on made-up results."""
+import math
+import numpy as np
+from scipy.integrate import quad
+from . import swirls as S, waves
+
+
+def test_exact_growth_against_adding_up_the_ions_directly():
+    from scipy.special import ive
+    k, tilt = .5, .11; w = S.growth(k, tilt, 1.0); b = k * k; G0, G1 = ive(0, b), ive(1, b)
+    f = lambda v: (w * G0 + k * (G0 * (v * v / 2 - 1.5) + G0 + b * (G1 - G0))) / (w - k * tilt * v) * math.exp(-v * v / 2) / math.sqrt(2 * math.pi)
+    whole = quad(lambda v: f(v).real, -9, 9, limit=400)[0] + 1j * quad(lambda v: f(v).imag, -9, 9, limit=400)[0]; assert abs(whole - 2) < 1e-6
+
+
+def test_books_balance_while_swirls_push_each_other():
+    r = S.do(dict(tag="main", tilt=.11, T=10.0, seed=1, kw=dict(S.MAIN, nx=24, ny=24, start=.3)), 1); assert r["books"] < 1e-3
+
+
+def test_marks_on_size_come_from_our_own_a1_result():
+    import json, pathlib
+    c = json.loads((pathlib.Path(__file__).parents[1] / "runs/20261226-2259-github-waves/manifest.json").read_text())["numbers"]["curves"]["1.0"]
+    x = sorted(float(q) for q in c if float(q) > 0); y = [c[str(q)][0] for q in x]; at = lambda v: math.exp(np.interp(-math.log(v), -np.log(y), np.log(x)))
+    assert abs(at(.5) - S.FALLS2) < .01 and abs(at(.1) - S.FALLS10) < .02
+
+
+def fake(k=.4, grow=1.0, books=1e-5, fade=.05, noise=.01):
+    rng, out = np.random.default_rng(1), []
+    for j in S.jobs("full"):
+        if j["tag"] == "growth": w = S.growth(j["k"], j["tilt"], 1.0); out.append(dict(j, growth=w.imag * grow, pitch=-w.real)); continue
+        n = round(j["T"] / 5); a = np.linspace(1, fade, n) if j["tag"] in ("no slope", "short machine") else np.ones(n); out.append(dict(j, books=books, rows=[[5 * (i + 1), 2 * (1 + noise * rng.normal()), k, .3, a[i]] for i in range(n)]))
+    t, num = S.judge(out); return {x["id"]: x["ok"] for x in t}, num["verdict"]
+
+
+def test_marks():
+    ok, v = fake(); assert all(ok.values()) and v == "kills", ok
+    assert fake(k=2.0)[1] == "partial" and fake(k=6.0)[1] == "supports"
+    for bad, kw in (("S1", dict(grow=1.02)), ("S2", dict(books=.01)), ("S3", dict(fade=.9))): ok, v = fake(**kw); assert not ok[bad] and v == "no answer yet"

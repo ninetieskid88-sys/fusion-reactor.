@@ -1,0 +1,118 @@
+"""Step 5: turbulence the plasma makes itself. A small gyrokinetic solver: ions averaged round their orbits, electrons smoothed along the field.
+
+A flat-density slab with a steady temperature slope (length LT) and a straight field, tilted a little so waves can run along it.
+Units: orbit size (thermal gyroradius) across, time LT / thermal speed, potential (T / e) x (orbit / LT). In these units the slope drops out,
+and what is left is the tilt (angle x LT / orbit) and the electron over ion temperature. Heat leak: orbit^2 x thermal speed / LT.
+Every ion speed is on a grid, so there is no random noise. tag: physics, for orbits much smaller than LT.
+"""
+import math
+import numpy as np
+from scipy import fft
+from scipy.optimize import newton
+from scipy.special import ive, j0, wofz
+
+
+def growth(k, tilt, te, start=(-.3 + .3j, -.1 + .1j, -.6 + .2j, -1 + .1j)):
+    """tag: physics. Exact pitch + i x growth of the fastest wave at wavenumber k straight across the slope. None if all fade."""
+    k, tilt = float(k), float(tilt); r = math.sqrt(2) * k * tilt; b = k * k; G0, G1 = ive(0, b), ive(1, b); Z = lambda z: 1j * math.sqrt(math.pi) * wofz(z); out = None
+    def D(w): z = w / r; I0 = -Z(z) / r; return 1 + 1 / te - (w * G0 * I0 + k * (G0 * -(z + z * z * Z(z)) / r + (b * (G1 - G0) - .5 * G0) * I0))
+    with np.errstate(all="ignore"):
+        for s in start:
+            try: w = complex(newton(D, s * 2 * k, maxiter=80))
+            except (RuntimeError, OverflowError, ZeroDivisionError): continue
+            if abs(D(w)) < 1e-8 and w.imag > 1e-6 and abs(w) < 4 * k and (out is None or w.imag > out.imag): out = w
+    return out
+
+
+class Slab:
+    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3):
+        s.kx = 2 * math.pi * np.fft.fftfreq(nx, box[0] / nx)[:, None]; s.ky = 2 * math.pi * np.arange(ny // 2 + 1)[None] / box[1]; s.shape = (nx, ny); s.dt, s.drive, s.te, s.tilt = dt, drive, te, tilt
+        s.keep = (np.abs(s.kx) < np.abs(s.kx).max() * 2 / 3) & (s.ky < s.ky.max() * 2 / 3); k2 = s.kx ** 2 + s.ky ** 2; s.v = ((np.arange(nv) + .5) / nv * 2 - 1) * 5.0; m, wm = np.polynomial.laguerre.laggauss(nm)
+        s.wv = np.exp(-s.v ** 2 / 2); s.wv /= s.wv.sum(); s.w = wm[:, None] * s.wv[None]; s.E = m[:, None] + s.v[None] ** 2 / 2 - 1.5  # w is the resting bell curve, so g below is the change over it
+        s.E = s.E - (s.w * s.E).sum(); s.J = j0(np.sqrt(2 * m)[:, None, None] * np.sqrt(k2)[None]); s.G0 = (wm[:, None, None] * s.J ** 2).sum(0)
+        s.den = 1 - s.G0 + (s.ky > 0) / te; s.den[0, 0] = 1; s.kpar = s.ky * tilt; s.k2 = k2; s.two = np.where(s.ky > 0, 2.0, 1.0); s.damp, s.blur = damp, blur * (k2 / k2[s.keep].max()) ** 2
+        r = np.random.default_rng(seed); s.g = np.zeros((nm, nv, nx, ny // 2 + 1), complex); s.g += start * (s.keep * np.exp(-k2) * np.exp(2j * math.pi * r.random(k2.shape)))[None, None]; s.g[..., 0] = 0  # no flat flows to begin with: the swirls have to make them
+        s.g = s.g.astype(np.complex64); s.t, s.nl = 0.0, True
+        a = s.wv; f = np.sqrt(a[1:] * a[:-1]) / (s.v[1] - s.v[0]) ** 2; s.hop = np.zeros((nv, nv))  # gentle smoothing in speed: keeps the number of ions, leaves the bell curve alone
+        for i in range(nv - 1): s.hop[i, i] -= f[i] / a[i]; s.hop[i, i + 1] += f[i] / a[i]; s.hop[i + 1, i + 1] -= f[i] / a[i + 1]; s.hop[i + 1, i] += f[i] / a[i + 1]
+
+        for n, q in list(vars(s).items()):
+            if isinstance(q, np.ndarray) and q.dtype == np.float64: setattr(s, n, q.astype(np.float32))
+
+    def phi(s, g): return (s.J * np.einsum("mv,mvxy->mxy", s.w, g)).sum(0) / s.den * s.keep
+
+    def rate(s, g):
+        p = s.phi(g); Jp = s.J * p; H = g + Jp[:, None]; out = (-1j * s.kpar * s.v[None, :, None, None] - s.blur) * H + 1j * s.ky * s.drive * s.E[:, :, None, None] * Jp[:, None]
+        if s.nl:
+            F = lambda a: fft.irfft2(a, s.shape, norm="forward")
+            out -= fft.rfft2(F(1j * s.kx * Jp)[:, None] * F(1j * s.ky * g) - F(1j * s.ky * Jp)[:, None] * F(1j * s.kx * g), norm="forward") * s.keep
+        return out + s.damp * np.einsum("uv,mvxy->muxy", s.hop, H) if s.damp else out
+
+    def step(s):
+        g, h = s.g, s.dt; a = s.rate(g); b = s.rate(g + h / 2 * a); c = s.rate(g + h / 2 * b); d = s.rate(g + h * c); s.g = g + h / 6 * (a + 2 * b + 2 * c + d); s.t += h
+
+    def heat(s): p = s.phi(s.g); return float((s.two * np.real(np.conj(1j * s.ky * s.J * p) * np.einsum("mv,mv,mvxy->mxy", s.w, s.E, s.g))).sum())
+
+    def size(s):
+        """Average wavenumber along the swirls' drift (weighted by how strong each is), and the share of the potential in flat sheared flows."""
+        P = s.two * np.abs(s.phi(s.g)) ** 2; q = P * (s.ky > 0); return float((q * s.ky).sum() / q.sum()), float(P[:, 0].sum() / P.sum())
+
+    def store(s):
+        """What the swirls themselves can never create or destroy: only the slope feeds it, and only friction eats it."""
+        p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0))).sum())
+
+    def loss(s):
+        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * np.einsum("uv,mvxy->muxy", s.hop, H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum())
+
+
+TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
+MAIN, LONG = dict(nm=6, nv=24, nx=64, ny=64, dt=.1), 800.0
+FALLS2, FALLS10 = .114, .826  # orbit / wavelength at which our own A1 result (strength 1) has the leak down 2 times and 10 times
+
+
+def jobs(size):
+    q = size == "quick"; out = []
+    def add(tag, tilt=.11, T=LONG, seed=1, **kw): out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=30.0 if q else T, seed=seed, kw={**MAIN, "start": .05, **kw}))
+    for k, tilt in GROWING: out.append(dict(kind="swirls", tag="growth", tilt=tilt, k=k, T=100.0 if q else 250.0, seed=1, kw={}))
+    for t in TILTS: add("main", t)
+    add("again", seed=2); add("again", seed=3); add("no slope", T=200.0, drive=0.0); add("short machine", tilt=1.0, T=200.0)
+    add("half step", dt=.05); add("finer speeds", nm=10, nv=40); add("finer grid", nx=96, ny=96); add("bigger box", nx=96, ny=96, box=(94.2, 94.2)); add("less friction", damp=.005, blur=.001); add("long machine", tilt=.05)
+    return [dict(j, i=i, ions=0) for i, j in enumerate(out)]
+
+
+def do(j, seed):
+    if j["tag"] == "growth":
+        s = Slab(tilt=j["tilt"], nx=4, ny=8, box=(2 * math.pi / j["k"],) * 2, nv=48, nm=12, damp=0, blur=0, dt=.1); s.nl = False; s.keep = s.keep & (s.kx == 0) & (s.ky > 0); s.g = s.g * s.keep; a = []
+        for _ in range(round(j["T"] / s.dt)): s.step(); a.append(complex(s.phi(s.g)[0, 1]))
+        n = len(a) // 5; w = np.log(np.array(a[-n:]) / np.array(a[-n - 1:-1])) / s.dt; return dict(growth=float(w.real.mean()), pitch=float(-w.imag.mean()))
+    s = Slab(tilt=j["tilt"], seed=seed * 100 + j["seed"], **j["kw"]); W0, books, into, q0, l0, rows = s.store(), 0.0, 0.0, s.heat(), s.loss(), []; every = round(5 / s.dt)
+    for n in range(1, round(j["T"] / s.dt) + 1):
+        s.step(); q, l = s.heat(), s.loss(); books += (s.drive * (q0 + q) - (l0 + l)) / 2 * s.dt; into += (abs(q0) + abs(q)) / 2 * s.dt; q0, l0 = q, l
+        if n % every == 0: k, flat = s.size(); rows.append([s.t, q, k, flat, float(np.sqrt((s.two * np.abs(s.phi(s.g)) ** 2 * (s.ky > 0)).sum()))])
+    assert np.isfinite(rows[-1]).all(); return dict(rows=rows, books=abs(s.store() - W0 - books) / into)
+
+
+def settled(r):
+    """Averages over the second half: heat leak, wavenumber of the swirls, share in flat flows, and how much the last quarter differs from the one before."""
+    a = np.array(r["rows"]); n = len(a); h = a[n // 2:]; x, y = a[n // 2:3 * n // 4, 1].mean(), a[3 * n // 4:, 1].mean()
+    return dict(leak=float(h[:, 1].mean()), k=float(h[:, 2].mean()), flat=float(h[:, 3].mean()), drift=float(abs(y - x) / h[:, 1].mean()))
+
+
+def judge(res):
+    grow = {(r["k"], r["tilt"]): (r["growth"] / growth(r["k"], r["tilt"], 1.0).imag, r["pitch"] / abs(growth(r["k"], r["tilt"], 1.0).real)) for r in res if r["tag"] == "growth"}; runs = [r for r in res if r["tag"] != "growth"]
+    R = {(r["tag"], r["tilt"], r["seed"]): r for r in runs}; main = {t: settled(R["main", t, 1]) for t in TILTS}; mid = [settled(R["main", .11, 1]), settled(R["again", .11, 2]), settled(R["again", .11, 3])]
+    leak, k = (float(np.mean([m[q] for m in mid])) for q in ("leak", "k")); luck = float(np.std([m["leak"] for m in mid], ddof=1) / math.sqrt(3) / leak); books = max(r["books"] for r in runs)
+    fade = {n: R[n, t, 1]["rows"][-1][4] / R[n, t, 1]["rows"][0][4] for n, t in (("no slope", .11), ("short machine", 1.0))}
+    fine = {n: (s := settled(R[n, .11, 1]), s["leak"] / leak, s["k"] / k)[1:] for n in ("half step", "finer speeds", "finer grid", "bigger box", "less friction")}; long = settled(R["long machine", .05, 1])
+    r = {t: m["k"] / (2 * math.pi) for t, m in main.items()}; small = min(r.values()); big = max(r.values()); verdict = "supports" if small > FALLS10 else "kills" if big < FALLS2 else "partial"; pc = lambda v: f"{100 * (v - 1):+.1f}%"
+    T = [("S1", "Swirls start growing at the exact rate", all(abs(q - 1) < .01 for g in grow.values() for q in g), ", ".join(f"{pc(a)} at {q[0]:g}" for q, (a, _) in grow.items())),
+        ("S2", "The books balance", books < 1e-3, f"at worst {100 * books:.3f}% of the heat unaccounted for"),
+        ("S3", "No temperature slope, no swirls", fade["no slope"] < .3, f"faded to {fade['no slope']:.2f} of the start"),
+        ("S4", "A short enough machine has none either", fade["short machine"] < .3, f"faded to {fade['short machine']:.2f}, where theory says none can grow"),
+        ("S5", "The turbulence has settled", all(m["drift"] < .25 for m in main.values()), ", ".join(f"{100 * m['drift']:.0f}%" for m in main.values()) + " change late on"),
+        ("S6", "Finer settings give the same answer", all(abs(a - 1) < .25 and abs(b - 1) < .10 for a, b in fine.values()), ", ".join(f"{n}: leak {pc(a)}, size {pc(b)}" for n, (a, b) in fine.items())),
+        ("S7", "Luck is too small to matter", luck < .10, f"{100 * luck:.1f}% on the leak")]
+    if not all(ok for _, _, ok, _ in T): verdict = "no answer yet"
+    finding = f"Left to itself, this plasma makes swirls about {1 / big:.0f} to {1 / small:.0f} times bigger than an ion's orbit. Big orbits only help against swirls smaller than about the orbit, so for this kind of turbulence the verdict is: {verdict}. The heat leak is {leak:.2g} in the usual turbulence units. This is a simple straight slab without electrons of its own, not a reactor."
+    if verdict == "no answer yet": finding = "No answer yet, because not every check passed. For the record: " + finding
+    return [dict(id=i, name=n, ok=bool(ok), result=x) for i, n, ok, x in T], dict(verdict=verdict, orbit_over_wavelength={str(t): v for t, v in r.items()}, leak=leak, k=k, main={str(t): m for t, m in main.items()}, long=long, fine=fine, luck=luck, books=books, fade=fade, growth={f"{a:g} {b:g}": v for (a, b), v in grow.items()}, finding=finding)
