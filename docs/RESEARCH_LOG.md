@@ -2,6 +2,24 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 27 December 2026: do cross-field waves and a growing instability come out right?
+**Stage 6, step 4 of 8, on four GitHub computers. Result: passed, 6 of 6.**
+
+- **Prediction:** G1 to G6 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** WarpX 26.12, 63 million simulated ions, 251 computer-minutes. Saved in `runs/20261227-0514-github-across`.
+- **Evidence level:** 1, reproduces known physics.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| G1 pitch of cross-field waves | 1% | 0.12% and 0.15% low | Pass |
+| G2 anything unexplained | 8% | 4.2% and 5.6% | Pass |
+| G3 growth rate and pitch of the instability | 4% each | 1.7% slow, 2.0% high | Pass |
+| G4 control | Must shrink | Ends at 0.60 of its start, against 17.6 times bigger | Pass |
+| G5 finer settings | 1% and 4% | At most 0.05% and 0.24% | Pass |
+| G6 luck | 0.5% and 3% | 0.05% and 0.30% | Pass |
+
+**Weak spot.** The growth rate is 1.7% slow and the pitch 2% high, and neither is luck, the grid or the step. We have not pinned it down. The likely cause is that other, fading waves are still mixed in when the measuring starts.
+
 ## 27 December 2026: can we trust the code that lets the plasma make its own fields?
 **Stage 6, first step, on four GitHub computers. Result: passed, 5 of 5. One case only just.**
 

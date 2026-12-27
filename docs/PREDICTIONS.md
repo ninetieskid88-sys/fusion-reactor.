@@ -207,3 +207,5 @@ Three others are shown for range and do not decide anything: **S1** radius squar
 *Seen beforehand:* trials with 15 to 200 times fewer ions. Pitches 0.1 to 0.8% off. Growth within about 2% in the best trial and 40% off in the smallest, which was nearly all noise. A bigger starting twist grew 5 to 15% too slowly late on, as it began to limit itself, so we start it small. We expect a pass, with growth the most likely to miss.
 
 **What this cannot show.** One wave at a time, in even plasma, with electrons as a massless fluid. It is not turbulence.
+
+**27 December 2026, progress on the proper simulation.** Steps 1 to 4 of 8 have passed. Step 5, turbulence the plasma makes itself, is being built. Its marks will be added here before it runs.

@@ -1,0 +1,116 @@
+{
+ "id": "20261227-0514-github-across",
+ "date": "2026-12-27T05:14:32+00:00",
+ "where": "github",
+ "question": "A3, second step",
+ "stage": 6,
+ "note": "Step 4 of 8: waves across the field, and an instability that grows by itself. Marks locked beforehand.",
+ "title": "Do cross-field waves and a growing instability come out right?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "across",
+ "size": "full",
+ "seed": 2012,
+ "git_commit": "2f8d2851195cd044b0d1ea2c48379f89b0257729",
+ "uncommitted": false,
+ "minutes": 250.6,
+ "ions": 63487488,
+ "parameters": {
+  "code": "WarpX 26.12, hybrid solver",
+  "bump": 0.05,
+  "seed_twist": 0.005,
+  "hot": 3.0,
+  "beta": 1.0
+ },
+ "units": "1 / gyrofrequency, gyroradius",
+ "assumptions": [
+  "Electrons are a massless fluid at one fixed temperature",
+  "Uniform plasma and field",
+  "One wavelength at a time",
+  "No resistance"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "turbulence",
+  "collisions",
+  "the reactor's shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "G1",
+   "name": "Waves across the field have the right pitch",
+   "ok": true,
+   "result": "-0.12% at 0.5, -0.15% at 1"
+  },
+  {
+   "id": "G2",
+   "name": "Nothing in the ringing that should not be there",
+   "ok": true,
+   "result": "4.2% unexplained at 0.5, 5.6% unexplained at 1"
+  },
+  {
+   "id": "G3",
+   "name": "The instability grows at the right rate",
+   "ok": true,
+   "result": "growth -1.68%, pitch +1.95%"
+  },
+  {
+   "id": "G4",
+   "name": "Control: evenly heated ions do not grow it",
+   "ok": true,
+   "result": "0.60 of its starting size, against 17.6 times bigger"
+  },
+  {
+   "id": "G5",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "half step: pitch -0.03%, growth -0.24%, finer grid: pitch +0.05%, growth +0.16%"
+  },
+  {
+   "id": "G6",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "pitch -0.05%, growth +0.30%"
+  }
+ ],
+ "numbers": {
+  "ring": {
+   "0.5": [
+    0.99875,
+    0.041906728552542453
+   ],
+   "1.0": [
+    0.9984999999999999,
+    0.05645992291611759
+   ]
+  },
+  "growth": [
+   0.9832030204766126,
+   1.0195318413254184,
+   17.593120805738433
+  ],
+  "control": 0.5994519799212169,
+  "move": {
+   "again": [
+    0.9994993742177721,
+    1.002978234679481
+   ],
+   "half step": [
+    0.999749687108886,
+    0.9976448064050315
+   ],
+   "finer grid": [
+    1.0005006257822278,
+    1.0016149485780423
+   ]
+  },
+  "finding": "Two things turbulence is made of now come out right when the plasma makes its own fields: waves across the magnetic field, and an instability that grows by itself. These are single waves with known answers. It is not turbulence yet, and electrons are still a simple fluid."
+ },
+ "finding": "Two things turbulence is made of now come out right when the plasma makes its own fields: waves across the magnetic field, and an instability that grows by itself. These are single waves with known answers. It is not turbulence yet, and electrons are still a simple fluid.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": []
+ }
+}
