@@ -5,7 +5,7 @@
     add --size quick for a smoke test, which can never count as a result
 """
 import argparse, ctypes, datetime, json, math, os, pathlib, subprocess, sys, time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import numpy as np
 from . import across, exact, fields, swirls, waves
 from .run import machine, save, targets
@@ -119,7 +119,10 @@ def judge(res):
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(method1={str(int(x)): v for x, v in base.items()}, half_step=half, double_group=double, method2={"28.3": s1, "40": s2, "long": two}, control=control, exact={str(int(x)): exact.chi(x) for x in X}, one_ion=one["orbit"], kept=next(r for r in res if r["kind"] == "frc")["inside"][-1])
 
 
-SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"))
+def swirl(j, base): return {**j, **swirls.do(j, base)}
+
+
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"), trials=(swirls.trials, None, "Look-only runs, never marked"))
 
 
 def main():
@@ -131,7 +134,10 @@ def main():
         lib, t0 = library(), time.time(); mine = [j for j in make(a.size) if j["i"] % a.parts == a.part]
         solo = [j for j in mine if j["kind"] not in ("walk", "stripe", "waves", "fields", "across", "swirls")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
         res = [do(lib, j, a.seed) for j in solo]
-        with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
+        if a.suite in ("swirls", "trials"):  # all Python, so threads would queue behind each other
+            with ProcessPoolExecutor(a.cores) as ex: res += ex.map(swirl, sorted(rest, key=lambda j: -j["T"] * j["kw"].get("nx", 4) ** 2 / j["kw"].get("dt", .1)), [a.seed] * len(rest))
+        else:
+          with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
         out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); (out / f"part-{a.part}-of-{a.parts}.json").write_text(json.dumps(dict(stamp, minutes=(time.time() - t0) / 60, results=res))); return
     parts = [json.loads(f.read_text()) for f in sorted(pathlib.Path(a.judge).rglob("part-*.json"))]; make, mark, title = SUITES[parts[0].get("suite", "tight")]; res = sorted((r for q in parts for r in q["results"]), key=lambda r: r["i"]); first = parts[0]
     assert [r["i"] for r in res] == [j["i"] for j in make(first["size"])], "some parts are missing"
@@ -153,7 +159,8 @@ def main():
     if first.get("suite") == "fields":
         man.update(question="A3, first step", stage=6, finding=numbers["finding"], units="1 / (wavenumber x thermal speed), start of the bump", parameters=dict(code="WarpX 26.12, hybrid solver", ratios=fields.RATIOS, bump=fields.BUMP), not_modelled=["electrons as particles", "turbulence", "collisions", "the reactor's shape", "fusion"],
             assumptions=["Electrons are a fluid at one fixed temperature", "Uniform plasma and field, waves along the field", "No resistance"]); man.pop("targets")
-    st = next((r for r in res if r["kind"] == "stripe"), None); save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])] if st else [])
+    st = next((r for r in res if r["kind"] == "stripe"), None); past = [(f"{what}, {r['tag']}, tilt {r['tilt']:g}, start {r['seed']}", unit, [q[c] for q in r["rows"]]) for r in res if "rows" in r for what, unit, c in (("heat leak", "orbit^2 x thermal speed / slope length", 1), ("wavenumber", "1 / orbit", 2))]
+    save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])] if st else past)
     print(json.dumps(dict(tests=tests, numbers=numbers), indent=1)); sys.exit(0 if ok or quick else 3)
 
 

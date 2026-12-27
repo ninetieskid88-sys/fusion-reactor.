@@ -80,6 +80,15 @@ def jobs(size):
     return [dict(j, i=i, ions=0) for i, j in enumerate(out)]
 
 
+def trials(size):
+    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result."""
+    base = dict(nm=6, nv=24, nx=64, ny=64, dt=.05, blur=.1, start=.05); fine = dict(nx=96, ny=96); big = dict(fine, box=(94.2, 94.2)); out = []
+    for tag, tilt, T, kw in (("finest", .11, 700, dict(nx=128, ny=128)), ("fine", .11, 1000, fine), ("fine", .08, 1000, fine), ("big", .11, 1000, big), ("big", .08, 1000, big), ("quarter step", .11, 600, dict(dt=.025)),
+        *(("base", t, 1500, {}) for t in (.05, .08, .11, .15)), ("strong", .11, 1500, dict(blur=.4)), ("strong", .08, 1500, dict(blur=.4)), ("less friction", .11, 1500, dict(damp=.005)), ("more friction", .11, 1500, dict(damp=.03)), ("less friction", .08, 1500, dict(damp=.005)), ("old step", .11, 1500, dict(dt=.1))):
+        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=1, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
+    return out
+
+
 def do(j, seed):
     if j["tag"] == "growth":
         s = Slab(tilt=j["tilt"], nx=4, ny=8, box=(2 * math.pi / j["k"],) * 2, nv=48, nm=12, damp=0, blur=0, dt=.1); s.nl = False; s.keep = s.keep & (s.kx == 0) & (s.ky > 0); s.g = s.g * s.keep; a = []
@@ -89,7 +98,7 @@ def do(j, seed):
     for n in range(1, round(j["T"] / s.dt) + 1):
         s.step(); q, l = s.heat(), s.loss(); books += (s.drive * (q0 + q) - (l0 + l)) / 2 * s.dt; into += (abs(q0) + abs(q)) / 2 * s.dt; q0, l0 = q, l
         if n % every == 0: k, flat = s.size(); rows.append([s.t, q, k, flat, float(np.sqrt((s.two * np.abs(s.phi(s.g)) ** 2 * (s.ky > 0)).sum()))])
-    assert np.isfinite(rows[-1]).all(); return dict(rows=rows, books=abs(s.store() - W0 - books) / into)
+    assert j.get("trial") or np.isfinite(rows[-1]).all(); return dict(rows=rows, books=abs(s.store() - W0 - books) / into)
 
 
 def settled(r):

@@ -238,3 +238,5 @@ If any of S1 to S8 fail, there is no answer yet.
 **What this cannot show.** One kind of turbulence (driven by the ion temperature slope), in a simple straight slab. Electrons have no turbulence of their own. No curved field, no wobble of the field, no reactor shape. It assumes orbits much smaller than the temperature slope, which our small machine strains: its orbit is about 6 mm and its slope 22 to 66 mm.
 
 **27 December 2026, progress on the proper simulation.** Step 5 failed, 4 of 8 (S2, S5, S6 and S7). No answer yet on self-made swirls. Steps 1 to 4 stand. The cause is being tested before any re-test is declared.
+
+**27 December 2026, look-only trials for step 5.** Sixteen longer runs with stronger smoothing and half the time step, to find settings where the leak levels off (`trials` in `experiment/swirls.py`). They are for choosing settings only. They are not marked, and none of them counts as a result. If good settings turn up, a re-test is declared here first, with every mark S1 to S8 and the answer rule unchanged.
