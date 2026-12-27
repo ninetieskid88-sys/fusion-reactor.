@@ -38,6 +38,8 @@ class Slab:
         a = s.wv; f = np.sqrt(a[1:] * a[:-1]) / (s.v[1] - s.v[0]) ** 2; s.hop = np.zeros((nv, nv))  # gentle smoothing in speed: keeps the number of ions, leaves the bell curve alone
         for i in range(nv - 1): s.hop[i, i] -= f[i] / a[i]; s.hop[i, i + 1] += f[i] / a[i]; s.hop[i + 1, i + 1] -= f[i] / a[i + 1]; s.hop[i + 1, i] += f[i] / a[i + 1]
 
+        n = int(s.keep.any(0).sum())  # the finest third of the waves is always zero, so it is not carried
+        for a in ("ky", "keep", "J", "G0", "den", "kpar", "k2", "two", "blur", "g"): setattr(s, a, getattr(s, a)[..., :n].copy())
         for n, q in list(vars(s).items()):
             if isinstance(q, np.ndarray) and q.dtype == np.float64: setattr(s, n, q.astype(np.float32))
 
@@ -46,14 +48,24 @@ class Slab:
     def smooth(s, H): m, v = H.shape[:2]; return (s.hop @ H.view(H.real.dtype).reshape(m, v, -1)).view(H.dtype).reshape(H.shape)  # neighbouring speeds share
 
     def rate(s, g):
-        p = s.phi(g); Jp = s.J * p; H = g + Jp[:, None]; out = (-1j * s.kpar * s.v[None, :, None, None] - s.blur) * H + 1j * s.ky * s.drive * s.E[:, :, None, None] * Jp[:, None]
-        if s.nl:
-            F = lambda a: fft.irfft2(a, s.shape, norm="forward")
-            out -= fft.rfft2(F(1j * s.kx * Jp)[:, None] * F(1j * s.ky * g) - F(1j * s.ky * Jp)[:, None] * F(1j * s.kx * g), norm="forward") * s.keep
-        return out + s.damp * s.smooth(H) if s.damp else out
+        p = s.phi(g); out = np.empty_like(g); iky, ikx, n = 1j * s.ky, 1j * s.kx, s.ky.shape[1]
+        def F(a): return fft.irfft(fft.ifft(a, axis=-2, norm="forward"), s.shape[1], norm="forward")
+        for m in range(len(g)):  # one orbit size at a time, so the work fits in the processor's fast memory
+            Jp = s.J[m] * p; H = g[m] + Jp; o = (-1j * s.kpar * s.v[:, None, None] - s.blur) * H; o += iky * s.drive * s.E[m, :, None, None] * Jp
+            if s.damp: o += s.damp * s.smooth(H[None])[0]
+            if s.nl:
+                a, b = F(ikx * Jp), F(iky * Jp)
+                for v in range(0, len(H), 4):
+                    q = g[m, v:v + 4]; w = a * F(iky * q); w -= b * F(ikx * q); o[v:v + 4] -= fft.fft(fft.rfft(w, norm="forward")[..., :n], axis=-2, norm="forward", overwrite_x=True) * s.keep
+            out[m] = o
+        return out
 
     def step(s):
-        g, h = s.g, s.dt; a = s.rate(g); b = s.rate(g + h / 2 * a); c = s.rate(g + h / 2 * b); d = s.rate(g + h * c); s.g = g + h / 6 * (a + 2 * b + 2 * c + d); s.t += h
+        """Fourth-order Runge-Kutta, adding up as it goes to use less memory."""
+        g, h = s.g, s.dt; a = s.rate(g); new = g + h / 6 * a
+        a *= h / 2; a += g; a = s.rate(a); new += h / 3 * a
+        a *= h / 2; a += g; a = s.rate(a); new += h / 3 * a
+        a *= h; a += g; new += h / 6 * s.rate(a); s.g = new; s.t += h
 
     def heat(s): p = s.phi(s.g); return float((s.two * np.real(np.conj(1j * s.ky * s.J * p) * np.einsum("mv,mv,mvxy->mxy", s.w, s.E, s.g))).sum())
 
