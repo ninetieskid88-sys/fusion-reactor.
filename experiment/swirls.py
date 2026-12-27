@@ -89,15 +89,20 @@ def trials(size):
     return out
 
 
-def do(j, seed):
+def do(j, seed, load=None, keep=None, wait=None):
+    """load() gives back a half-done run or None, keep(state) saves one, wait() can hold the run up between steps. The PC runner uses them; none changes the answer."""
     if j["tag"] == "growth":
         s = Slab(tilt=j["tilt"], nx=4, ny=8, box=(2 * math.pi / j["k"],) * 2, nv=48, nm=12, damp=0, blur=0, dt=.1); s.nl = False; s.keep = s.keep & (s.kx == 0) & (s.ky > 0); s.g = s.g * s.keep; a = []
         for _ in range(round(j["T"] / s.dt)): s.step(); a.append(complex(s.phi(s.g)[0, 1]))
         n = len(a) // 5; w = np.log(np.array(a[-n:]) / np.array(a[-n - 1:-1])) / s.dt; return dict(growth=float(w.real.mean()), pitch=float(-w.imag.mean()))
     s = Slab(tilt=j["tilt"], seed=seed * 100 + j["seed"], **j["kw"]); W0, books, into, q0, l0, rows = s.store(), 0.0, 0.0, s.heat(), s.loss(), []; every = round(5 / s.dt)
-    for n in range(1, round(j["T"] / s.dt) + 1):
+    old = load() if load else None; first = 1
+    if old: s.g, s.t, books, into, q0, l0, W0, rows, first = old["g"], *(float(x) for x in old["sums"]), [list(map(float, x)) for x in old["rows"]], int(old["n"]) + 1
+    for n in range(first, round(j["T"] / s.dt) + 1):
+        if wait: wait()
         s.step(); q, l = s.heat(), s.loss(); books += (s.drive * (q0 + q) - (l0 + l)) / 2 * s.dt; into += (abs(q0) + abs(q)) / 2 * s.dt; q0, l0 = q, l
         if n % every == 0: k, flat = s.size(); rows.append([s.t, q, k, flat, float(np.sqrt((s.two * np.abs(s.phi(s.g)) ** 2 * (s.ky > 0)).sum()))])
+        if keep and n % every == 0: keep(dict(g=s.g, sums=[s.t, books, into, q0, l0, W0], rows=rows, n=n))
     assert j.get("trial") or np.isfinite(rows[-1]).all(); return dict(rows=rows, books=abs(s.store() - W0 - books) / into)
 
 

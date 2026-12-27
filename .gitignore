@@ -2,3 +2,6 @@ __pycache__/
 .pytest_cache/
 runs/.parts/
 model/ions.so
+pc/results/
+pc/saved/
+pc/python/
