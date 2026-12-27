@@ -1,0 +1,105 @@
+{
+ "id": "20261227-0157-github-fields",
+ "date": "2026-12-27T01:57:16+00:00",
+ "where": "github",
+ "question": "A3, first step",
+ "stage": 6,
+ "note": "First check of WarpX, the code that lets the plasma make its own fields. Marks locked beforehand.",
+ "title": "Can we trust the code that lets the plasma make its own fields?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "fields",
+ "size": "full",
+ "seed": 2011,
+ "git_commit": "39bc18cc710ce0ffa455729ac41f701d26c5eeff",
+ "uncommitted": false,
+ "minutes": 257.9,
+ "ions": 117964288,
+ "parameters": {
+  "code": "WarpX 26.12, hybrid solver",
+  "ratios": [
+   3.0,
+   5.0,
+   10.0
+  ],
+  "bump": 0.02
+ },
+ "units": "1 / (wavenumber x thermal speed), start of the bump",
+ "assumptions": [
+  "Electrons are a fluid at one fixed temperature",
+  "Uniform plasma and field, waves along the field",
+  "No resistance"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "turbulence",
+  "collisions",
+  "the reactor's shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "F1",
+   "name": "The ringing follows exact theory",
+   "ok": true,
+   "result": "0.42% off with electrons 3 times hotter, 0.73% off with electrons 5 times hotter, 1.99% off with electrons 10 times hotter"
+  },
+  {
+   "id": "F2",
+   "name": "It is the right size",
+   "ok": true,
+   "result": "-0.11%, -0.49%, -1.16%"
+  },
+  {
+   "id": "F3",
+   "name": "Control: cool electrons, so it should not ring",
+   "ok": true,
+   "result": "0.18% off"
+  },
+  {
+   "id": "F4",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "0.17% half step, 0.79% finer grid, 0.22% double ions"
+  },
+  {
+   "id": "F5",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "0.19%"
+  }
+ ],
+ "numbers": {
+  "ring": {
+   "3.0": [
+    0.004225877123651102,
+    -0.001135065526027934
+   ],
+   "5.0": [
+    0.007260038137550548,
+    -0.004868423618160089
+   ],
+   "10.0": [
+    0.01992900602928568,
+    -0.011645952064176734
+   ]
+  },
+  "cold": [
+   0.0017660187828958827,
+   -0.004190981594688781
+  ],
+  "fine": {
+   "half step": 0.0017355407282360026,
+   "finer grid": 0.007949875570893512,
+   "double ions": 0.0021620928272140724
+  },
+  "luck": 0.0018543401709067776,
+  "finding": "The plasma now makes its own electric field, and it can be checked: a bump in density has to ring and fade exactly as theory says. This tests waves along the field only, with electrons treated as a simple fluid. It says nothing about turbulence yet."
+ },
+ "finding": "The plasma now makes its own electric field, and it can be checked: a bump in density has to ring and fade exactly as theory says. This tests waves along the field only, with electrons treated as a simple fluid. It says nothing about turbulence yet.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": []
+ }
+}

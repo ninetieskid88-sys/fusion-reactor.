@@ -2,6 +2,25 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 27 December 2026: can we trust the code that lets the plasma make its own fields?
+**Stage 6, first step, on four GitHub computers. Result: passed, 5 of 5. One case only just.**
+
+- **Prediction:** F1 to F5 in PREDICTIONS.md, locked and pushed before the run.
+- **Settings:** WarpX 26.12, 118 million simulated ions, 258 computer-minutes. Saved in `runs/20261227-0157-github-fields`.
+- **Evidence level:** 1, reproduces known physics.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| F1 the ringing follows exact theory | 2% | 0.42%, 0.73% and **1.99%** off, with electrons 3, 5 and 10 times hotter | Pass, the last by a hair |
+| F2 the right size | 2% | 0.11%, 0.49% and 1.16% low | Pass |
+| F3 control, should not ring | 2% | 0.18% off | Pass |
+| F4 finer settings | 2% | Moves 0.17%, 0.79% and 0.22% | Pass |
+| F5 luck | 1% | 0.19% | Pass |
+
+**About the 1.99%.** It is not luck, which is ten times smaller. On the finer grid the same case is 1.28% off, so most of it is the grid being too coarse. Another 0.4% is the bump not being infinitely small, measured beforehand. Runs with hot electrons should use the finer grid.
+
+**What it means.** Step 3 of 8 is done: the plasma makes its own electric field, and the answer is right. Waves along the field only. No turbulence yet.
+
 ## 27 December 2026: how much of C-2U's electron heat went out of the ends?
 **Reading, not a simulation. It weakens the electron verdict below, but does not overturn it.**
 
