@@ -98,12 +98,12 @@ def jobs(size):
 
 
 def trials(size):
-    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Second round: a finer grid throughout."""
-    base = dict(nm=6, nv=24, nx=128, ny=128, dt=.05, blur=.1, start=.05); out = []
-    for tag, tilt, T, kw in (("finer grid", .11, 1200, dict(nx=192, ny=192)), ("bigger box", .11, 1200, dict(nx=192, ny=192, box=(94.2, 94.2))), ("finer speeds", .11, 1200, dict(nm=10, nv=40)), ("half step", .11, 1200, dict(dt=.025)),
-        *(("base", t, 1200, {}) for t in (.05, .08, .11, .15)), ("less friction", .11, 1200, dict(damp=.005, blur=.05)), ("more friction", .11, 1200, dict(damp=.03, blur=.2)), ("bigger start", .11, 1200, dict(start=1.0)), ("bigger start", .08, 1200, dict(start=1.0)),
-        ("base", .065, 1200, {}), ("finer grid", .08, 1200, dict(nx=192, ny=192)), ("less friction", .08, 1200, dict(damp=.005, blur=.05)), ("bigger box", .08, 1200, dict(nx=192, ny=192, box=(94.2, 94.2)))):
-        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=7, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
+    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Third round: does the box or a strong start matter?"""
+    mid, big = dict(nx=192, ny=192, box=(94.2, 94.2)), dict(nx=256, ny=256, box=(125.6, 125.6)); base = dict(nm=6, nv=24, dt=.05, blur=.1, start=.05); out = []
+    for tag, tilt, T, kw in (("box 126", .11, 1000, big), ("box 126", .08, 1000, big), ("finer grid", .11, 1000, dict(mid, nx=256, ny=256)), ("half step", .11, 800, dict(mid, dt=.025)), ("finer speeds", .11, 700, dict(mid, nm=10, nv=40)),
+        *(("box 94", t, 1000, mid) for t in (.08, .11, .15)), ("strong start", .11, 1000, dict(nx=128, ny=128, start=.4, dt=.025)), ("strong start", .08, 1000, dict(nx=128, ny=128, start=.4, dt=.025)),
+        ("box 63", .11, 1200, dict(nx=128, ny=128)), ("box 63", .08, 1200, dict(nx=128, ny=128)), ("less friction", .11, 1000, dict(mid, damp=.005, blur=.05)), ("more friction", .11, 1000, dict(mid, damp=.03, blur=.2)), ("box 94", .05, 1000, mid), ("strong start", .15, 1000, dict(nx=128, ny=128, start=.4, dt=.025))):
+        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=8, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
     return out
 
 

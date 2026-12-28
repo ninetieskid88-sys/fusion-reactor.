@@ -4,6 +4,8 @@
     python -m experiment.real --judge parts --where github --out runs     put the parts together and mark them
     add --size quick for a smoke test, which can never count as a result
 """
+import os
+for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"): os.environ.setdefault(_k, "1")  # must come before numpy: the jobs already fill every core, and extra threads made the swirl runs ten times slower
 import argparse, ctypes, datetime, json, math, os, pathlib, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import numpy as np
