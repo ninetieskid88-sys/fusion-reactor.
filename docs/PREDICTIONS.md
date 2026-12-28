@@ -244,3 +244,20 @@ If any of S1 to S8 fail, there is no answer yet.
 **27 December 2026, second round of look-only trials for step 5.** The first round showed why the leak ran away. Swirls make flat flows that hold them in check, and our grid smoothing was braking those flows too. The brake is about five times weaker on a finer grid, and there the leak levels off and stays flat. This round tries every setting we would use in a re-test, on a finer grid still. It also starts two runs from strong swirls, to see whether the answer depends on the start. Not marked, not results.
 
 **28 December 2026, third round of look-only trials for step 5.** The second round timed out once and lost everything. Run again, all 14 runs that worked levelled off, at tilts from 0.05 to 0.15. The two that started from strong swirls broke down, because the start was too strong for the time step. This round asks what is still open: whether a bigger box or a gentler strong start changes the answer. Not marked, not results.
+
+**28 December 2026, step 5 re-test, declared before it runs.** The first run failed S2, S5, S6 and S7. All of S1 to S8 run again from new random starts. **Every mark, the lines at 0.114 and 0.826, and the answer rule stay exactly as they were.** What changes, and why:
+
+| Change | Was | Now | Why |
+|---|---|---|---|
+| Grid | 64 x 64, 63 orbits wide | 192 x 192, 94 wide | A coarse grid braked the flat flows that hold swirls in check, so the leak ran away |
+| Smoothing at the finest scale | 0.002 | 0.1 | Energy piled up at the finest scale |
+| Time step | 0.1 | 0.04 | Keeps the books balanced |
+| Length of the main runs | 800 | 1000 | They settle by about 300 |
+| Friction checks | 0.5 and 3 times, smoothing 0.5 and 1 times | 0.5 and 3 times, smoothing 0.5 and 2 times | Both kinds of friction now move together |
+| Finer and bigger checks | 96 x 96 | 256 x 256 | To stay finer and bigger than the new standard |
+
+The finer checks run for 600 to 800, not 1000, to fit the free computers' time limit.
+
+*Added, reported but not marked, and left out of the answer rule:* two runs from a strong start, at tilts 0.08 and 0.11. The trials showed a second, calm state there. The answer is about swirls that grow from faint ones by themselves.
+
+*Not blind.* We have seen trials at almost these settings, with values from 0.063 to 0.083. So we expect all eight to pass and the answer to be "kills". If a check fails, that is logged as a second failure.

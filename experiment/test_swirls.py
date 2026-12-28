@@ -13,7 +13,7 @@ def test_exact_growth_against_adding_up_the_ions_directly():
 
 
 def test_books_balance_while_swirls_push_each_other():
-    r = S.do(dict(tag="main", tilt=.11, T=10.0, seed=1, kw=dict(S.MAIN, nx=24, ny=24, start=.3)), 1); assert r["books"] < 1e-3
+    r = S.do(dict(tag="main", tilt=.11, T=10.0, seed=1, kw=dict(S.MAIN, nx=24, ny=24, box=(62.8, 62.8), dt=.1, start=.3)), 1); assert r["books"] < 1e-3
 
 
 def test_marks_on_size_come_from_our_own_a1_result():

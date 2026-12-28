@@ -83,17 +83,19 @@ class Slab:
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
 LAST = time.time() + 60 * float(os.environ.get("TRIAL_MINUTES", "1e9"))
-MAIN, LONG = dict(nm=6, nv=24, nx=64, ny=64, dt=.1), 800.0
+MAIN, LONG = dict(nm=6, nv=24, nx=192, ny=192, box=(94.2, 94.2), dt=.04, blur=.1), 1000.0
 FALLS2, FALLS10 = .114, .826  # orbit / wavelength at which our own A1 result (strength 1) has the leak down 2 times and 10 times
 
 
 def jobs(size):
     q = size == "quick"; out = []
-    def add(tag, tilt=.11, T=LONG, seed=1, **kw): out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=20.0 if q else T, seed=seed, kw={**MAIN, "start": .05, **kw, **(dict(nx=24, ny=24) if q else {})}))
+    def add(tag, tilt=.11, T=LONG, seed=1, **kw): out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if q else T, seed=seed, kw={**MAIN, "start": .05, **kw, **(dict(nx=24, ny=24, box=(62.8, 62.8)) if q else {})}))
     for k, tilt in GROWING: out.append(dict(kind="swirls", tag="growth", tilt=tilt, k=k, T=60.0 if q else 250.0, seed=1, kw={}))
     for t in TILTS: add("main", t)
     add("again", seed=2); add("again", seed=3); add("no slope", T=200.0, drive=0.0); add("short machine", tilt=1.0, T=200.0)
-    add("half step", dt=.05); add("finer speeds", nm=10, nv=40); add("finer grid", nx=96, ny=96); add("bigger box", nx=96, ny=96, box=(94.2, 94.2)); add("less friction", damp=.005, blur=.001); add("more friction", damp=.03, blur=.002); add("long machine", tilt=.05)
+    wide = dict(nx=256, ny=256); add("half step", T=600.0, dt=.02); add("finer speeds", T=600.0, nm=10, nv=40); add("finer grid", T=800.0, **wide); add("bigger box", T=800.0, box=(125.6, 125.6), **wide)
+    add("less friction", damp=.005, blur=.05); add("more friction", damp=.03, blur=.2); add("long machine", tilt=.05)
+    for t in (.08, .11): add("strong start", t, T=600.0, start=.4, dt=.0125, nx=128, ny=128, box=(62.8, 62.8))  # reported, not marked
     return [dict(j, i=i, ions=0) for i, j in enumerate(out)]
 
 
@@ -136,7 +138,7 @@ def judge(res):
     R = {(r["tag"], r["tilt"], r["seed"]): r for r in runs}; main = {t: settled(R["main", t, 1]) for t in TILTS}; mid = [settled(R["main", .11, 1]), settled(R["again", .11, 2]), settled(R["again", .11, 3])]
     leak, k = (float(np.mean([m[q] for m in mid])) for q in ("leak", "k")); luck = float(np.std([m["leak"] for m in mid], ddof=1) / math.sqrt(3) / leak); books = max(r["books"] for r in runs)
     fade = {n: R[n, t, 1]["rows"][-1][4] / R[n, t, 1]["rows"][0][4] for n, t in (("no slope", .11), ("short machine", 1.0))}
-    fine = {n: (s := settled(R[n, .11, 1]), s["leak"] / leak, s["k"] / k)[1:] for n in ("half step", "finer speeds", "finer grid", "bigger box", "less friction", "more friction")}; long = settled(R["long machine", .05, 1])
+    fine = {n: (s := settled(R[n, .11, 1]), s["leak"] / leak, s["k"] / k)[1:] for n in ("half step", "finer speeds", "finer grid", "bigger box", "less friction", "more friction")}; long = settled(R["long machine", .05, 1]); calm = {str(t): settled(R["strong start", t, 1]) for t in (.08, .11)}
     r = {t: m["k"] / (2 * math.pi) for t, m in main.items()}; sizes = [*r.values(), *(m["k"] / (2 * math.pi) for m in mid), *(b * k / (2 * math.pi) for _, b in fine.values())]; small, big = min(sizes), max(sizes); verdict = "supports" if small > FALLS10 else "kills" if big < FALLS2 else "partial"; pc = lambda v: f"{100 * (v - 1):+.1f}%"
     T = [("S1", "Swirls start growing at the exact rate", all(abs(q - 1) < .01 for g in grow.values() for q in g), ", ".join(f"{pc(a)} at {q[0]:g}" for q, (a, _) in grow.items())),
         ("S2", "The books balance", books < 1e-3, f"at worst {100 * books:.3f}% of the heat unaccounted for"),
@@ -147,6 +149,7 @@ def judge(res):
         ("S7", "Luck is too small to matter", luck < .10, f"{100 * luck:.1f}% on the leak"),
         ("S8", "Friction does not decide how big the swirls are", all(abs(b - 1) < .20 for n, (_, b) in fine.items() if "friction" in n), ", ".join(f"{n}: wavenumber {pc(b)}, leak {pc(a)}" for n, (a, b) in fine.items() if "friction" in n))]
     if not all(ok for _, _, ok, _ in T): verdict = "no answer yet"
-    finding = f"Left to itself, this plasma makes swirls that repeat every {1 / big:.0f} to {1 / small:.0f} orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below {1 / FALLS10:.1f}, and not even 2 times when it is above {1 / FALLS2:.0f}. The verdict on self-made swirls is: {verdict}. The heat leak depends on friction, so no single number is claimed for it. This is a simple straight slab without electrons of its own, not a reactor."
+    x = leak / max(m["leak"] for m in calm.values()); how = f"held the swirls down and cut the leak {x:.0f} times or more" if x > 3 else "did not hold the swirls down for good"
+    finding = f"Left to itself, this plasma makes swirls that repeat every {1 / big:.0f} to {1 / small:.0f} orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below {1 / FALLS10:.1f}, and not even 2 times when it is above {1 / FALLS2:.0f}. The verdict on self-made swirls is: {verdict}. The heat leak depends on friction, so no single number is claimed for it. Started from strong swirls instead, the plasma made flat flows that {how}. This is a simple straight slab without electrons of its own, not a reactor."
     if verdict == "no answer yet": finding = "No answer yet, because not every check passed. For the record: " + finding
-    return [dict(id=i, name=n, ok=bool(ok), result=x) for i, n, ok, x in T], dict(verdict=verdict, orbit_over_wavelength={str(t): v for t, v in r.items()}, leak=leak, k=k, main={str(t): m for t, m in main.items()}, long=long, fine=fine, luck=luck, books=books, fade=fade, growth={f"{a:g} {b:g}": v for (a, b), v in grow.items()}, finding=finding)
+    return [dict(id=i, name=n, ok=bool(ok), result=x) for i, n, ok, x in T], dict(verdict=verdict, orbit_over_wavelength={str(t): v for t, v in r.items()}, leak=leak, k=k, main={str(t): m for t, m in main.items()}, long=long, calm=calm, fine=fine, luck=luck, books=books, fade=fade, growth={f"{a:g} {b:g}": v for (a, b), v in grow.items()}, finding=finding)

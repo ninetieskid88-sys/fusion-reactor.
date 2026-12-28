@@ -2,6 +2,22 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 28 December 2026: look-only trials for step 5
+**Not a result, and never marked.** Three rounds on GitHub, to choose settings after step 5 failed.
+
+- **Round 1** (run 52093061168): the leak runs away on a coarse grid and levels off on a finer one. The swirls make flat flows that hold them in check, and our grid smoothing was braking those flows. The brake is about five times weaker on the finer grid.
+- **Round 2** (52112609559, then 52158763756): the first go hit GitHub's time limit and everything was lost. On the second, all 14 runs that worked levelled off, at tilts 0.05 to 0.15. Two strong starts broke down, because the start was too strong for the time step. It also ran about ten times too slowly, because each job used extra threads that fought each other. Fixed.
+- **Round 3** (52199094342): see the table. Boxes 63, 94 and 126 orbits wide agree, and so do a finer grid, half the step and finer speeds.
+
+| Tilt, box 94 wide | Leak | Orbit / wavelength |
+|---|---|---|
+| 0.05 | 0.22 | 0.093 |
+| 0.08 | 0.24 | 0.082 |
+| 0.11 | 0.20 | 0.073 |
+| 0.15 | 0.11 | 0.063 |
+
+**Surprise: there are two states.** Started from faint swirls, the plasma settles into turbulence. Started from strong ones (about three times the settled strength), it builds flat flows some 14 times stronger, which shut the swirls down. The leak was then about 50 times lower at all three tilts tried, and the flat flows had not faded by time 1000. **Caution:** nothing in this model drags on flat flows except a trace of smoothing. A real plasma does drag on them, so the calm state may not last there.
+
 ## 27 December 2026: how big are the swirls the plasma makes by itself?
 **Stage 6, step 5 of 8, on four GitHub computers. Result: FAILED, 4 of 8. No answer yet.**
 
