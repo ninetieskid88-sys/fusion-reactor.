@@ -27,7 +27,8 @@ def growth(k, tilt, te, start=(-.3 + .3j, -.1 + .1j, -.6 + .2j, -1 + .1j)):
 
 
 class Slab:
-    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3, drag=0.0, push=0.0, bands=1):
+    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3, drag=0.0, push=0.0, bands=1, late=0.0):
+        s.late = late  # when the outside flow is switched on
         s.drag = drag  # a brake on the flat flows alone: they fade at exactly this rate if nothing feeds them
         s.kx = 2 * math.pi * np.fft.fftfreq(nx, box[0] / nx)[:, None]; s.ky = 2 * math.pi * np.arange(ny // 2 + 1)[None] / box[1]; s.shape = (nx, ny); s.dt, s.drive, s.te, s.tilt = dt, drive, te, tilt
         s.keep = (np.abs(s.kx) < np.abs(s.kx).max() * 2 / 3) & (s.ky < s.ky.max() * 2 / 3); k2 = s.kx ** 2 + s.ky ** 2; s.v = ((np.arange(nv) + .5) / nv * 2 - 1) * 5.0; m, wm = np.polynomial.laguerre.laggauss(nm)
@@ -56,7 +57,7 @@ class Slab:
             Jp = s.J[m] * p; H = g[m] + Jp; o = (-1j * s.kpar * s.v[:, None, None] - s.blur) * H; o += iky * s.drive * s.E[m, :, None, None] * Jp
             if s.damp: o += s.damp * s.smooth(H[None])[0]
             if s.nl:
-                a, b = F(ikx * (Jp + s.J[m] * s.outer)), F(iky * Jp)
+                a, b = F(ikx * (Jp + s.J[m] * s.outer) if s.t >= s.late else ikx * Jp), F(iky * Jp)
                 for v in range(0, len(H), 4):
                     q = g[m, v:v + 4]; w = a * F(iky * q); w -= b * F(ikx * q); o[v:v + 4] -= fft.fft(fft.rfft(w, norm="forward")[..., :n], axis=-2, norm="forward", overwrite_x=True) * s.keep
             out[m] = o
@@ -86,7 +87,7 @@ class Slab:
         p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0)))[:, :1 if flat else None].sum())
 
     def loss(s):
-        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum()) + s.drag * 2 * s.store(flat=True) - (s.work() if s.push else 0)
+        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum()) + s.drag * 2 * s.store(flat=True) - (s.work() if s.push and s.t >= s.late else 0)
 
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
@@ -157,3 +158,30 @@ def judge(res):
     finding = f"Left to itself, this plasma makes swirls that repeat every {1 / big:.0f} to {1 / small:.0f} orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below {1 / FALLS10:.1f}, and not even 2 times when it is above {1 / FALLS2:.0f}. The verdict on self-made swirls is: {verdict}. The heat leak depends on friction, so no single number is claimed for it. Started from strong swirls instead, the plasma made flat flows that {how}. This is a simple straight slab without electrons of its own, not a reactor."
     if verdict == "no answer yet": finding = "No answer yet, because not every check passed. For the record: " + finding
     return [dict(id=i, name=n, ok=bool(ok), result=x) for i, n, ok, x in T], dict(verdict=verdict, orbit_over_wavelength={str(t): v for t, v in r.items()}, leak=leak, k=k, main={str(t): m for t, m in main.items()}, long=long, calm=calm, fine=fine, luck=luck, books=books, fade=fade, growth={f"{a:g} {b:g}": v for (a, b), v in grow.items()}, finding=finding)
+
+
+SHEAR, WEAK, CUT = .2, .05, 3.0  # rms shear of the outside flow (wavenumber^2 x strength), strong and weak; how many times the leak must fall
+
+
+def push_jobs(size):
+    q = size == "quick"; out = []
+    def add(tag, tilt=.11, T=800.0, seed=1, shear=SHEAR, bands=3, box=94.2, **kw):
+        k = 2 * math.pi * bands / box; out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if q else T, seed=seed, i=len(out), ions=0, kw={**MAIN, "box": (box, box), "start": .05, "push": shear / k ** 2, "bands": bands, **kw, **(dict(nx=24, ny=24, box=(62.8, 62.8)) if q else {})}))
+    for t in TILTS: add("no push", t, shear=0.0)
+    add("weak push", shear=WEAK); add("push"); add("push again", seed=2); add("push again", seed=3); add("wide bands", bands=2); add("narrow bands", bands=4); add("push", .08); add("push", .15); add("push with drag", drag=.01)
+    add("half step", T=500.0, dt=.02); add("finer speeds", T=500.0, nm=10, nv=40); add("finer grid", T=600.0, nx=256, ny=256); add("bigger box", T=600.0, nx=256, ny=256, bands=4, box=125.6)
+    add("switched on late", T=1000.0, late=400.0, bands=2, box=62.8, nx=128, ny=128)  # reported, not marked
+    return out
+
+
+def push_judge(res):
+    R = {(r["tag"], r["tilt"], r["seed"]): r for r in res}; S = {k: settled(r) for k, r in R.items()}; base = {t: S["no push", t, 1] for t in TILTS}; cut = {k: base[k[1]]["leak"] / max(v["leak"], 1e-9) for k, v in S.items()}; books = max(r["books"] for r in res)
+    weak = S["weak push", .11, 1]["leak"] / base[.11]["leak"]; group = lambda *tags: {f"{t}, tilt {k[1]:g}, start {k[2]}": c for k, c in cut.items() for t in tags if k[0] == t}; say = lambda d: ", ".join(f"{n.split(', tilt 0.11, start 1')[0]}: {c:.1f} times" for n, c in d.items())
+    fine, luck, width, tilts, drag = group("half step", "finer speeds", "finer grid", "bigger box"), {k: v for k, v in group("push", "push again").items() if "0.11" in k}, group("wide bands", "narrow bands"), {k: v for k, v in group("push").items() if "0.11" not in k}, group("push with drag"); good = lambda d: all(c >= CUT for c in d.values())
+    T = [("P1", "The books balance", books < 1e-3, f"at worst {100 * books:.3f}% of the heat unaccounted for"), ("P2", "The swirls without a push have settled", all(b["drift"] < .25 for b in base.values()), ", ".join(f"{100 * b['drift']:.0f}%" for b in base.values()) + " change late on"),
+        ("P3", "Control: a weak push does next to nothing", abs(weak - 1) < .25, f"leak {100 * (weak - 1):+.0f}%"), ("P4", "A strong push stops the swirls, three starts out of three", good(luck), say(luck)), ("P5", "Finer settings agree", good(fine), say(fine)),
+        ("P6", "It is the shear that counts, not the width of the bands", good(width), say(width)), ("P7", "It works at other tilts", good(tilts), say(tilts)), ("P8", "It works with drag on the flows", good(drag), say(drag))]
+    ok = {i: bool(o) for i, _, o, _ in T}; verdict = "no answer yet" if not (ok["P1"] and ok["P2"] and ok["P3"]) else "supports" if all(ok.values()) else "ruled out" if not any(c >= CUT for c in luck.values()) else "partial"
+    a = np.array(R["switched on late", .11, 1]["rows"]); late = float(a[(a[:, 0] > 200) & (a[:, 0] <= 400), 1].mean() / max(a[a[:, 0] > 700, 1].mean(), 1e-9)) if a[-1, 0] > 700 else None; low = min(c for d in (luck, fine, width, tilts, drag) for c in d.values())
+    finding = f"Can a flow pushed from outside stop the swirls? The verdict is: {verdict}. The strong push cut the heat leak {low:.1f} times at least across every run, and the weak one changed it {100 * (weak - 1):+.0f}%." + (f" Switched on after the swirls had grown, it cut the leak {late:.1f} times." if late else "") + " This is a simple straight slab. It does not show that a machine could make such a flow, or that the flow is safe."
+    return [dict(id=i, name=n, ok=bool(o), result=x) for i, n, o, x in T], dict(verdict=verdict, cut={f"{a}, tilt {b:g}, start {c}": v for (a, b, c), v in cut.items()}, leaks={f"{a}, tilt {b:g}, start {c}": v for (a, b, c), v in S.items()}, weak=weak, late=late, books=books, finding=finding)

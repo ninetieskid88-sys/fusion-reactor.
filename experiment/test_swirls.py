@@ -52,3 +52,18 @@ def test_an_even_push_just_carries_waves_along():
     s = S.Slab(nx=64, ny=16, nm=4, nv=8, damp=0, blur=0, drive=0.0, tilt=0.0, push=2.0, dt=.01); s.g *= 0; s.J = s.J * 0 + 1; s.G0 = s.G0 * 0; s.den = s.den * 0 + 1e9; s.g[..., 0, 1] = 1
     for _ in range(100): s.step()
     f = np.fft.ifft(s.g[0, 0, :, 1]) * 64; x = np.arange(64) / 64 * 62.8; k = .1000507; v = -k * 2 * math.sqrt(2) * np.sin(k * x); assert np.abs(f - np.exp(-1j * k * v * 1.0)).max() < 1e-3
+
+
+def test_push_marks():
+    def go(strong=.02, weak=.2, drag=.02, books=1e-5):
+        out = []
+        for j in S.push_jobs("full"):
+            v = .2 if j["tag"] == "no push" else weak if j["tag"] == "weak push" else drag if j["tag"] == "push with drag" else strong; n = round(j["T"] / 5); out.append(dict(j, books=books, rows=[[5 * (i + 1), .2 if j["tag"] == "switched on late" and i < 80 else v, .4, .3, 1] for i in range(n)]))
+        t, num = S.push_judge(out); return {x["id"]: x["ok"] for x in t}, num["verdict"], num["late"]
+    ok, v, late = go(); assert all(ok.values()) and v == "supports" and abs(late - 10) < .1
+    assert go(strong=.15)[1] == "ruled out" and go(drag=.15)[1] == "partial" and go(weak=.1)[1] == "no answer yet" and go(books=.01)[1] == "no answer yet"
+
+
+def test_a_late_push_changes_nothing_before_its_time():
+    j = lambda **k: dict(tag="x", tilt=.11, T=10.0, seed=1, kw=dict(S.MAIN, nx=24, ny=24, box=(62.8, 62.8), start=.3, **k)); a, b, c = (S.do(j(**k), 1)["rows"] for k in ({}, dict(push=5.0, bands=2, late=5.5), dict(push=5.0, bands=2)))
+    assert a[0] == b[0] != c[0] and a[1] != b[1]

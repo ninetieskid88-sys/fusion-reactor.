@@ -124,7 +124,7 @@ def judge(res):
 def swirl(j, base): return {**j, **swirls.do(j, base)}
 
 
-SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"), trials=(swirls.trials, None, "Look-only runs, never marked"))
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"), push=(swirls.push_jobs, swirls.push_judge, "Can a flow pushed from outside stop the swirls?"), trials=(swirls.trials, None, "Look-only runs, never marked"))
 
 
 def main():
@@ -136,7 +136,7 @@ def main():
         lib, t0 = library(), time.time(); mine = [j for j in make(a.size) if j["i"] % a.parts == a.part]
         solo = [j for j in mine if j["kind"] not in ("walk", "stripe", "waves", "fields", "across", "swirls")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
         res = [do(lib, j, a.seed) for j in solo]
-        if a.suite in ("swirls", "trials"):  # all Python, so threads would queue behind each other
+        if a.suite in ("swirls", "trials", "push"):  # all Python, so threads would queue behind each other
             with ProcessPoolExecutor(a.cores) as ex: res += ex.map(swirl, sorted(rest, key=lambda j: -j["T"] * j["kw"].get("nx", 4) ** 2 / j["kw"].get("dt", .1)), [a.seed] * len(rest))
         else:
           with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
@@ -152,8 +152,8 @@ def main():
     if first.get("suite") == "waves":
         man.update(question="A1", stage=4, finding=numbers["finding"], units="1 / gyrofrequency, eddy size", parameters=dict(ratios=waves.RATIOS, strengths=waves.STRENGTHS, waves=64, drift=.02), not_modelled=["electrons", "waves the plasma makes itself", "collisions", "the reactor's field shape", "fusion"],
             assumptions=["Made-up random electric waves, the same whatever the ions do", "Uniform magnetic field, waves across it only", "Waves of many sizes, spread as a bell curve", "Every ion meets its own random waves"]); man.pop("targets")
-    if first.get("suite") == "swirls":
-        man.update(question="A3", stage=6, finding=numbers["finding"], units="orbit size, slope length / thermal speed", parameters=dict(tilts=swirls.TILTS, **swirls.MAIN), not_modelled=["electrons as particles", "curved field lines", "magnetic wobble", "collisions between ions, beyond a little smoothing", "edges", "the reactor's shape", "fusion"],
+    if first.get("suite") in ("swirls", "push"):
+        man.update(question="A3", stage=6, finding=numbers["finding"], units="orbit size, slope length / thermal speed", parameters=dict(tilts=swirls.TILTS, **swirls.MAIN, **(dict(strong_shear=swirls.SHEAR, weak_shear=swirls.WEAK) if first["suite"] == "push" else {})), not_modelled=["electrons as particles", "curved field lines", "magnetic wobble", "collisions between ions, beyond a little smoothing", "edges", "the reactor's shape", "fusion"],
             assumptions=["Ions averaged round their orbits (gyrokinetic), which needs orbits much smaller than the temperature slope", "Even density, a steady temperature slope, a straight tilted field", "Electrons at one temperature, smoothed along the field, as hot as the ions"]); man.pop("targets")
     if first.get("suite") == "across":
         man.update(question="A3, second step", stage=6, finding=numbers["finding"], units="1 / gyrofrequency, gyroradius", parameters=dict(code="WarpX 26.12, hybrid solver", bump=across.BUMP, seed_twist=across.SEED, hot=across.HOT, beta=across.BETA), not_modelled=["electrons as particles", "turbulence", "collisions", "the reactor's shape", "fusion"],

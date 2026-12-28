@@ -2,6 +2,17 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 29 December 2026: look-only trials, a flow pushed from outside
+**Not a result, and never marked.** Round 5 on GitHub (run 52362788526). A steady flat flow is held from outside, and the swirls start faint. Shear is wavenumber squared times rms strength. 12 of the 16 runs are in, the rest were still going.
+
+| Shear | Leak at tilt 0.11 (0.17 to 0.20 without a push) | Leak at tilt 0.08 (0.20 to 0.25 without) |
+|---|---|---|
+| 0.01 to 0.09 | 0.17 to 0.20 | 0.19 to 0.21 |
+| 0.16 | 0.014 | 0.056 |
+| 0.18 | 0.025 | not run |
+
+**There looks to be a threshold between 0.09 and 0.16.** Below it the push does nothing. A strong push in one wide band (strength 8, shear 0.08) failed, while a gentler one in narrow bands (strength 2, shear 0.18) worked, so it is the shear that seems to count.
+
 ## 28 December 2026: look-only trials, does the calm state last?
 **Not a result, and never marked.** Sixteen runs on GitHub (run 52302930234) with a brake on the flat flows. Drag is per unit of time, slope length over ion speed.
 

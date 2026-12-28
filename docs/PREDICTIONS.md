@@ -267,3 +267,24 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 **28 December 2026, fourth round of look-only trials.** The calm state seen in step 5 depends on flat flows that nothing in the model slows down. This round puts a brake on them, from 0.0003 to 0.03 per unit of time (slope length over ion speed), from strong and from faint starts, to find how much the calm state can take. Not marked, not results.
 
 **29 December 2026, fifth round of look-only trials.** The fourth round showed that the calm state fades when anything drags on the flat flows. So this round holds a steady flow from outside, as electrodes at the edge would, and starts from faint swirls. How strong must the flow be to stop them growing? Not marked, not results.
+
+**29 December 2026, before the run: can a flow pushed from outside stop the swirls?** Step 5 ruled out big orbits for this turbulence, and the calm state fades by itself. So: hold a steady flow from outside, starting from faint swirls. Same solver and settings as the step 5 re-test. Code: `push_jobs` in `experiment/swirls.py`. "Strong" is an rms shear of 0.2 and "weak" is 0.05. "Stops" means the leak falls at least 3 times against the same tilt with no push.
+
+| Test | What we do | Pass if |
+|---|---|---|
+| **P1** | Count the heat in every run, with the push's own work | Under 0.1% unaccounted for |
+| **P2** | No push, three tilts | Third and last quarters within 25% |
+| **P3** | Control: weak push | Leak within 25% of no push |
+| **P4** | Strong push, three random starts | Stops all three |
+| **P5** | Half step, finer speeds, finer grid, bigger box | Stops in all four |
+| **P6** | The same shear in wider and narrower bands | Stops in both |
+| **P7** | Tilts 0.08 and 0.15 | Stops in both |
+| **P8** | Drag of 0.01 on the flows | Stops |
+
+*Then the answer.* If P1, P2 or P3 fail, there is none yet. Otherwise: all of P4 to P8 pass, **supports**. None of the three starts in P4 is stopped, **ruled out**. Anything else, **partial**.
+
+*Reported, not marked:* the push switched on late, once the swirls are fully grown.
+
+*Seen beforehand:* the look-only trials above. They put the threshold between 0.09 and 0.16, so a pass is likely for P1 to P5. The wider and narrower bands at this shear, tilt 0.15, the drag and the late switch have not been tried.
+
+**What this cannot show.** Whether a machine could make such a flow, how much power it would take, or whether spinning the plasma that fast makes the whole thing unstable.
