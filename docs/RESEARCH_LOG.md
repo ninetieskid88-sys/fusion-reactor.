@@ -2,6 +2,30 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 28 December 2026: step 5 re-test, how big are the swirls the plasma makes by itself?
+**Stage 6, step 5 of 8, on four GitHub computers. Result: passed, 8 of 8. The answer on big orbits is "kills", for this kind of turbulence.**
+
+- **Prediction:** S1 to S8 in PREDICTIONS.md, every mark and the answer rule the same as in the failed first run. The re-test was declared before it ran, but it was not blind: trials at almost these settings had been seen.
+- **Settings:** our own solver, `experiment/swirls.py`, 877 computer-minutes. Saved in `runs/20261228-1126-github-swirls`, with time histories.
+- **Evidence level:** 1, checked against exact theory and against itself.
+
+| Test | Limit | Result | |
+|---|---|---|---|
+| S1 growth of single waves | 1% | Under 0.01% off | Pass |
+| S2 books balance | 0.1% | 0.044% out at worst | Pass |
+| S3 no temperature slope | Below 0.3 | 0.24 | Pass, not by much |
+| S4 very short machine | Below 0.3 | 0.00 | Pass |
+| S5 settled | 25% | 9%, 15% and 2% | Pass |
+| S6 finer settings agree | Leak 25%, wavenumber 10% | At most 11% (bigger box) and 1.5% | Pass |
+| S7 luck | 10% | 2.2% | Pass |
+| S8 friction and swirl size | 20% | At most 2.2% | Pass |
+
+**Answer.** Orbit over wavelength came out between 0.065 and 0.082 in every run that counts. "Kills" needed all of them below 0.114. So the swirls repeat every 12 to 15 orbit sizes, and by our own A1 result big orbits do not even halve the leak from swirls that big.
+
+**Reported, not marked: the calm state.** Two strong starts, at tilts 0.08 and 0.11, built flat flows that shut the swirls down. The leak was 0.003, against 0.20 to 0.26. Almost nothing in this model drags on flat flows, so this may not survive in a real plasma. That is tested next.
+
+**What this does not show.** One kind of turbulence, driven by the ion temperature slope, in a straight slab with even density. The real field shape, electron turbulence and other instabilities are not in it. The method also assumes orbits much smaller than the temperature slope, and in The dream they are only 4 to 11 times smaller.
+
 ## 28 December 2026: look-only trials for step 5
 **Not a result, and never marked.** Three rounds on GitHub, to choose settings after step 5 failed.
 

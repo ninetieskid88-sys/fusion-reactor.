@@ -261,3 +261,5 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 *Added, reported but not marked, and left out of the answer rule:* two runs from a strong start, at tilts 0.08 and 0.11. The trials showed a second, calm state there. The answer is about swirls that grow from faint ones by themselves.
 
 *Not blind.* We have seen trials at almost these settings, with values from 0.063 to 0.083. So we expect all eight to pass and the answer to be "kills". If a check fails, that is logged as a second failure.
+
+**28 December 2026, progress on the proper simulation.** The step 5 re-test passed, 8 of 8. Question A3, for turbulence driven by the ion temperature slope in a simple slab: **kills**. Steps 1 to 5 of 8 are done. A second, calm state was seen and is being looked at.
