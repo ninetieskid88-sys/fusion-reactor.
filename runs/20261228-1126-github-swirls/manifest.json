@@ -1,0 +1,400 @@
+{
+ "id": "20261228-1126-github-swirls",
+ "date": "2026-12-28T11:26:16+00:00",
+ "where": "github",
+ "question": "A3",
+ "stage": 6,
+ "note": "Step 5 re-test: how big are the swirls the plasma makes by itself? Same marks as the first run.",
+ "title": "How big are the swirls the plasma makes by itself?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "swirls",
+ "size": "full",
+ "seed": 2019,
+ "git_commit": "4e4a2dbf9296b40ef34fddf719200dc2278335b3",
+ "uncommitted": false,
+ "minutes": 876.6,
+ "ions": 0,
+ "parameters": {
+  "tilts": [
+   0.08,
+   0.11,
+   0.15
+  ],
+  "nm": 6,
+  "nv": 24,
+  "nx": 192,
+  "ny": 192,
+  "box": [
+   94.2,
+   94.2
+  ],
+  "dt": 0.04,
+  "blur": 0.1
+ },
+ "units": "orbit size, slope length / thermal speed",
+ "assumptions": [
+  "Ions averaged round their orbits (gyrokinetic), which needs orbits much smaller than the temperature slope",
+  "Even density, a steady temperature slope, a straight tilted field",
+  "Electrons at one temperature, smoothed along the field, as hot as the ions"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "curved field lines",
+  "magnetic wobble",
+  "collisions between ions, beyond a little smoothing",
+  "edges",
+  "the reactor's shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "S1",
+   "name": "Swirls start growing at the exact rate",
+   "ok": true,
+   "result": "-0.0% at 0.3, -0.0% at 0.5, -0.0% at 0.7, -0.0% at 0.5"
+  },
+  {
+   "id": "S2",
+   "name": "The books balance",
+   "ok": true,
+   "result": "at worst 0.044% of the heat unaccounted for"
+  },
+  {
+   "id": "S3",
+   "name": "No temperature slope, no swirls",
+   "ok": true,
+   "result": "faded to 0.24 of the start"
+  },
+  {
+   "id": "S4",
+   "name": "A short enough machine has none either",
+   "ok": true,
+   "result": "faded to 0.00, where theory says none can grow"
+  },
+  {
+   "id": "S5",
+   "name": "The turbulence has settled",
+   "ok": true,
+   "result": "9%, 15%, 2% change late on"
+  },
+  {
+   "id": "S6",
+   "name": "Finer settings give the same answer",
+   "ok": true,
+   "result": "half step: leak +3.3%, wavenumber -1.3%, finer speeds: leak +2.9%, wavenumber +0.8%, finer grid: leak +1.2%, wavenumber +1.5%, bigger box: leak +11.4%, wavenumber -0.3%"
+  },
+  {
+   "id": "S7",
+   "name": "Luck is too small to matter",
+   "ok": true,
+   "result": "2.2% on the leak"
+  },
+  {
+   "id": "S8",
+   "name": "Friction does not decide how big the swirls are",
+   "ok": true,
+   "result": "less friction: wavenumber -2.2%, leak +25.5%, more friction: wavenumber +0.8%, leak -57.1%"
+  }
+ ],
+ "numbers": {
+  "verdict": "kills",
+  "orbit_over_wavelength": {
+   "0.08": 0.08120213088805069,
+   "0.11": 0.0728674448979337,
+   "0.15": 0.06475933288374026
+  },
+  "leak": 0.20014718006054558,
+  "k": 0.4563254049420357,
+  "main": {
+   "0.08": {
+    "leak": 0.26399955078959464,
+    "k": 0.5102080357074738,
+    "flat": 0.589143711924553,
+    "drift": 0.09470324596017905
+   },
+   "0.11": {
+    "leak": 0.20675598680973054,
+    "k": 0.45783965915441516,
+    "flat": 0.6396806752681732,
+    "drift": 0.1540339003240568
+   },
+   "0.15": {
+    "leak": 0.13102028347551822,
+    "k": 0.4068948888778687,
+    "flat": 0.5240149137377739,
+    "drift": 0.022283071127249254
+   }
+  },
+  "long": {
+   "leak": 0.2117290686070919,
+   "k": 0.579261165857315,
+   "flat": 0.39683655291795733,
+   "drift": 0.017210651562406632
+  },
+  "calm": {
+   "0.08": {
+    "leak": 0.00319293702680928,
+    "k": 0.18980398327112197,
+    "flat": 0.9909789115190506,
+    "drift": 0.1359339297702777
+   },
+   "0.11": {
+    "leak": 0.0031692987899684037,
+    "k": 0.20935250495870908,
+    "flat": 0.9913638144731521,
+    "drift": 0.18336206440937836
+   }
+  },
+  "fine": {
+   "half step": [
+    1.0325908097933085,
+    0.9871313489109365
+   ],
+   "finer speeds": [
+    1.0288763554693072,
+    1.007755303998787
+   ],
+   "finer grid": [
+    1.0121285584576656,
+    1.0146400504362802
+   ],
+   "bigger box": [
+    1.1140049268893915,
+    0.9967667932747265
+   ],
+   "less friction": [
+    1.2545255893490053,
+    0.978008163340148
+   ],
+   "more friction": [
+    0.4294495920956066,
+    1.0076828643751172
+   ]
+  },
+  "luck": 0.02191623016576141,
+  "books": 0.00043843945083691093,
+  "fade": {
+   "no slope": 0.24217234350765182,
+   "short machine": 9.437947492036692e-05
+  },
+  "growth": {
+   "0.3 0.11": [
+    0.9999696514737572,
+    0.9999693579816957
+   ],
+   "0.5 0.11": [
+    0.999995394410624,
+    0.999988055497131
+   ],
+   "0.7 0.11": [
+    0.9999975442985679,
+    0.9999907681138929
+   ],
+   "0.5 0.15": [
+    0.9999928955385177,
+    0.9999904698013478
+   ]
+  },
+  "finding": "Left to itself, this plasma makes swirls that repeat every 12 to 15 orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below 1.2, and not even 2 times when it is above 9. The verdict on self-made swirls is: kills. The heat leak depends on friction, so no single number is claimed for it. Started from strong swirls instead, the plasma made flat flows that held the swirls down and cut the leak 63 times or more. This is a simple straight slab without electrons of its own, not a reactor."
+ },
+ "finding": "Left to itself, this plasma makes swirls that repeat every 12 to 15 orbit sizes. By our own earlier result, big orbits only cut the leak 10 times when that number is below 1.2, and not even 2 times when it is above 9. The verdict on self-made swirls is: kills. The heat leak depends on friction, so no single number is claimed for it. Started from strong swirls instead, the plasma made flat flows that held the swirls down and cut the leak 63 times or more. This is a simple straight slab without electrons of its own, not a reactor.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "heat leak, main, tilt 0.08, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 0,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, main, tilt 0.08, start 1",
+    "unit": "1 / orbit",
+    "offset": 200,
+    "count": 200
+   },
+   {
+    "name": "heat leak, main, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 400,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, main, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 600,
+    "count": 200
+   },
+   {
+    "name": "heat leak, main, tilt 0.15, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 800,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, main, tilt 0.15, start 1",
+    "unit": "1 / orbit",
+    "offset": 1000,
+    "count": 200
+   },
+   {
+    "name": "heat leak, again, tilt 0.11, start 2",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 1200,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, again, tilt 0.11, start 2",
+    "unit": "1 / orbit",
+    "offset": 1400,
+    "count": 200
+   },
+   {
+    "name": "heat leak, again, tilt 0.11, start 3",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 1600,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, again, tilt 0.11, start 3",
+    "unit": "1 / orbit",
+    "offset": 1800,
+    "count": 200
+   },
+   {
+    "name": "heat leak, no slope, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2000,
+    "count": 40
+   },
+   {
+    "name": "wavenumber, no slope, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2040,
+    "count": 40
+   },
+   {
+    "name": "heat leak, short machine, tilt 1, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2080,
+    "count": 40
+   },
+   {
+    "name": "wavenumber, short machine, tilt 1, start 1",
+    "unit": "1 / orbit",
+    "offset": 2120,
+    "count": 40
+   },
+   {
+    "name": "heat leak, half step, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2160,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, half step, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2280,
+    "count": 120
+   },
+   {
+    "name": "heat leak, finer speeds, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2400,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, finer speeds, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2520,
+    "count": 120
+   },
+   {
+    "name": "heat leak, finer grid, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2640,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, finer grid, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2800,
+    "count": 160
+   },
+   {
+    "name": "heat leak, bigger box, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2960,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, bigger box, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 3120,
+    "count": 160
+   },
+   {
+    "name": "heat leak, less friction, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 3280,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, less friction, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 3480,
+    "count": 200
+   },
+   {
+    "name": "heat leak, more friction, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 3680,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, more friction, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 3880,
+    "count": 200
+   },
+   {
+    "name": "heat leak, long machine, tilt 0.05, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4080,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, long machine, tilt 0.05, start 1",
+    "unit": "1 / orbit",
+    "offset": 4280,
+    "count": 200
+   },
+   {
+    "name": "heat leak, strong start, tilt 0.08, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4480,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, strong start, tilt 0.08, start 1",
+    "unit": "1 / orbit",
+    "offset": 4600,
+    "count": 120
+   },
+   {
+    "name": "heat leak, strong start, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4720,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, strong start, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 4840,
+    "count": 120
+   }
+  ]
+ }
+}
