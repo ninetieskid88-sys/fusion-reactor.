@@ -2,6 +2,18 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 28 December 2026: look-only trials, does the calm state last?
+**Not a result, and never marked.** Sixteen runs on GitHub (run 52302930234) with a brake on the flat flows. Drag is per unit of time, slope length over ion speed.
+
+| Drag | From a strong start | From a faint start |
+|---|---|---|
+| 0.0003 | Calm to the end (time 1500), but the flow is fading | Swirls |
+| 0.001 | Calm at first, swirls creeping back by the end | Swirls |
+| 0.003 | Swirls back in full by about 1000 | Swirls |
+| 0.01 and 0.03 | Swirls back within a few hundred | Swirls |
+
+**The calm state is not kept up by the plasma.** The flow coasts down at about the rate of the drag, and the swirls return once its strength falls from about 10 to about 3 (in units of temperature / charge x orbit / slope). So in a real machine something has to keep pushing the flow. One run on a wider box had books 0.4% out, so it is not relied on.
+
 ## 28 December 2026: step 5 re-test, how big are the swirls the plasma makes by itself?
 **Stage 6, step 5 of 8, on four GitHub computers. Result: passed, 8 of 8. The answer on big orbits is "kills", for this kind of turbulence.**
 

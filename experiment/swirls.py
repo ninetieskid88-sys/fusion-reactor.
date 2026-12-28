@@ -27,7 +27,7 @@ def growth(k, tilt, te, start=(-.3 + .3j, -.1 + .1j, -.6 + .2j, -1 + .1j)):
 
 
 class Slab:
-    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3, drag=0.0):
+    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3, drag=0.0, push=0.0, bands=1):
         s.drag = drag  # a brake on the flat flows alone: they fade at exactly this rate if nothing feeds them
         s.kx = 2 * math.pi * np.fft.fftfreq(nx, box[0] / nx)[:, None]; s.ky = 2 * math.pi * np.arange(ny // 2 + 1)[None] / box[1]; s.shape = (nx, ny); s.dt, s.drive, s.te, s.tilt = dt, drive, te, tilt
         s.keep = (np.abs(s.kx) < np.abs(s.kx).max() * 2 / 3) & (s.ky < s.ky.max() * 2 / 3); k2 = s.kx ** 2 + s.ky ** 2; s.v = ((np.arange(nv) + .5) / nv * 2 - 1) * 5.0; m, wm = np.polynomial.laguerre.laggauss(nm)
@@ -39,8 +39,9 @@ class Slab:
         a = s.wv; f = np.sqrt(a[1:] * a[:-1]) / (s.v[1] - s.v[0]) ** 2; s.hop = np.zeros((nv, nv))  # gentle smoothing in speed: keeps the number of ions, leaves the bell curve alone
         for i in range(nv - 1): s.hop[i, i] -= f[i] / a[i]; s.hop[i, i + 1] += f[i] / a[i]; s.hop[i + 1, i + 1] -= f[i] / a[i + 1]; s.hop[i + 1, i] += f[i] / a[i + 1]
 
+        s.outer = np.zeros(k2.shape); s.outer[bands, 0] = s.outer[-bands, 0] = push / math.sqrt(2); s.push = push  # a steady flat flow held from outside (rms strength), like electrodes at the edge would
         n = int(s.keep.any(0).sum())  # the finest third of the waves is always zero, so it is not carried
-        for a in ("ky", "keep", "J", "G0", "den", "kpar", "k2", "two", "blur", "g"): setattr(s, a, getattr(s, a)[..., :n].copy())
+        for a in ("ky", "keep", "J", "G0", "den", "kpar", "k2", "two", "blur", "g", "outer"): setattr(s, a, getattr(s, a)[..., :n].copy())
         for n, q in list(vars(s).items()):
             if isinstance(q, np.ndarray) and q.dtype == np.float64: setattr(s, n, q.astype(np.float32))
 
@@ -55,7 +56,7 @@ class Slab:
             Jp = s.J[m] * p; H = g[m] + Jp; o = (-1j * s.kpar * s.v[:, None, None] - s.blur) * H; o += iky * s.drive * s.E[m, :, None, None] * Jp
             if s.damp: o += s.damp * s.smooth(H[None])[0]
             if s.nl:
-                a, b = F(ikx * Jp), F(iky * Jp)
+                a, b = F(ikx * (Jp + s.J[m] * s.outer)), F(iky * Jp)
                 for v in range(0, len(H), 4):
                     q = g[m, v:v + 4]; w = a * F(iky * q); w -= b * F(ikx * q); o[v:v + 4] -= fft.fft(fft.rfft(w, norm="forward")[..., :n], axis=-2, norm="forward", overwrite_x=True) * s.keep
             out[m] = o
@@ -71,6 +72,11 @@ class Slab:
 
     def heat(s): p = s.phi(s.g); return float((s.two * np.real(np.conj(1j * s.ky * s.J * p) * np.einsum("mv,mv,mvxy->mxy", s.w, s.E, s.g))).sum())
 
+    def work(s):
+        """Heat per time that the outside flow puts into the swirls by shoving them about."""
+        F = lambda a: fft.irfft(fft.ifft(a, axis=-2, norm="forward"), s.shape[1], norm="forward"); G = np.einsum("mv,mvxy->mxy", s.w, s.g); n = s.ky.shape[1]
+        N = -fft.fft(fft.rfft(F(1j * s.kx * s.J * s.outer) * F(1j * s.ky * G), norm="forward")[..., :n], axis=-2, norm="forward") * s.keep; return float((s.two * np.real(np.conj(s.phi(s.g)) * (s.J * N).sum(0))).sum())
+
     def size(s):
         """Average wavenumber along the swirls' drift (weighted by how strong each is), and the share of the potential in flat sheared flows."""
         P = s.two * np.abs(s.phi(s.g)) ** 2; q = P * (s.ky > 0); return float((q * s.ky).sum() / q.sum()), float(P[:, 0].sum() / P.sum())
@@ -80,7 +86,7 @@ class Slab:
         p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0)))[:, :1 if flat else None].sum())
 
     def loss(s):
-        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum()) + s.drag * 2 * s.store(flat=True)
+        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum()) + s.drag * 2 * s.store(flat=True) - (s.work() if s.push else 0)
 
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
@@ -102,12 +108,9 @@ def jobs(size):
 
 
 def trials(size):
-    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Fourth round: how much drag on the flat flows can the calm state take?"""
-    out = []
-    for drag in (3e-4, 1e-3, 3e-3, 1e-2, 3e-2):
-        for start, tilt in ((.4, .11), (.05, .11), (.4, .08)): out.append((f"drag {drag:g} " + ("strong" if start > .1 else "faint"), tilt, dict(start=start, dt=.02 if start > .1 else .04, drag=drag)))
-    out.append(("drag 0.003 strong wide", .11, dict(start=.4, dt=.02, drag=3e-3, nx=192, ny=192, box=(94.2, 94.2))))
-    return [dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else 1500.0, seed=9, trial=True, kw={**dict(nm=6, nv=24, nx=128, ny=128, blur=.1), **kw, **(dict(nx=24, ny=24, box=(62.8, 62.8)) if size == "quick" else {})}, i=i, ions=0) for i, (tag, tilt, kw) in enumerate(out)]
+    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Fifth round: how strong must a flow held from outside be to stop swirls growing from faint ones?"""
+    todo = [(.11, n, A, 128) for n in (1, 2) for A in (1, 2, 4, 8)] + [(.11, 3, 1, 128), (.11, 3, 2, 128), (.08, 1, 2, 128), (.08, 1, 4, 128), (.08, 1, 8, 128), (.08, 2, 2, 128), (.08, 2, 4, 128), (.11, 1, 4, 192)]
+    return [dict(kind="swirls", tag=f"push {A} bands {n} grid {g}", tilt=t, T=10.0 if size == "quick" else 800.0, seed=10, trial=True, kw=dict(nm=6, nv=24, nx=24 if size == "quick" else g, ny=24 if size == "quick" else g, dt=.04, blur=.1, start=.05, push=float(A), bands=n), i=i, ions=0) for i, (t, n, A, g) in enumerate(todo)]
 
 
 def do(j, seed, load=None, keep=None, wait=None):

@@ -265,3 +265,5 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 **28 December 2026, progress on the proper simulation.** The step 5 re-test passed, 8 of 8. Question A3, for turbulence driven by the ion temperature slope in a simple slab: **kills**. Steps 1 to 5 of 8 are done. A second, calm state was seen and is being looked at.
 
 **28 December 2026, fourth round of look-only trials.** The calm state seen in step 5 depends on flat flows that nothing in the model slows down. This round puts a brake on them, from 0.0003 to 0.03 per unit of time (slope length over ion speed), from strong and from faint starts, to find how much the calm state can take. Not marked, not results.
+
+**29 December 2026, fifth round of look-only trials.** The fourth round showed that the calm state fades when anything drags on the flat flows. So this round holds a steady flow from outside, as electrodes at the edge would, and starts from faint swirls. How strong must the flow be to stop them growing? Not marked, not results.

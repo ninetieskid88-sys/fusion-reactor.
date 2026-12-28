@@ -41,3 +41,14 @@ def test_drag_fades_flat_flows_at_its_own_rate_and_stays_in_the_books():
     s = S.Slab(nx=16, ny=16, nm=6, nv=24, damp=0, blur=0, drag=.05, drive=0.0); s.g *= 0; s.g[..., 1, 0] = s.g[..., -1, 0] = .1; a = abs(s.phi(s.g)[1, 0]); w = s.store(); lost = 0.0
     for _ in range(100): l = s.loss(); s.step(); lost += (l + s.loss()) / 2 * s.dt
     assert abs(abs(s.phi(s.g)[1, 0]) / a / math.exp(-.5) - 1) < 1e-4 and abs((w - s.store()) / lost - 1) < 1e-3
+
+
+def test_a_flow_held_from_outside_is_counted_in_the_books():
+    r = S.do(dict(tag="main", tilt=.11, T=20.0, seed=1, kw=dict(S.MAIN, nx=24, ny=24, box=(62.8, 62.8), dt=.05, start=.3, push=3.0, bands=2)), 1); assert r["books"] < 1e-3
+
+
+def test_an_even_push_just_carries_waves_along():
+    """Where the outside flow is steepest, a wave far shorter than the bands moves at the flow's own speed."""
+    s = S.Slab(nx=64, ny=16, nm=4, nv=8, damp=0, blur=0, drive=0.0, tilt=0.0, push=2.0, dt=.01); s.g *= 0; s.J = s.J * 0 + 1; s.G0 = s.G0 * 0; s.den = s.den * 0 + 1e9; s.g[..., 0, 1] = 1
+    for _ in range(100): s.step()
+    f = np.fft.ifft(s.g[0, 0, :, 1]) * 64; x = np.arange(64) / 64 * 62.8; k = .1000507; v = -k * 2 * math.sqrt(2) * np.sin(k * x); assert np.abs(f - np.exp(-1j * k * v * 1.0)).max() < 1e-3
