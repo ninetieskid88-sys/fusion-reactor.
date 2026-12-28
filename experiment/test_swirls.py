@@ -35,3 +35,9 @@ def test_marks():
     ok, v = fake(); assert all(ok.values()) and v == "kills", ok
     assert fake(k=.8)[1] == "partial" and fake(k=2.0)[1] == "partial" and fake(k=6.0)[1] == "supports"
     for bad, kw in (("S1", dict(grow=1.02)), ("S2", dict(books=.01)), ("S3", dict(fade=.9))): ok, v = fake(**kw); assert not ok[bad] and v == "no answer yet"
+
+
+def test_drag_fades_flat_flows_at_its_own_rate_and_stays_in_the_books():
+    s = S.Slab(nx=16, ny=16, nm=6, nv=24, damp=0, blur=0, drag=.05, drive=0.0); s.g *= 0; s.g[..., 1, 0] = s.g[..., -1, 0] = .1; a = abs(s.phi(s.g)[1, 0]); w = s.store(); lost = 0.0
+    for _ in range(100): l = s.loss(); s.step(); lost += (l + s.loss()) / 2 * s.dt
+    assert abs(abs(s.phi(s.g)[1, 0]) / a / math.exp(-.5) - 1) < 1e-4 and abs((w - s.store()) / lost - 1) < 1e-3

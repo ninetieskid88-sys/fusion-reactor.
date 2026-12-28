@@ -27,7 +27,8 @@ def growth(k, tilt, te, start=(-.3 + .3j, -.1 + .1j, -.6 + .2j, -1 + .1j)):
 
 
 class Slab:
-    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3):
+    def __init__(s, tilt=.11, te=1.0, nx=64, ny=64, box=(62.8, 62.8), nv=32, nm=8, dt=.1, damp=.01, blur=.002, drive=1.0, seed=1, start=1e-3, drag=0.0):
+        s.drag = drag  # a brake on the flat flows alone: they fade at exactly this rate if nothing feeds them
         s.kx = 2 * math.pi * np.fft.fftfreq(nx, box[0] / nx)[:, None]; s.ky = 2 * math.pi * np.arange(ny // 2 + 1)[None] / box[1]; s.shape = (nx, ny); s.dt, s.drive, s.te, s.tilt = dt, drive, te, tilt
         s.keep = (np.abs(s.kx) < np.abs(s.kx).max() * 2 / 3) & (s.ky < s.ky.max() * 2 / 3); k2 = s.kx ** 2 + s.ky ** 2; s.v = ((np.arange(nv) + .5) / nv * 2 - 1) * 5.0; m, wm = np.polynomial.laguerre.laggauss(nm)
         s.wv = np.exp(-s.v ** 2 / 2); s.wv /= s.wv.sum(); s.w = wm[:, None] * s.wv[None]; s.E = m[:, None] + s.v[None] ** 2 / 2 - 1.5  # w is the resting bell curve, so g below is the change over it
@@ -58,6 +59,7 @@ class Slab:
                 for v in range(0, len(H), 4):
                     q = g[m, v:v + 4]; w = a * F(iky * q); w -= b * F(ikx * q); o[v:v + 4] -= fft.fft(fft.rfft(w, norm="forward")[..., :n], axis=-2, norm="forward", overwrite_x=True) * s.keep
             out[m] = o
+        if s.drag: out[..., 0] -= s.drag * g[..., 0]
         return out
 
     def step(s):
@@ -73,12 +75,12 @@ class Slab:
         """Average wavenumber along the swirls' drift (weighted by how strong each is), and the share of the potential in flat sheared flows."""
         P = s.two * np.abs(s.phi(s.g)) ** 2; q = P * (s.ky > 0); return float((q * s.ky).sum() / q.sum()), float(P[:, 0].sum() / P.sum())
 
-    def store(s):
+    def store(s, flat=False):
         """What the swirls themselves can never create or destroy: only the slope feeds it, and only friction eats it."""
-        p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0))).sum())
+        p = s.phi(s.g); return float(.5 * (s.two * s.keep * (np.einsum("mv,mvxy->xy", s.w, np.abs(s.g) ** 2) + s.den * np.abs(p) ** 2 * (s.k2 > 0)))[:, :1 if flat else None].sum())
 
     def loss(s):
-        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum())
+        H = s.g + (s.J * s.phi(s.g))[:, None]; C = s.damp * s.smooth(H) - s.blur * H; return float(-(s.two * np.einsum("mv,mvxy->xy", s.w, np.real(np.conj(H) * C))).sum()) + s.drag * 2 * s.store(flat=True)
 
 
 TILTS, GROWING = (.08, .11, .15), ((.3, .11), (.5, .11), (.7, .11), (.5, .15))  # main tilts, and the (wavenumber, tilt) pairs whose growth is checked
@@ -100,13 +102,12 @@ def jobs(size):
 
 
 def trials(size):
-    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Third round: does the box or a strong start matter?"""
-    mid, big = dict(nx=192, ny=192, box=(94.2, 94.2)), dict(nx=256, ny=256, box=(125.6, 125.6)); base = dict(nm=6, nv=24, dt=.05, blur=.1, start=.05); out = []
-    for tag, tilt, T, kw in (("box 126", .11, 1000, big), ("box 126", .08, 1000, big), ("finer grid", .11, 1000, dict(mid, nx=256, ny=256)), ("half step", .11, 800, dict(mid, dt=.025)), ("finer speeds", .11, 700, dict(mid, nm=10, nv=40)),
-        *(("box 94", t, 1000, mid) for t in (.08, .11, .15)), ("strong start", .11, 1000, dict(nx=128, ny=128, start=.4, dt=.025)), ("strong start", .08, 1000, dict(nx=128, ny=128, start=.4, dt=.025)),
-        ("box 63", .11, 1200, dict(nx=128, ny=128)), ("box 63", .08, 1200, dict(nx=128, ny=128)), ("less friction", .11, 1000, dict(mid, damp=.005, blur=.05)), ("more friction", .11, 1000, dict(mid, damp=.03, blur=.2)), ("box 94", .05, 1000, mid), ("strong start", .15, 1000, dict(nx=128, ny=128, start=.4, dt=.025))):
-        out.append(dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else float(T), seed=8, trial=True, kw={**base, **kw, **(dict(nx=24, ny=24) if size == "quick" else {})}, i=len(out), ions=0))
-    return out
+    """Look-only runs, used to choose settings before marks are locked. They are never marked and never count as a result. Fourth round: how much drag on the flat flows can the calm state take?"""
+    out = []
+    for drag in (3e-4, 1e-3, 3e-3, 1e-2, 3e-2):
+        for start, tilt in ((.4, .11), (.05, .11), (.4, .08)): out.append((f"drag {drag:g} " + ("strong" if start > .1 else "faint"), tilt, dict(start=start, dt=.02 if start > .1 else .04, drag=drag)))
+    out.append(("drag 0.003 strong wide", .11, dict(start=.4, dt=.02, drag=3e-3, nx=192, ny=192, box=(94.2, 94.2))))
+    return [dict(kind="swirls", tag=tag, tilt=tilt, T=10.0 if size == "quick" else 1500.0, seed=9, trial=True, kw={**dict(nm=6, nv=24, nx=128, ny=128, blur=.1), **kw, **(dict(nx=24, ny=24, box=(62.8, 62.8)) if size == "quick" else {})}, i=i, ions=0) for i, (tag, tilt, kw) in enumerate(out)]
 
 
 def do(j, seed, load=None, keep=None, wait=None):
