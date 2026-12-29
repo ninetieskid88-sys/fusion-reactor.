@@ -2,8 +2,41 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 29 December 2026: look-only trials, the plasma ring in 3D, round 2
+**Not a result, never marked.** GitHub run 52473663492, all 16 runs in. Same units as round 1. Numbers in `runs/20261229-ring-looks/round2.json`.
+
+**The tipping is real, and friction was hiding it in small rings.**
+
+| Skin radius in ion orbits | Friction | Biggest lean |
+|---|---|---|
+| 11 (about The dream) | as round 1 | 0.03 |
+| 11 | half | 0.09 |
+| 11 | a fifth | **0.12** |
+| 15 | as round 1 | 0.08 |
+| 15 | half | 0.15 |
+| 22 | as round 1 | 0.13 to 0.17 |
+| 22 | a fifth | 0.23 to 0.24 |
+| 33 | as round 1 | 0.13 to 0.15 |
+
+So round 1's hint that small rings may be safe does not hold up.
+
+**How fast.** Lean growth, from 0.008 to 0.06 of the wall field, against Belova's fit. A search summary of the 2000 IAEA paper gives that fit a front number of about 2, which our first reading missed, so the guide is twice what we wrote in round 1. We have not read that page ourselves.
+
+| Orbits | Ours | Guide with the 2 |
+|---|---|---|
+| 11 | 0.027 (half friction, energy steady), 0.031 (a fifth, and it heated) | 0.039 |
+| 15 | 0.019, 0.025 | 0.037 |
+| 22 | 0.028 to 0.042, half step 0.032, finest grid 0.030 | 0.031 |
+| 33 | 0.035, 0.039 | 0.024 |
+
+The same size as the guide, but not the same trend, and a fainter shove gave a slower rate (0.015) and a bigger one a faster rate (0.063). The rate from single runs is muddied by ripples in the start, so it is not good enough to mark.
+
+**A fault to fix.** With low friction the simulation makes heat from nothing: total energy rose 7 to 30%, worst at 11 orbits. With the old friction it fell 4 to 9%. No run with low friction can count until this is gone.
+
+**Next, round 3.** Every case is shoved both ways from the same start, and half the difference is the tipping alone. A finer kind of smoothing replaces most of the friction: it acts on grid-sized ripples and leaves the ring's field alone.
+
 ## 29 December 2026: look-only trials, the plasma ring in 3D, round 1
-**Not a result, never marked.** GitHub run 52444412186, `experiment/tilt.py`, 1.5 million ions or more a run, times in 1 / wc at the wall field. The numbers are in `runs/20261229-ring-looks/round1.json`. 10 runs finished and 2 broke at the start because two runs used the file library at once (fixed). The last 4 were still going when this was written.
+**Not a result, never marked.** GitHub run 52444412186, `experiment/tilt.py`, 1.5 million ions or more a run, times in 1 / wc at the wall field. The numbers are in `runs/20261229-ring-looks/round1.json`. 10 runs finished and 2 broke at the start because two runs used the file library at once (fixed). The last 4 finished later and are in the file.
 
 **It stays a ring.** No run fell apart by time 200. The skin shrank 5 to 15% and the trapped field faded 21 to 59%. Most of that fading is friction we put in, which is far stronger than a hot plasma's.
 

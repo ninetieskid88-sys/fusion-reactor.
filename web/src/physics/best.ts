@@ -34,7 +34,7 @@ export function leaks(q: { T: number; n: number; B: number; radius: number; leng
   const ions = own(q.chiBumps + s.chi), electrons = range[1] // the kinder of the two, so it is not the reason a design fails unless both say so
   return { ions, bumps: own(q.chiBumps), electrons, range, swirls: s, tau: (1 + q.ePerIon) / (1 / ions + q.ePerIon / electrons) }
 }
-/** Belova's fit to 3D ring simulations: seconds for a small lean to grow 2.7 times. tag: simplified, published. https://w3.pppl.gov/~ebelova/aps_inv05.pdf */
+/** Belova's fit to 3D ring simulations, with its front number of about 2: seconds for a small lean to grow 2.7 times. tag: simplified, published. https://w3.pppl.gov/~ebelova/aps_inv05.pdf */
 export function tip(q: { n: number; B: number; radius: number; length: number; mass: number; orbit: number }) {
-  const tall = q.length / 2 / q.radius, va = q.B / Math.sqrt(MU0 * q.n * q.mass * AMU); return ((q.radius * tall) / va) * Math.exp((3 * tall * q.orbit) / q.radius)
+  const tall = q.length / 2 / q.radius, va = q.B / Math.sqrt(MU0 * q.n * q.mass * AMU); return ((q.radius * tall) / va / 2) * Math.exp((3 * tall * q.orbit) / q.radius)
 }

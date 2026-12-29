@@ -79,6 +79,7 @@ hybrid_pic_model.n0_ref={N0}
 hybrid_pic_model.gamma=1.0
 hybrid_pic_model.n_floor={j['floor'] * N0}
 hybrid_pic_model.plasma_resistivity(rho,J,t)={j['eta'] * MU0 * s['va'] * s['skin']!r}
+hybrid_pic_model.plasma_hyper_resistivity(rho,B)={j['fine'] * MU0 * s['va'] * s['skin'] * (dx / math.pi) ** 2!r}
 hybrid_pic_model.substeps={sub}
 warpx.B_ext_grid_init_style=read_from_file
 warpx.read_fields_from_path=b.h5
@@ -102,7 +103,7 @@ F.intervals={max(1, round(1 / dt))}
 
 
 ONE = threading.Lock()   # the file library breaks if two runs use it at once
-BASE = dict(depth=.05, c=.8, size=11.0, te=1.0, thin=.15, nx=48, nz=80, per_cell=12, dt=.1, T=10.0, every=5.0, floor=.12, safe=.42, eta=1e-3, nudge=0.0, grid=80)
+BASE = dict(depth=.05, c=.8, size=11.0, te=1.0, thin=.15, nx=48, nz=80, per_cell=12, dt=.1, T=10.0, every=5.0, floor=.12, safe=.42, eta=1e-3, fine=0.0, nudge=0.0, grid=80)
 
 
 def measure(d, s):
@@ -125,11 +126,11 @@ def measure(d, s):
 
 def trials():
     """Look-only: nothing here is marked. Times in turns / 2 pi."""
-    a = dict(size=22.0, nx=64, nz=104, nudge=.1); b = dict(size=11.0, nudge=.1, dt=.05)   # round 2. Round 1 is in docs/RESEARCH_LOG.md
-    t = [dict(a, tag="22 half friction", eta=5e-4), dict(a, tag="22 fifth friction", eta=2e-4), dict(a, tag="22 fifth friction half step", eta=2e-4, dt=.05), dict(a, tag="22 half step", dt=.05), dict(a, tag="22 more ions", per_cell=36), dict(a, tag="22 other start", seed=2),
-         dict(a, tag="22 faint nudge", nudge=.03), dict(a, tag="22 finest", nx=80, nz=128, T=150.0), dict(a, tag="33", size=33.0), dict(a, tag="33 finest", size=33.0, nx=80, nz=128, T=150.0), dict(a, tag="15 half friction", size=15.0, eta=5e-4, T=150.0),
-         dict(b, tag="11 half friction", eta=5e-4), dict(b, tag="11 fifth friction", eta=2e-4), dict(b, tag="11 other start", seed=2), dict(b, tag="11 big nudge", nudge=.3), dict(a, tag="22 big nudge", nudge=.3)]
-    return [dict(BASE, T=200.0, every=10.0, seed=1, i=i) | q for i, q in enumerate(t)]
+    # Round 3: every case twice, shoved one way and then the other from the same start. Half the difference is the tipping, with the start's own ripples taken out.
+    a = dict(size=22.0, nx=64, nz=104, eta=2e-4, fine=2e-3); b = dict(a, dt=.05, nx=48, nz=80)
+    t = [dict(a, tag="22"), dict(a, tag="22 more smoothing", fine=1e-2), dict(a, tag="22 more ions", per_cell=30), dict(a, tag="22 finest", nx=80, nz=128, per_cell=8), dict(a, tag="33", size=33.0), dict(a, tag="15", size=15.0), dict(b, tag="11", size=11.0), dict(b, tag="11 more smoothing", size=11.0, fine=1e-2)]
+    t = [dict(q, nudge=.05 * way) for q in t for way in (1, -1)]
+    return [dict(BASE, T=150.0, every=5.0, seed=1, i=i) | q for i, q in enumerate(t)]
 
 
 def do(j, minutes=325.0):
@@ -142,7 +143,7 @@ def do(j, minutes=325.0):
             p = subprocess.Popen([os.path.join(os.environ["WARPX"], "warpx.3d"), "in"], cwd=d, stdout=log, stderr=log, env=dict(os.environ, OMP_NUM_THREADS="1"))
             try: code = p.wait(60 * minutes)
             except subprocess.TimeoutExpired: p.kill(); p.wait(); code = "ran out of time"; max((d / "diags").rglob("*.h5"), key=lambda f: f.stat().st_mtime).unlink()   # the last file may be half written
-        books = {k: [[float(v) for v in l.split()[:3]] for l in (d / f"diags/reducedfiles/{k}.txt").read_text().splitlines() if l[0] != "#"][::10] for k in "EF"}
+        books = {k: [[float(v) for v in l.split()[:3]] for l in (d / f"diags/reducedfiles/{k}.txt").read_text().splitlines() if l[0] != "#"][::5 if j["T"] > 20 else 1] for k in "EF"}
         with ONE: rows = measure(d, s)
         r = dict(j, code=code, ions=N, steps=steps, sub=sub, unit=dict(half=s["half"] / s["rho"], va=s["va"] / s["vt"], skin=s["skin"] / s["rho"]), books=books, rows=[dict(o, t=o["t"] * j["dt"]) for o in rows], tail="" if code == 0 else (d / "log").read_text()[-1500:])
     except Exception as e: r = dict(j, code="broke", tail=repr(e))
