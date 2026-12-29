@@ -2,9 +2,11 @@
 // tag: physics = reactivities, bremsstrahlung, energy bookkeeping. tag: simplified = everything about heat leakage,
 // orbit loss, one temperature for ions and electrons, impurities that radiate but do not dilute the fuel.
 import { TOP, synchrotron } from './hot'
-export const E = 1.602176634e-19, MU0 = 4e-7 * Math.PI, AMU = 1.66053907e-27
+import { leaks, type Best } from './best'
+import { AMU, E, MU0 } from './constants'
+export { AMU, E, MU0 }
 export type Fuel = 'D-T' | 'D-D' | 'D-He3'
-export interface Params { B: number; radius: number; length: number; beta: number; T0: number; heat: number; turbulence: number; zeff: number; fuel: Fuel; overhead: number; /** Heat leak switched off. Impossible, for curiosity only. */ sealed?: boolean }
+export interface Params { B: number; radius: number; length: number; beta: number; T0: number; heat: number; turbulence: number; zeff: number; fuel: Fuel; overhead: number; /** Heat leak switched off. Impossible, for curiosity only. */ sealed?: boolean; /** Heat leaks from our own tested simulations instead of the turbulence knob. */ best?: Best }
 
 // Bosch & Hale, Nucl. Fusion 32 (1992) 611, table VII. Fits hold to 100 keV (190 keV for D-He3).
 type Fit = { BG: number; mc2: number; C: number[]; max: number }
@@ -51,7 +53,8 @@ export function rates(T: number, n: number, p: Params): Rates {
   const ne = n * f.ePerIon, xray = 5.35e-37 * (p.zeff - 1 + f.Zfuel) * ne * ne * Math.sqrt(T) * V
   const m = f.mass * AMU, rhoI = Math.sqrt(m * T * 1000 * E) / (f.Z * E * B)
   const nu = (4.8e-8 * f.Z4 * n * 1e-6 * 17) / Math.sqrt(f.mass) / (T * 1000) ** 1.5
-  const chiClassical = 2 * rhoI ** 2 * nu, chi = chiClassical + (p.turbulence * (rhoI / a) * T * 1000) / B
+  const chiClassical = 2 * rhoI ** 2 * nu, own = p.best && !p.sealed ? leaks({ T, n, B, radius: a, length: p.length, mass: f.mass, charge: f.Z, ePerIon: f.ePerIon, chiBumps: chiClassical }, p.best) : null
+  const chi = own ? a ** 2 / (5.78 * own.tau) : chiClassical + (p.turbulence * (rhoI / a) * T * 1000) / B
   const free = p.sealed ? xray + synchrotron(ne, T, B) * V : xray // with the leak off, circling electrons are what is left to cool it
   if (p.sealed) { const gross = 0.35 * (fusion + p.heat); return { T, W, beta: ((1 + f.ePerIon) * n * T * 1000 * E) / (B ** 2 / (2 * MU0)), fusion, alpha, alphaLost: charged - alpha, xray: free, conduction: 0, heat: p.heat, dWdt: alpha + p.heat - free, tau: W / Math.max(free, 1e-9), tauNeeded: W / Math.max(alpha + p.heat, 1e-9), chi: 0, chiClassical, rhoI, gross, net: gross - p.heat / 0.6 - p.overhead, Q: p.heat > 0 ? fusion / p.heat : Infinity, wallLoad: (free + charged - alpha) / (2 * Math.PI * a * p.length), neutrons } }
   const tau = a ** 2 / (5.78 * chi), conduction = W / tau, gain = alpha + p.heat - xray

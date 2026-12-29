@@ -1,6 +1,7 @@
 // Question A2: do electrons leak the heat anyway? An estimate from published measurements, by the method and marks fixed in
 // docs/PREDICTIONS.md. tag: simplified = every extrapolation here. tag: physics = the collisional minimum (Braginskii, NRL Formulary).
-import { E, MU0, formationDensity, rates, type Params } from '../physics/power'
+import { E, MU0 } from '../physics/constants'
+import { formationDensity, rates, type Params } from '../physics/power'
 /** TAE's C-2U: Gota et al. 2017, Nuclear Fusion 57, 116021, figure 8 and text. T in eV, tau in s, pressure from (Ti + Te) = 1 keV and beta = 0.9. */
 export const C2U = { T: 126, tau: 0.24e-3, a: 0.35, n: 2.5e19, B: Math.sqrt((2 * MU0 * 2.5e19 * 1000 * E) / 0.9), power: 1.8 }
 const ME = 9.1093837e-31, SLACK = { M1: 2.6, M2: 2.3 }

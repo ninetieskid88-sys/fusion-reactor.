@@ -31,6 +31,7 @@ import { cloudSheet } from './console/cloudsheet'
 import { Coffee } from './console/coffee'
 import { Logbook } from './research/logbook'
 import { logSheet } from './console/logsheet'
+import { bestSheet } from './console/bestsheet'
 import { realSheet } from './console/realsheet'
 import './style.css'
 
@@ -118,7 +119,7 @@ function alertBox() {
   $('alert-title').textContent = e.title; $('alert-why').textContent = e.why; $('alert-todo').textContent = e.todo; $('alert-ok').textContent = e.silenced ? 'Making it safe' : 'Evacuate'; ($('alert-ok') as HTMLButtonElement).disabled = e.silenced
 }
 let envBase = 0.13; party.onsound = (big) => sound.win(big)
-plant.records = () => research.records; plant.onwin = (big) => { party.start(big); if (plant.win!.title === 'Net power') voice.say('net'); status.textContent = `${plant.win!.title}. ${plant.win!.sub}` }; room.scene.add(party.group)
+plant.records = () => research.records; plant.onwin = (big) => { party.start(big); if (plant.win!.title.startsWith('Net power')) voice.say('net'); status.textContent = `${plant.win!.title}. ${plant.win!.sub}` }; room.scene.add(party.group)
 renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true
 
 // ---- cameras inside the machine. The last one rides on the robot.
@@ -306,6 +307,7 @@ function act(id: string) {
     case 'auto': autos.open(); break
     case 'log': logs.open(); break
     case 'real': real.open(); break
+    case 'best': best.open(); break
     case 'clouds': clouds.open(); void link.pull(); break
     case 'sip': coffee.sip(); break
     case 'refill': coffee.refill(!!plant.emergency); break
@@ -322,7 +324,7 @@ function act(id: string) {
   refresh()
 }
 document.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)))
-const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyO: 'auto', KeyP: 'clouds', KeyN: 'log', KeyM: 'real', KeyC: 'sip', KeyV: 'refill', KeyB: 'clipboard', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
+const KEYS: Record<string, string> = { Digit1: 'cam0', Digit2: 'cam1', Digit3: 'cam2', Digit4: 'cam3', Digit5: 'cam4', KeyI: 'ions', KeyG: 'fog', KeyE: 'energy', KeyL: 'lamp', KeyH: 'dock', KeyQ: 'window', KeyU: 'quick', KeyJ: 'best', KeyO: 'auto', KeyP: 'clouds', KeyN: 'log', KeyM: 'real', KeyC: 'sip', KeyV: 'refill', KeyB: 'clipboard', Enter: 'fire', KeyK: 'ack', KeyX: 'scramnow', Space: 'exp:play', Period: 'exp:nextframe', Comma: 'exp:prevframe', BracketRight: 'exp:forward', BracketLeft: 'exp:rewind' }
 const FLY = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return
@@ -466,11 +468,12 @@ const auto: Auto = new Auto((b) => { autos.draw(); if (b?.news.length && auto.on
 const autos = autoSheet(auto, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = `Starting up for ${about(p)}` })
 const link: CloudLink = new CloudLink(auto, () => { clouds.draw(); autos.draw(); real.draw() }, !still && !blind), clouds = cloudSheet(link, auto), real = realSheet(link, () => plant.set, (t) => labBook.note(t))
 const labBook: Logbook = new Logbook(archive, () => logs.draw(), (!still && !blind) || q.has('book')), logs = logSheet(labBook); archive.onremove = (s) => labBook.remove(s)
+const best = bestSheet(() => plant.set, (p) => { plant.watch(p); monitor.boot = true; monitor.page = 'shots'; monitor.big = 'now'; archive.picked = null; goTo('room'); status.textContent = 'Starting up with the most realistic leaks' }, (t) => labBook.note(t))
 const loud = () => { sound.volume = gfx.vol / 100; voice.volume = gfx.voice / 100 }; loud()
 const sheet = settingsSheet(gfx, (k) => { loud(); if (k !== 'vol' && k !== 'voice' && k !== 'mood' && k !== 'suit') { detail = 1; applyGfx() } }); $('gear-key').addEventListener('click', sheet.open)
 document.querySelectorAll('.share button').forEach((b) => b.addEventListener('click', () => ($('gfx') as HTMLDialogElement).close()))
 $('manual-body').innerHTML = manual; const book = $('manual') as HTMLDialogElement; book.addEventListener('click', (e) => { if (e.target === book || (e.target as HTMLElement).dataset.close !== undefined) book.close() })
-document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; ($('auto') as HTMLDialogElement).close(); if (w === 'auto') act('auto'); else if (w === 'clouds') act('clouds'); else if (w === 'log' || w === 'real') act(w); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
+document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => b.addEventListener('click', () => { ($('gfx') as HTMLDialogElement).close(); const w = b.dataset.open; ($('auto') as HTMLDialogElement).close(); if (w === 'auto') act('auto'); else if (w === 'clouds') act('clouds'); else if (w === 'log' || w === 'real' || w === 'best') act(w); else if (w === 'settings') sheet.open(); else if (w === 'manual') book.showModal(); else tour.go(0) }))
 for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => sound.wake(), true)
 
 press($('alert-ok'), () => act('ack')); press($('alert-min'), () => { const m = $('alert').classList.toggle('min'); $('alert-min').textContent = m ? 'What happened' : 'Look around' })
@@ -517,7 +520,7 @@ function frame(t: number, dt: number) {
 }
 room.scene.updateMatrixWorld(true); place(); applyGfx(); drawDesk(true)
 if (matchMedia('(pointer: coarse)').matches) for (const n of ['gesturestart', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault())
-if (q.has('test')) Object.assign(window, { __desk: { real, look: () => [place0, gaze.x, slip.x], coffee, link, labBook, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
+if (q.has('test')) Object.assign(window, { __desk: { real, best, look: () => [place0, gaze.x, slip.x], coffee, link, labBook, auto, tour, sound, voice, mood: () => ({ shake, wrecked, beacon: room.beacon.intensity, key: room.lamps.key.intensity, crack: room.paneMat.uniforms.uCrack.value, feed: room.rov.visible, danger: plant.danger, tremble, cracked, dread: +$('dread').style.opacity, wallK, melt: uniforms.uMelt.value, suited, warn: $('warn').hidden ? '' : $('warn').textContent, meaning: $('meaning').hidden ? '' : $('meaning').textContent }), gfx, zoom: () => zoom, where: () => place0, frameNow: () => frame(performance.now() / 1000, 0.03), room, act, plant, archive, ions, party, monitor, research, robot, state: () => ({ active, x: robot.pos.x, yaw: robot.yaw, ions: ions.alive, on: ions.on, sample: ions.sample, status: plant.status.join('|'), sw: Object.values(plant.sw).map(Number).join(''), field: plant.field, set: plant.set, T: view.r?.now.T, t: view.r?.t, net: view.r?.now.net, verdict: view.shot?.verdict, number: view.shot?.id, shots: archive.shots.length, live: view.live, pos: archive.pos, playing: archive.playing, speed: archive.speed, seed: ions.set.seed, saved: archive.saved, running: plant.running, alarms: [...plant.lit].join(' '), turn, lean, left: left.tab, right: right.tab, coverOpen, slow: view.r?.slow, ionSlow: stats.slow }), at: (id: string) => { const o = id === 'pad0' ? room.tabs[0].mesh : id === 'pad1' ? room.tabs[1].mesh : id === 'main' ? room.main.mesh : id === 'exp' ? room.exp.mesh : room.pick.find((p) => p.userData.act === id)!; const v = o.getWorldPosition(new THREE.Vector3()).project(eye); return [((v.x + 1) / 2) * view0.w + view0.x, ((1 - v.y) / 2) * view0.h + view0.y] } } })
 if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&look
   if (q.has('fire')) { plant.load(+q.get('fire')!); plant.quickStart(); plant.fire(true) }
   ;(q.get('press') ?? '').split(',').filter(Boolean).forEach(act); breakUp = 0
@@ -533,6 +536,7 @@ if (still) { // one frame for a picture: ?still&fire=2&wait=0.5&press=a,b&pad=0&
   if (q.has('hot')) { plant.seal(); plant.change('heat', +q.get('hot')! * 1e6); plant.quickStart(); plant.fire(true) }
   if (q.has('clouds')) clouds.open()
   if (q.has('real')) { real.open(); if (q.get('real') === 'run') real.run(plant.set, 'the settings on the desk') }
+  if (q.has('best')) { best.open(); if (q.get('best') === 'run') best.run() }
   if (q.has('log')) setTimeout(logs.open, 250)
   if (q.has('sip')) { place(); coffee.sip(); coffee.step(+q.get('sip')!, 3, eye) }
   if (q.has('risk')) { plant.load(4); plant.quickStart() }

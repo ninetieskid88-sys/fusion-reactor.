@@ -95,7 +95,7 @@ export class Plant {
   private foresee() { this.expected = null; this.risk = null; this.dare = 0; this.ask({ id: 'preview', p: this.plan }) }
   /** The settings as they will be fired. */
   private get plan(): Params { return this.leakOff ? { ...this.set, sealed: true } : this.set }
-  get hypothetical() { return this.set.turbulence < 0.1 || this.leakOff }
+  get hypothetical() { return (this.set.turbulence < 0.1 && !this.set.best) || this.leakOff }
   say(s: string) { this.note = s; this.noteAge = 4 }
   /** The next thing the operator has to do, or '' when ready to fire. */
   get next() {
@@ -114,7 +114,7 @@ export class Plant {
   /** Load the most useful next shot, worked out from every past experiment. */
   suggest() { if (this.running) { this.say('Locked in shot'); return } const { p, why } = nextIdea(this.archive.shots, this.set); this.set = { ...p }; this.preset = -1; this.idea = why; this.foresee(); this.say('Next shot set') }
   /** What past shots say the hold time will be, before firing. */
-  foretell(p = this.set): Guess | null { if (this.leakOff) return null; const same = this.archive.shots.filter((s) => s.p.fuel === p.fuel), l = learn(same); return l ? { tau: expect(l, p).tau, from: l.shots } : null }
+  foretell(p = this.set): Guess | null { if (this.leakOff || p.best) return null; const same = this.archive.shots.filter((s) => s.p.fuel === p.fuel), l = learn(same); return l ? { tau: expect(l, p).tau, from: l.shots } : null }
   pause() { if (this.running) this.paused = !this.paused }
   faster(d: 1 | -1) { if (this.shot?.ending !== 'steady') { this.say('Not steady yet'); return } this.boost = Math.min(10000, Math.max(1, d > 0 ? this.boost * 10 : this.boost / 10)); this.paused = false }
   /** Watch one of the automatic experiments: its settings, then the real start-up, then it fires itself. */
@@ -157,7 +157,7 @@ export class Plant {
     const ion = (keV: number, seed: number) => ({ w: this.clock, set: { seed, radius: x.p.radius, halfLength: x.p.length / 2, B0: x.p.B, keV: Math.min(keV, 5e4), mass: x.p.fuel === 'D-D' ? 2 : 2.5, charge: x.p.fuel === 'D-He3' ? 1.5 : 1 } })
     if (!this.rec) {
       const id = this.archive.nextId
-      this.rec = { id, date: Date.now(), name: this.preset >= 0 ? PRESETS[this.preset].name : JSON.stringify(this.set) === this.watched ? 'From auto' : 'Custom', p: x.p, first: x.first, n: x.n, recs: [], samples: [ion(x.p.T0, id * 1000)], events: [], verdict: x.verdict, peakT: x.peakT, bestQ: x.bestQ, star: false, version: VERSION, wins: [], guess: this.guess }
+      this.rec = { id, date: Date.now(), name: this.preset >= 0 ? PRESETS[this.preset].name : JSON.stringify(this.set) === this.watched ? (this.set.best ? 'Most realistic' : 'From auto') : this.set.best ? 'Most realistic' : 'Custom', p: x.p, first: x.first, n: x.n, recs: [], samples: [ion(x.p.T0, id * 1000)], events: [], verdict: x.verdict, peakT: x.peakT, bestQ: x.bestQ, star: false, version: VERSION, wins: [], guess: this.guess }
       this.archive.begin(this.rec)
     }
     const rec = this.rec; append(rec, { w: this.clock, t: x.t, now: x.now, field: this.field, slow: x.slow, ending: x.ending }); rec.verdict = x.verdict; rec.peakT = x.peakT; rec.bestQ = x.bestQ
@@ -178,10 +178,10 @@ export class Plant {
   /** Each milestone counts once a shot, and only while the plasma is truly being held. */
   private milestones(x: Snap, rec: ShotRecord) {
     if (x.p.sealed || x.ending !== 'steady' || (x.verdict !== 'net' && x.verdict !== 'held')) return
-    const tag = x.p.turbulence < 0.1 ? 'Live model, hypothetical leakage' : 'Live model only, level 0'
+    const tag = x.p.best ? 'Tipping over not counted, not proof' : x.p.turbulence < 0.1 ? 'Live model, hypothetical leakage' : 'Live model only, level 0'
     const hit = (id: string, title: string, sub: string, big: boolean) => { if (this.seen.has(id)) return; this.seen.add(id); this.win = { title, sub: `${sub}. ${tag}.` }; rec.wins!.push({ frc: 'FRC record', any: 'Time record', net: 'Net power' }[id]!); rec.events.push({ w: this.clock, label: title.toLowerCase() }); this.boost = 1; this.onwin?.(big) }
     for (const q of this.records()) if (x.t > q.seconds) hit(q.id, q.id === 'frc' ? 'Longest FRC hold' : 'Longest plasma ever', `Held past ${time(q.seconds).join(' ')}, set by ${q.holder}`, q.id === 'any')
-    if (x.now.net > 0) hit('net', 'Net power', `${power(x.now.net).join(' ')} more electricity out than in`, true)
+    if (x.now.net > 0) hit('net', x.p.best ? 'Net power, on paper' : 'Net power', `${power(x.now.net).join(' ')} more electricity out than in`, true)
   }
   step(dt: number) {
     if ((this.noteAge -= dt) < 0) this.note = ''

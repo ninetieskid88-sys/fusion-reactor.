@@ -365,3 +365,6 @@ So the reference machine leaks about 3.8 times too fast **with no turbulence at 
 
 ## 26 December 2026: ions coasting in a calm plasma
 **Level 0. A look, not a test.** 100,000 ions, no collisions and no turbulence, in the reference machine. 36% were still inside at the end. The rest started on paths that lead out, because ion orbits are large compared with this plasma. The real density would settle to suit the orbits, which this does not model.
+
+## Note, 29 December 2026: what the control room's "Most realistic" button uses
+Not a result. `web/src/physics/best.ts` puts our tested numbers into the control room: live ions, bump leakage (tight tests), swirl leak at the three tested tilts and the 5.16 times cut with a push and drag (run `20261229-0107-github-push`), the exact limit where swirls stop, and electrons as the kinder of M1 and M2. The swirl numbers come from a straight slab with half a wave along the machine, and are often stretched past the tilts and orbit sizes tested; the screen says so. Tipping over is shown from Belova's published fit and is not counted in the power sums. It can rule a design out and never says one works.

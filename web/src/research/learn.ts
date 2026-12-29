@@ -13,7 +13,7 @@ const x = (B: number, a: number, T: number, turb: number) => [Math.log(B), Math.
 
 /** Fit ln(leakage) = c + sum k_i x_i by ridge-damped least squares, each shot counting equally. */
 export function learn(all: Past[]): Law | null {
-  const shots = all.filter((s) => !s.p.sealed) // nothing to learn from a shot with the heat leak switched off
+  const shots = all.filter((s) => !s.p.sealed && !s.p.best) // nothing to learn from a shot with the heat leak switched off
   const X: number[][] = [], y: number[] = [], w: number[] = []
   for (const s of shots) {
     const top = Math.max(...s.recs.map((r) => r.now.T)), good = s.recs.filter((r) => r.now.T > 0.4 * top && // the hot phase only: cold plasma leaks by a different rule
@@ -44,9 +44,9 @@ export function spare(i: Idea): Idea {
   return { p, why: i.why + ' Turned down to spare the wall.' }
 }
 /** The most useful next shot: first try what has never been varied, then follow the learned law, but never more than twice outside what has been tested. */
-export const nextIdea = (shots: Past[], now: Params): Idea => spare(idea(shots, now))
+export const nextIdea = (shots: Past[], now: Params): Idea => { const { best: _, ...toy } = now; return spare(idea(shots, toy)) } // learns the toy model only
 function idea(shots: Past[], now: Params): Idea {
-  const same = shots.filter((s) => s.p.fuel === now.fuel && s.p.turbulence === now.turbulence && s.p.zeff === now.zeff), l = learn(same)
+  const same = shots.filter((s) => s.p.fuel === now.fuel && s.p.turbulence === now.turbulence && s.p.zeff === now.zeff && !s.p.best), l = learn(same)
   if (!l) return { p: now, why: 'No shots yet at this leakage, impurity and fuel. Fire this one first.' }
   const base = [...same].sort((a, b) => b.first.tau / b.first.tauNeeded - a.first.tau / a.first.tauNeeded)[0].p
   const change = (k: Knob, f: number) => { const [lo, hi] = LIMITS[k], v = base[k] * f; return v <= hi && v >= lo ? v : base[k] / f }

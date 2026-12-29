@@ -18,7 +18,7 @@ export interface Entry {
 export function judge(p: Params, wall = 0, neutrons = 0): { kind: Kind; why: string[] } {
   const why: string[] = []; let kind: Kind = 'model'; const say = (k: Kind, s: string) => { why.push(s); if (kind === 'model') kind = k }
   if (p.sealed) say('impossible', 'Heat leak was switched off. Nothing real can do that.')
-  else if (p.turbulence < 0.1) say('hypothetical', `Heat leak set to ${+(p.turbulence * 100).toPrecision(2)}% of the usual formula. Nobody knows how to do that.`)
+  else if (p.turbulence < 0.1 && !p.best) say('hypothetical', `Heat leak set to ${+(p.turbulence * 100).toPrecision(2)}% of the usual formula. Nobody knows how to do that.`)
   if (p.beta < 0.5) say('unreal', 'Pressure is too low for this kind of plasma to exist.')
   if (p.B > LIMITS.B[1] * 1.001 || p.heat > LIMITS.heat[1] * 1.001) say('broken', 'Field or heating was past what the machine is built for.')
   if (wall > 10e6) say('broken', 'Heat on the wall went over 10 MW/m².')

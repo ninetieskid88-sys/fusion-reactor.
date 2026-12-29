@@ -12,7 +12,7 @@ export function logSheet(book: Logbook) {
   const row = (e: Entry) => {
     const p = e.settings, d = el('details'), s = el('summary'), t = el('div'), h = el('b', `Shot ${e.shot}: ${e.running ? 'running now' : RESULT[e.verdict] ?? e.verdict}`); h.append(el('i', badge(e), badge(e) === 'Worth a look' ? 'model' : e.kind === 'model' ? 'plain' : e.kind)); t.append(h, el('small', `${when(e.date)}, ${e.name}. ${e.bestNet === null ? `Lasted ${sec(e.held)}, never held steady.` : `Held for ${sec(e.held)}, ${pw(e.bestNet)} net.`}${e.device === book.device ? '' : ' Another device.'}${e.removed ? ' Deleted from the desk.' : ''}`)); s.append(t); d.append(s)
     for (const w of e.why) d.append(el('p', w))
-    d.append(el('p', `Settings: ${showKnob('B', p.B)}, ${showKnob('radius', p.radius)} radius, ${showKnob('length', p.length)} long, ${pw(p.heat)} heating, turbulence ${+p.turbulence.toPrecision(3)}, ${p.fuel}.`))
+    d.append(el('p', `Settings: ${showKnob('B', p.B)}, ${showKnob('radius', p.radius)} radius, ${showKnob('length', p.length)} long, ${pw(p.heat)} heating, ${p.best ? 'leaks from tested sims' : `turbulence ${+p.turbulence.toPrecision(3)}`}, ${p.fuel}.`))
     d.append(el('p', `Results: peak ${typeof e.peakT === 'number' ? e.peakT.toPrecision(3) : '?'} keV${e.bestNet !== null && typeof e.bestQ === 'number' ? `, best Q ${e.bestQ.toPrecision(3)}` : ''}${e.bestFusion === null ? '' : `, fusion ${pw(e.bestFusion)}`}${typeof e.leakVsClassical === 'number' ? `, heat leaked ${(+e.leakVsClassical.toPrecision(2)).toLocaleString('en')} times the least physics allows` : ''}.`)); return d
   }
   function draw() {
