@@ -4,7 +4,7 @@ The start is an exact standstill: ions at one temperature with no drift, and den
 both species on electrons. tag: physics for the ions and fields. tag: simplified: electrons are a massless fluid at one temperature, a thin even plasma fills the space outside, metal can, ends joined to each other.
 Units here: ion orbit rho at the wall field = 1, time in turns / 2 pi at that field, density with peak = 1.
 """
-import json, math, os, pathlib, shutil, subprocess, sys, tempfile, time
+import json, math, os, pathlib, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from . import shape
@@ -101,6 +101,7 @@ F.intervals={max(1, round(1 / dt))}
 """
 
 
+ONE = threading.Lock()   # the file library breaks if two runs use it at once
 BASE = dict(depth=.05, c=.8, size=11.0, te=1.0, thin=.15, nx=48, nz=80, per_cell=12, dt=.1, T=10.0, every=5.0, floor=.12, safe=.42, eta=1e-3, nudge=0.0, grid=80)
 
 
@@ -124,9 +125,10 @@ def measure(d, s):
 
 def trials():
     """Look-only: nothing here is marked. Times in turns / 2 pi."""
-    t = [dict(tag="main", nudge=.1), dict(tag="no nudge"), dict(tag="less friction", nudge=.1, eta=2e-4), dict(tag="big nudge", nudge=.3), dict(tag="other start", nudge=.1, seed=2), dict(tag="half step", nudge=.1, dt=.05), dict(tag="more ions", nudge=.1, per_cell=36),
-         dict(tag="cool electrons", nudge=.1, te=.2), dict(tag="thicker outside", nudge=.1, thin=.3, floor=.24), dict(tag="finer grid", nudge=.1, nx=64, nz=104, T=100.0), dict(tag="size 22", nudge=.1, size=22.0), dict(tag="size 22 finer", nudge=.1, size=22.0, nx=64, nz=104),
-         dict(tag="size 7", nudge=.1, size=7.0, nx=40, nz=64, dt=.08), dict(tag="size 15", nudge=.1, size=15.0), dict(tag="size 22 no nudge", size=22.0), dict(tag="size 7 no nudge", size=7.0, nx=40, nz=64, dt=.08)]
+    a = dict(size=22.0, nx=64, nz=104, nudge=.1); b = dict(size=11.0, nudge=.1, dt=.05)   # round 2. Round 1 is in docs/RESEARCH_LOG.md
+    t = [dict(a, tag="22 half friction", eta=5e-4), dict(a, tag="22 fifth friction", eta=2e-4), dict(a, tag="22 fifth friction half step", eta=2e-4, dt=.05), dict(a, tag="22 half step", dt=.05), dict(a, tag="22 more ions", per_cell=36), dict(a, tag="22 other start", seed=2),
+         dict(a, tag="22 faint nudge", nudge=.03), dict(a, tag="22 finest", nx=80, nz=128, T=150.0), dict(a, tag="33", size=33.0), dict(a, tag="33 finest", size=33.0, nx=80, nz=128, T=150.0), dict(a, tag="15 half friction", size=15.0, eta=5e-4, T=150.0),
+         dict(b, tag="11 half friction", eta=5e-4), dict(b, tag="11 fifth friction", eta=2e-4), dict(b, tag="11 other start", seed=2), dict(b, tag="11 big nudge", nudge=.3), dict(a, tag="22 big nudge", nudge=.3)]
     return [dict(BASE, T=200.0, every=10.0, seed=1, i=i) | q for i, q in enumerate(t)]
 
 
@@ -134,13 +136,15 @@ def do(j, minutes=325.0):
     """One run in a throwaway folder. If time runs out, what was finished is still measured."""
     d = pathlib.Path(tempfile.mkdtemp(prefix="ring-")); s = setup(j); t0 = time.time()
     try:
-        N = write(d, s, j, j["seed"]); steps, sub, text = deck(s, j, j["seed"]); (d / "in").write_text(text)
+        with ONE: N = write(d, s, j, j["seed"])
+        steps, sub, text = deck(s, j, j["seed"]); (d / "in").write_text(text)
         with open(d / "log", "w") as log:
             p = subprocess.Popen([os.path.join(os.environ["WARPX"], "warpx.3d"), "in"], cwd=d, stdout=log, stderr=log, env=dict(os.environ, OMP_NUM_THREADS="1"))
             try: code = p.wait(60 * minutes)
             except subprocess.TimeoutExpired: p.kill(); p.wait(); code = "ran out of time"; max((d / "diags").rglob("*.h5"), key=lambda f: f.stat().st_mtime).unlink()   # the last file may be half written
         books = {k: [[float(v) for v in l.split()[:3]] for l in (d / f"diags/reducedfiles/{k}.txt").read_text().splitlines() if l[0] != "#"][::10] for k in "EF"}
-        r = dict(j, code=code, ions=N, steps=steps, sub=sub, unit=dict(half=s["half"] / s["rho"], va=s["va"] / s["vt"], skin=s["skin"] / s["rho"]), books=books, rows=[dict(o, t=o["t"] * j["dt"]) for o in measure(d, s)], tail="" if code == 0 else (d / "log").read_text()[-1500:])
+        with ONE: rows = measure(d, s)
+        r = dict(j, code=code, ions=N, steps=steps, sub=sub, unit=dict(half=s["half"] / s["rho"], va=s["va"] / s["vt"], skin=s["skin"] / s["rho"]), books=books, rows=[dict(o, t=o["t"] * j["dt"]) for o in rows], tail="" if code == 0 else (d / "log").read_text()[-1500:])
     except Exception as e: r = dict(j, code="broke", tail=repr(e))
     finally: shutil.rmtree(d, ignore_errors=True)
     r["seconds"] = time.time() - t0; print(j["tag"], r["code"], f"{r['seconds']:.0f} s", flush=True); return r

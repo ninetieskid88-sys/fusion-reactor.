@@ -2,6 +2,26 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 29 December 2026: look-only trials, the plasma ring in 3D, round 1
+**Not a result, never marked.** GitHub run 52444412186, `experiment/tilt.py`, 1.5 million ions or more a run, times in 1 / wc at the wall field. The numbers are in `runs/20261229-ring-looks/round1.json`. 10 runs finished and 2 broke at the start because two runs used the file library at once (fixed). The last 4 were still going when this was written.
+
+**It stays a ring.** No run fell apart by time 200. The skin shrank 5 to 15% and the trapped field faded 21 to 59%. Most of that fading is friction we put in, which is far stronger than a hot plasma's.
+
+**Tipping depends on size, in the direction theory says.** The lean is the sideways field on the axis, as a share of the wall field.
+
+| Skin radius in ion orbits | Biggest lean, with a small shove |
+|---|---|
+| 7 | 0.01, no growth seen |
+| 11 (about The dream) | 0.02 to 0.04, grows a little then stops |
+| 22 | 0.13, still leaning at the end |
+| 22, finer grid | 0.14 |
+
+At 22 orbits the lean grew at roughly 0.02 to 0.03 a unit of time on the finer grid. Belova's published fit gives 0.015 for our shape by our reading of it. The same order, not a check yet.
+
+**Doubts.** Friction may be hiding the tipping in the small rings, because they fade fastest. With a fifth of the friction, the 11-orbit ring leaned more, 0.065 by time 60, and then the run crashed. So **we cannot say yet that small rings are safe.** At 22 orbits the ripples that go twice round the ring also grow with no shove at all.
+
+**Next.** Round 2: less friction, smaller steps, finer grids, a bigger ring (33 orbits), and other random starts. Then the marks.
+
 ## 29 December 2026: can a flow pushed from outside stop the swirls?
 **Stage 6, a side question from step 5, on four GitHub computers. Result: passed, 8 of 8. The answer is "supports", in a simple slab.**
 
