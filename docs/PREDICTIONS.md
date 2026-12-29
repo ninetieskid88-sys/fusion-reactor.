@@ -290,3 +290,5 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 **What this cannot show.** Whether a machine could make such a flow, how much power it would take, or whether spinning the plasma that fast makes the whole thing unstable.
 
 **29 December 2026, progress.** The pushed-flow test passed, 8 of 8: **supports**, in a simple slab. With drag on the flows the cut was about 5 times. Next is step 6, the real field shape, which also has to say whether a plasma spun this hard holds together.
+
+**29 December 2026, step 6 of the proper simulation is being built.** First piece done: a solver for a plasma ring held in place by its own current (`experiment/shape.py`). It matches the one round ring with an exact answer, and a long ring follows the textbook pressure rule within 3%. Next: put ions in that ring in WarpX, letting it make its own fields, and see if it stays put and holds together. Marks will be written here before any run that counts.
