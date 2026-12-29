@@ -2,14 +2,39 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 29 December 2026: can a flow pushed from outside stop the swirls?
+**Stage 6, a side question from step 5, on four GitHub computers. Result: passed, 8 of 8. The answer is "supports", in a simple slab.**
+
+- **Prediction:** P1 to P8 in PREDICTIONS.md, locked and pushed before the run. Trials had been seen, so P1 to P5 were expected.
+- **Settings:** our own solver, `experiment/swirls.py`, 783 computer-minutes. Strong push: rms shear 0.2. Weak: 0.05. Saved in `runs/20261229-0107-github-push`.
+- **Evidence level:** 1, checked against exact theory and against itself.
+
+| Test | Needed | Result | |
+|---|---|---|---|
+| P1 books balance | Under 0.1% | 0.025% at worst | Pass |
+| P2 no push has settled | Under 25% | 4%, 0% and 3% | Pass |
+| P3 weak push does nothing | Within 25% | Leak up 9% | Pass |
+| P4 strong push, three starts | Leak down 3 times | 45, 45 and 45 times | Pass |
+| P5 finer settings | 3 times | 25 to 30 times | Pass |
+| P6 wider and narrower bands | 3 times | 27 and 45 times | Pass |
+| P7 other tilts | 3 times | 45 and 38 times | Pass |
+| P8 with drag on the flows | 3 times | 5.2 times | Pass, with the least to spare |
+
+**Reported, not marked: switched on late.** Pushed only after the swirls were fully grown, the leak fell 11 times.
+
+**Do not quote "45 times".** The leak was still falling when the pushed runs ended (the last two quarters differ by 33 to 78%). The runs that stopped sooner, the finer ones, show 25 to 30. The size of the cut depends on how long you watch and on drag. With drag it had settled, at about 5 times.
+
+**What this does not show.** That a machine could make this flow in its core, what power it would take, or that a plasma spun this hard stays in one piece. The size of flow needed for The dream is very roughly 20 to 40 kV across its radius, from this slab, at a 33 mm temperature slope.
+
 ## 29 December 2026: look-only trials, a flow pushed from outside
-**Not a result, and never marked.** Round 5 on GitHub (run 52362788526). A steady flat flow is held from outside, and the swirls start faint. Shear is wavenumber squared times rms strength. 12 of the 16 runs are in, the rest were still going.
+**Not a result, and never marked.** Round 5 on GitHub (run 52362788526). A steady flat flow is held from outside, and the swirls start faint. Shear is wavenumber squared times rms strength. All 16 runs are now in.
 
 | Shear | Leak at tilt 0.11 (0.17 to 0.20 without a push) | Leak at tilt 0.08 (0.20 to 0.25 without) |
 |---|---|---|
-| 0.01 to 0.09 | 0.17 to 0.20 | 0.19 to 0.21 |
+| 0.01 to 0.09 | 0.16 to 0.20 | 0.19 to 0.21 |
 | 0.16 | 0.014 | 0.056 |
 | 0.18 | 0.025 | not run |
+| 0.32 | 0.001 | not run |
 
 **There looks to be a threshold between 0.09 and 0.16.** Below it the push does nothing. A strong push in one wide band (strength 8, shear 0.08) failed, while a gentler one in narrow bands (strength 2, shear 0.18) worked, so it is the shear that seems to count.
 

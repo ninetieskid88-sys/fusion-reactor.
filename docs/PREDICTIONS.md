@@ -288,3 +288,5 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 *Seen beforehand:* the look-only trials above. They put the threshold between 0.09 and 0.16, so a pass is likely for P1 to P5. The wider and narrower bands at this shear, tilt 0.15, the drag and the late switch have not been tried.
 
 **What this cannot show.** Whether a machine could make such a flow, how much power it would take, or whether spinning the plasma that fast makes the whole thing unstable.
+
+**29 December 2026, progress.** The pushed-flow test passed, 8 of 8: **supports**, in a simple slab. With drag on the flows the cut was about 5 times. Next is step 6, the real field shape, which also has to say whether a plasma spun this hard holds together.

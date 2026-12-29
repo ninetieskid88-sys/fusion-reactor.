@@ -1,0 +1,443 @@
+{
+ "id": "20261229-0107-github-push",
+ "date": "2026-12-29T01:07:29+00:00",
+ "where": "github",
+ "question": "A3",
+ "stage": 6,
+ "note": "Can a flow pushed from outside stop the swirls? Marks locked beforehand.",
+ "title": "Can a flow pushed from outside stop the swirls?",
+ "evidence_level": 1,
+ "passed": true,
+ "suite": "push",
+ "size": "full",
+ "seed": 2022,
+ "git_commit": "b299ceb63cab484734bb9a56ddca1adee69c9c96",
+ "uncommitted": false,
+ "minutes": 783.3,
+ "ions": 0,
+ "parameters": {
+  "tilts": [
+   0.08,
+   0.11,
+   0.15
+  ],
+  "nm": 6,
+  "nv": 24,
+  "nx": 192,
+  "ny": 192,
+  "box": [
+   94.2,
+   94.2
+  ],
+  "dt": 0.04,
+  "blur": 0.1,
+  "strong_shear": 0.2,
+  "weak_shear": 0.05
+ },
+ "units": "orbit size, slope length / thermal speed",
+ "assumptions": [
+  "Ions averaged round their orbits (gyrokinetic), which needs orbits much smaller than the temperature slope",
+  "Even density, a steady temperature slope, a straight tilted field",
+  "Electrons at one temperature, smoothed along the field, as hot as the ions"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "curved field lines",
+  "magnetic wobble",
+  "collisions between ions, beyond a little smoothing",
+  "edges",
+  "the reactor's shape",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "P1",
+   "name": "The books balance",
+   "ok": true,
+   "result": "at worst 0.025% of the heat unaccounted for"
+  },
+  {
+   "id": "P2",
+   "name": "The swirls without a push have settled",
+   "ok": true,
+   "result": "4%, 0%, 3% change late on"
+  },
+  {
+   "id": "P3",
+   "name": "Control: a weak push does next to nothing",
+   "ok": true,
+   "result": "leak +9%"
+  },
+  {
+   "id": "P4",
+   "name": "A strong push stops the swirls, three starts out of three",
+   "ok": true,
+   "result": "push: 45.4 times, push again, tilt 0.11, start 2: 45.2 times, push again, tilt 0.11, start 3: 44.6 times"
+  },
+  {
+   "id": "P5",
+   "name": "Finer settings agree",
+   "ok": true,
+   "result": "half step: 25.0 times, finer speeds: 25.8 times, finer grid: 25.4 times, bigger box: 30.0 times"
+  },
+  {
+   "id": "P6",
+   "name": "It is the shear that counts, not the width of the bands",
+   "ok": true,
+   "result": "wide bands: 27.1 times, narrow bands: 44.7 times"
+  },
+  {
+   "id": "P7",
+   "name": "It works at other tilts",
+   "ok": true,
+   "result": "push, tilt 0.08, start 1: 45.2 times, push, tilt 0.15, start 1: 38.1 times"
+  },
+  {
+   "id": "P8",
+   "name": "It works with drag on the flows",
+   "ok": true,
+   "result": "push with drag: 5.2 times"
+  }
+ ],
+ "numbers": {
+  "verdict": "supports",
+  "cut": {
+   "no push, tilt 0.08, start 1": 1.0,
+   "no push, tilt 0.11, start 1": 1.0,
+   "no push, tilt 0.15, start 1": 1.0,
+   "weak push, tilt 0.11, start 1": 0.9185032938607929,
+   "push, tilt 0.11, start 1": 45.35813431111826,
+   "push again, tilt 0.11, start 2": 45.24805153676316,
+   "push again, tilt 0.11, start 3": 44.58247937030643,
+   "wide bands, tilt 0.11, start 1": 27.050322708528046,
+   "narrow bands, tilt 0.11, start 1": 44.685737487516,
+   "push, tilt 0.08, start 1": 45.247519177141925,
+   "push, tilt 0.15, start 1": 38.114438257050686,
+   "push with drag, tilt 0.11, start 1": 5.16098090491772,
+   "half step, tilt 0.11, start 1": 25.00513538676866,
+   "finer speeds, tilt 0.11, start 1": 25.800637350598475,
+   "finer grid, tilt 0.11, start 1": 25.387945194694815,
+   "bigger box, tilt 0.11, start 1": 29.999446133243662,
+   "switched on late, tilt 0.11, start 1": 6.35969913663531
+  },
+  "leaks": {
+   "no push, tilt 0.08, start 1": {
+    "leak": 0.25301920231431724,
+    "k": 0.5134955484420061,
+    "flat": 0.4772192783653736,
+    "drift": 0.035178884680596365
+   },
+   "no push, tilt 0.11, start 1": {
+    "leak": 0.18883774485439062,
+    "k": 0.4559080444276333,
+    "flat": 0.42819436714053155,
+    "drift": 0.002424515504986308
+   },
+   "no push, tilt 0.15, start 1": {
+    "leak": 0.1207836864516139,
+    "k": 0.40892271846532824,
+    "flat": 0.6693604499101639,
+    "drift": 0.026334142520873915
+   },
+   "weak push, tilt 0.11, start 1": {
+    "leak": 0.20559288803488016,
+    "k": 0.4654171299189329,
+    "flat": 0.7654148004949093,
+    "drift": 0.11260415911177199
+   },
+   "push, tilt 0.11, start 1": {
+    "leak": 0.0041632608510553835,
+    "k": 0.24864578749984503,
+    "flat": 0.9067763909697533,
+    "drift": 0.43599261670549316
+   },
+   "push again, tilt 0.11, start 2": {
+    "leak": 0.0041733895370271055,
+    "k": 0.21866902727633714,
+    "flat": 0.8943985022604466,
+    "drift": 0.6717866226043955
+   },
+   "push again, tilt 0.11, start 3": {
+    "leak": 0.004235694100498222,
+    "k": 0.2662072714418173,
+    "flat": 0.8889289975166321,
+    "drift": 0.6316735726045224
+   },
+   "wide bands, tilt 0.11, start 1": {
+    "leak": 0.006980979372747243,
+    "k": 0.2716814486309886,
+    "flat": 0.9253344498574734,
+    "drift": 0.7755082957943534
+   },
+   "narrow bands, tilt 0.11, start 1": {
+    "leak": 0.0042259064182871954,
+    "k": 0.2656899429857731,
+    "flat": 0.8939416475594044,
+    "drift": 0.5075405104418987
+   },
+   "push, tilt 0.08, start 1": {
+    "leak": 0.005591891155927442,
+    "k": 0.2766389552503824,
+    "flat": 0.9330308020114899,
+    "drift": 0.6216458411460644
+   },
+   "push, tilt 0.15, start 1": {
+    "leak": 0.0031689745926996695,
+    "k": 0.26047579646110536,
+    "flat": 0.920839773118496,
+    "drift": 0.384416920502426
+   },
+   "push with drag, tilt 0.11, start 1": {
+    "leak": 0.03658950659446418,
+    "k": 0.37653802148997784,
+    "flat": 0.38647755347192286,
+    "drift": 0.16036296698383481
+   },
+   "half step, tilt 0.11, start 1": {
+    "leak": 0.007551958505064249,
+    "k": 0.2953515046834946,
+    "flat": 0.8640048515796661,
+    "drift": 0.3270405729480604
+   },
+   "finer speeds, tilt 0.11, start 1": {
+    "leak": 0.0073191116284579034,
+    "k": 0.2834736984968185,
+    "flat": 0.8768383848667145,
+    "drift": 0.6069695074586405
+   },
+   "finer grid, tilt 0.11, start 1": {
+    "leak": 0.007438086989956598,
+    "k": 0.27078023478388785,
+    "flat": 0.863566862543424,
+    "drift": 0.7607812993407128
+   },
+   "bigger box, tilt 0.11, start 1": {
+    "leak": 0.006294707709457725,
+    "k": 0.2355964203675588,
+    "flat": 0.9234480092922847,
+    "drift": 0.7567940172876921
+   },
+   "switched on late, tilt 0.11, start 1": {
+    "leak": 0.02969287395477295,
+    "k": 0.37061170309782027,
+    "flat": 0.9117557072639465,
+    "drift": 1.0754896291532727
+   }
+  },
+  "weak": 1.088727723334173,
+  "late": 11.346025065067279,
+  "books": 0.0002528770935260839,
+  "finding": "Can a flow pushed from outside stop the swirls? The verdict is: supports. The strong push cut the heat leak 5.2 times at least across every run, and the weak one changed it +9%. Switched on after the swirls had grown, it cut the leak 11.3 times. This is a simple straight slab. It does not show that a machine could make such a flow, or that the flow is safe."
+ },
+ "finding": "Can a flow pushed from outside stop the swirls? The verdict is: supports. The strong push cut the heat leak 5.2 times at least across every run, and the weak one changed it +9%. Switched on after the swirls had grown, it cut the leak 11.3 times. This is a simple straight slab. It does not show that a machine could make such a flow, or that the flow is safe.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "heat leak, no push, tilt 0.08, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 0,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, no push, tilt 0.08, start 1",
+    "unit": "1 / orbit",
+    "offset": 160,
+    "count": 160
+   },
+   {
+    "name": "heat leak, no push, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 320,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, no push, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 480,
+    "count": 160
+   },
+   {
+    "name": "heat leak, no push, tilt 0.15, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 640,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, no push, tilt 0.15, start 1",
+    "unit": "1 / orbit",
+    "offset": 800,
+    "count": 160
+   },
+   {
+    "name": "heat leak, weak push, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 960,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, weak push, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 1120,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 1280,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 1440,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push again, tilt 0.11, start 2",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 1600,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push again, tilt 0.11, start 2",
+    "unit": "1 / orbit",
+    "offset": 1760,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push again, tilt 0.11, start 3",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 1920,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push again, tilt 0.11, start 3",
+    "unit": "1 / orbit",
+    "offset": 2080,
+    "count": 160
+   },
+   {
+    "name": "heat leak, wide bands, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2240,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, wide bands, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2400,
+    "count": 160
+   },
+   {
+    "name": "heat leak, narrow bands, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2560,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, narrow bands, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 2720,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push, tilt 0.08, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 2880,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push, tilt 0.08, start 1",
+    "unit": "1 / orbit",
+    "offset": 3040,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push, tilt 0.15, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 3200,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push, tilt 0.15, start 1",
+    "unit": "1 / orbit",
+    "offset": 3360,
+    "count": 160
+   },
+   {
+    "name": "heat leak, push with drag, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 3520,
+    "count": 160
+   },
+   {
+    "name": "wavenumber, push with drag, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 3680,
+    "count": 160
+   },
+   {
+    "name": "heat leak, half step, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 3840,
+    "count": 100
+   },
+   {
+    "name": "wavenumber, half step, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 3940,
+    "count": 100
+   },
+   {
+    "name": "heat leak, finer speeds, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4040,
+    "count": 100
+   },
+   {
+    "name": "wavenumber, finer speeds, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 4140,
+    "count": 100
+   },
+   {
+    "name": "heat leak, finer grid, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4240,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, finer grid, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 4360,
+    "count": 120
+   },
+   {
+    "name": "heat leak, bigger box, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4480,
+    "count": 120
+   },
+   {
+    "name": "wavenumber, bigger box, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 4600,
+    "count": 120
+   },
+   {
+    "name": "heat leak, switched on late, tilt 0.11, start 1",
+    "unit": "orbit^2 x thermal speed / slope length",
+    "offset": 4720,
+    "count": 200
+   },
+   {
+    "name": "wavenumber, switched on late, tilt 0.11, start 1",
+    "unit": "1 / orbit",
+    "offset": 4920,
+    "count": 200
+   }
+  ]
+ }
+}
