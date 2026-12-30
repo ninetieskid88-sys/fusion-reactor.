@@ -13,3 +13,7 @@ def test_round_ring_matches_the_exact_answer_and_gets_closer_on_finer_grids():
 
 def test_a_long_ring_obeys_the_textbook_pressure_rule():
     f, h = S.ring()[3], S.ring(nr=72, nz=288)[3]; assert f["length"] / f["skin"] / 2 > 3 and abs(f["beta"] / f["rule"] - 1) < .05 and abs(h["skin"] / f["skin"] - 1) < .02 and abs(h["length"] / f["length"] - 1) < .05, (f, h)
+
+
+def test_the_princeton_ring_matches_their_table():
+    f = S.princeton(nr=48, nz=144)[3]; assert abs(f["skin"] - .71) < .02 and abs(f["tall"] - 3.9) < .3 and abs(f["edge"] - .30) < .02, f

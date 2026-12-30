@@ -15,10 +15,13 @@ TI, N0 = 1000.0, 1e20   # eV and per m^3: only the ratios matter
 
 def setup(j):
     """The ring in SI. size = skin radius / ion orbit. thin = density outside over peak density."""
-    g, psi, C, f = shape.ring(j["depth"], j["c"], 96, 288, 6.0); x = np.linspace(0, 1, 4001); v = shape.hollow(j["c"])(x); I = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * x[1]])
-    p = C * j["depth"] * np.interp(-psi / j["depth"], x, I, left=0); hot = TI * QE * (1 + j["te"]); top = p.max()
+    long = 9.0 if j["paper"] else 6.0
+    if j["paper"]: g, psi, p, f = shape.princeton()
+    else:
+        g, psi, C, f = shape.ring(j["depth"], j["c"], 96, 288, long); x = np.linspace(0, 1, 4001); v = shape.hollow(j["c"])(x); I = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * x[1]]); p = C * j["depth"] * np.interp(-psi / j["depth"], x, I, left=0)
+    hot = TI * QE * (1 + j["te"]); top = p.max()
     B = math.sqrt(MU0 * N0 * (1 - j["thin"]) * hot / top); wall = f["wall"] * B; vt = math.sqrt(TI * QE / MP); wc = QE * wall / MP; rho = vt / wc; R = j["size"] * rho / f["skin"]
-    return dict(g=g, psi=psi * B * R * R, dens=j["thin"] + (1 - j["thin"]) * p / top, B=B, wall=wall, vt=vt, wc=wc, rho=rho, R=R, L=6 * R, skin=f["skin"] * R, half=f["length"] * R / 2, va=wall / math.sqrt(MU0 * N0 * MP))
+    return dict(g=g, psi=psi * B * R * R, dens=j["thin"] + (1 - j["thin"]) * p / top, B=B, wall=wall, vt=vt, wc=wc, rho=rho, R=R, L=long * R, skin=f["skin"] * R, half=f["length"] * R / 2, sbar=j["size"] * f.get("per_orbit", j["depth"] / f["skin"] ** 2 / f["wall"] / math.sqrt(2)), va=wall / math.sqrt(MU0 * N0 * MP))
 
 
 def look(s, F, r, z):
@@ -103,7 +106,7 @@ F.intervals={max(1, round(1 / dt))}
 
 
 ONE = threading.Lock()   # the file library breaks if two runs use it at once
-BASE = dict(depth=.05, c=.8, size=11.0, te=1.0, thin=.15, nx=48, nz=80, per_cell=12, dt=.1, T=10.0, every=5.0, floor=.12, safe=.42, eta=1e-3, fine=0.0, nudge=0.0, grid=80)
+BASE = dict(paper=False, depth=.05, c=.8, size=11.0, te=1.0, thin=.15, nx=48, nz=80, per_cell=12, dt=.1, T=10.0, every=5.0, floor=.12, safe=.42, eta=1e-3, fine=0.0, nudge=0.0, grid=80)
 
 
 def measure(d, s):
@@ -118,17 +121,18 @@ def measure(d, s):
             nx, ny, nz = Bz.shape; w = s["R"] * 1.06; x = (np.arange(nx) - (nx - 1) / 2) * 2 * w / (nx if nx % 2 == 0 else nx - 1); X, Y = np.meshgrid(x, x, indexing="ij"); r = np.hypot(X, Y); a = np.arctan2(Y, X); ins = r < s["R"] * .97
             mid = Bz[:, :, nz // 2 - 1:nz // 2 + 1].mean(2); rs = np.sort(r[ins]); o = np.argsort(r[ins]); cum = np.cumsum(mid[ins][o]) * (x[1] - x[0]) ** 2 / 2 / math.pi
             q = r < s["skin"]; zz = (np.arange(nz) - (nz - 1) / 2) * s["L"] / nz; zc = np.abs(zz) < s["half"] * .7; tip = np.where(zz > 0, 1, -1)[zc]; c = slice(nx // 2 - 1, nx // 2 + 1)
-            waves = [[float(abs((Bz[:, :, zc] * w * np.exp(-1j * k * a)[:, :, None])[q].mean()) / s["wall"]) for w in (1, tip)] for k in (1, 2, 3)]; lean = [float(F[c, c][:, :, zc].mean() / s["wall"]) for F in (Bx, By)]
-            out.append(dict(t=float(t), flux=float(cum.min()), skin=float(rs[np.where(cum < 0)[0].max()] / s["skin"]) if (cum < 0).any() else 0, middle=float(Bz[nx // 2 - 1:nx // 2 + 1, nx // 2 - 1:nx // 2 + 1, nz // 2].mean() / s["wall"]), peak=float(np.quantile(n[ins], .995)), waves=waves, lean=lean))
+            waves = [[float(abs((Bz[:, :, zc] * w * np.exp(-1j * k * a)[:, :, None])[q].mean()) / s["wall"]) for w in (1, tip)] for k in (1, 2, 3)]; one = [[float(q1.real), float(q1.imag)] for w in (1, tip) for q1 in [(Bz[:, :, zc] * w * np.exp(-1j * a)[:, :, None])[q].mean() / s["wall"]]]; lean = [float(F[c, c][:, :, zc].mean() / s["wall"]) for F in (Bx, By)]
+            out.append(dict(t=float(t), flux=float(cum.min()), skin=float(rs[np.where(cum < 0)[0].max()] / s["skin"]) if (cum < 0).any() else 0, middle=float(Bz[nx // 2 - 1:nx // 2 + 1, nx // 2 - 1:nx // 2 + 1, nz // 2].mean() / s["wall"]), peak=float(np.quantile(n[ins], .995)), waves=waves, lean=lean, one=one))
         f.close()
     base = -out[0]["flux"]; return [dict(o, flux=o["flux"] / -base) for o in out]
 
 
 def trials():
     """Look-only: nothing here is marked. Times in turns / 2 pi."""
-    # Round 3: every case twice, shoved one way and then the other from the same start. Half the difference is the tipping, with the start's own ripples taken out.
-    a = dict(size=22.0, nx=64, nz=104, eta=2e-4, fine=2e-3); b = dict(a, dt=.05, nx=48, nz=80)
-    t = [dict(a, tag="22"), dict(a, tag="22 more smoothing", fine=1e-2), dict(a, tag="22 more ions", per_cell=30), dict(a, tag="22 finest", nx=80, nz=128, per_cell=8), dict(a, tag="33", size=33.0), dict(a, tag="15", size=15.0), dict(b, tag="11", size=11.0), dict(b, tag="11 more smoothing", size=11.0, fine=1e-2)]
+    # Round 4: the rings in Belova et al. 2000, table 2, runs RH3 to RH5 (s-bar 7.4, 1.9, 0.9), cold electrons as they had. Shoved both ways from the same start. Rounds 1 to 3 are in docs/RESEARCH_LOG.md
+    a = dict(paper=True, te=0.0, thin=.08, floor=.08, eta=2e-4, fine=2e-3, nx=48, nz=112); per = .0808; big, mid, small = (v / per for v in (7.4, 1.9, .9))
+    t = [dict(a, tag="s 7.4", size=big, dt=.2, T=500.0, every=10.0), dict(a, tag="s 7.4 finer", size=big, dt=.2, T=320.0, every=10.0, nx=72, nz=128, per_cell=8), dict(a, tag="s 1.9", size=mid, T=300.0), dict(a, tag="s 1.9 big step", size=mid, dt=.2, T=350.0), dict(a, tag="s 1.9 finer", size=mid, T=200.0, nx=64, nz=144, per_cell=8),
+         dict(a, tag="s 0.9", size=small, T=250.0), dict(a, tag="s 0.9 more ions", size=small, T=220.0, per_cell=30), dict(a, tag="s 0.9 more smoothing", size=small, T=220.0, fine=1e-2)]
     t = [dict(q, nudge=.05 * way) for q in t for way in (1, -1)]
     return [dict(BASE, T=150.0, every=5.0, seed=1, i=i) | q for i, q in enumerate(t)]
 
@@ -145,7 +149,7 @@ def do(j, minutes=325.0):
             except subprocess.TimeoutExpired: p.kill(); p.wait(); code = "ran out of time"; max((d / "diags").rglob("*.h5"), key=lambda f: f.stat().st_mtime).unlink()   # the last file may be half written
         books = {k: [[float(v) for v in l.split()[:3]] for l in (d / f"diags/reducedfiles/{k}.txt").read_text().splitlines() if l[0] != "#"][::5 if j["T"] > 20 else 1] for k in "EF"}
         with ONE: rows = measure(d, s)
-        r = dict(j, code=code, ions=N, steps=steps, sub=sub, unit=dict(half=s["half"] / s["rho"], va=s["va"] / s["vt"], skin=s["skin"] / s["rho"]), books=books, rows=[dict(o, t=o["t"] * j["dt"]) for o in rows], tail="" if code == 0 else (d / "log").read_text()[-1500:])
+        r = dict(j, code=code, ions=N, steps=steps, sub=sub, unit=dict(half=s["half"] / s["rho"], va=s["va"] / s["vt"], skin=s["skin"] / s["rho"], sbar=s["sbar"]), books=books, rows=[dict(o, t=o["t"] * j["dt"]) for o in rows], tail="" if code == 0 else (d / "log").read_text()[-1500:])
     except Exception as e: r = dict(j, code="broke", tail=repr(e))
     finally: shutil.rmtree(d, ignore_errors=True)
     r["seconds"] = time.time() - t0; print(j["tag"], r["code"], f"{r['seconds']:.0f} s", flush=True); return r

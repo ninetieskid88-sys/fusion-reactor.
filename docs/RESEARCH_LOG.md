@@ -2,6 +2,42 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 30 December 2026: look-only trials, the plasma ring in 3D, round 3, and a published answer to aim at
+**Not a result, never marked.** GitHub run 52639538785. Every case shoved both ways from the same start; half the difference is the tipping. Numbers in `runs/20261229-ring-looks/round3.json`.
+
+**The false energy is gone.** Total energy now stays within 1.7% at 15 and 22 orbits and 1% at 33. At 11 it falls 4%, or 8% with the stronger smoothing.
+
+**The rate no longer depends on our settings at 22 orbits.** Growth while the lean goes from 0.005 to 0.05:
+
+| Case | Rate | In units of speed / half length |
+|---|---|---|
+| 33 orbits | 0.039 | 2.4 |
+| 22 | 0.046 | 1.9 |
+| 22, more ions | 0.040 | 1.7 |
+| 22, more smoothing | 0.043 | 1.8 |
+| 22, finest grid | 0.045 | 1.9 |
+| 15 | 0.029 | 0.8 |
+| 11 (about The dream) | 0.024 | 0.5 |
+| 11, more smoothing | 0.016 | 0.3 |
+
+Smaller rings tip more slowly for their size, but they all tip. At 11 orbits the answer still depends on the smoothing.
+
+**A published answer to aim at.** Belova, Jardin, Ji, Yamada and Kulsrud, Physics of Plasmas 7, 4996 (2000), https://w3.pppl.gov/~hji/paper/FRC_sim1.pdf . We have now read it. Their table 2 gives tipping rates for rings made the same way as ours: ions at rest, all the current in the electrons.
+
+| Their run | s-bar | Rate, speed / half length |
+|---|---|---|
+| RH3 | 7.4 | 1.6 (1.8 with no ion orbits at all) |
+| RH4 | 1.9 | 0.73 |
+| RH5 | 0.9 | 0.34 |
+
+They also give the pressure profile (their equation 23), so the ring can be rebuilt: `shape.princeton()`. With one free number for depth, one for the edge and one for the can length, it matches their length over width, skin over can and edge pressure (3.9, 0.71, 0.30).
+
+**Two readings of ours.** Their orbit size is not spelled out. Their runs RH1 and RH2 list spin and s-bar together, and only an orbit made with the square root of 2T/m fits both (0.83 predicted, 0.83 and 0.83 listed). The square root of T/m would give 1.17. Their electrons are cold, because the ion pressure alone balances the field.
+
+This replaces the rough guide used in rounds 1 and 2, which came from slides and a search summary.
+
+**Next, round 4.** Their three rings in our simulation. The marks will be set against their table.
+
 ## 29 December 2026: look-only trials, the plasma ring in 3D, round 2
 **Not a result, never marked.** GitHub run 52473663492, all 16 runs in. Same units as round 1. Numbers in `runs/20261229-ring-looks/round2.json`.
 
