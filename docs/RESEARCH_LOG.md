@@ -2,6 +2,23 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 30 December 2026: look-only trials, three published rings, round 4: no match yet
+**Not a result, never marked.** GitHub run 52688079938, 16 runs, 13 finished and 3 cut off by the time limit (all measured). Numbers in `runs/20261229-ring-looks/round4.json`.
+
+**We could not get a clean tipping speed.** The shove was gentle and the runs covered only two or three growth times, so the lean never passed about 2% and the signal is mostly noise. Rates below are in speed / half length, and they change with the time window and with which signal is read.
+
+| Ring | Paper | Ours: odd (tip) signal, second half of the run |
+|---|---|---|
+| s-bar 7.4 | 1.6 | 0.8, finer grid 1.0 |
+| s-bar 1.9 | 0.73 | 0.61, bigger step 0.65, finer grid 0.30 (shorter run) |
+| s-bar 0.9 | 0.34 | 0.2, more ions 0.2, more smoothing 0.2: no steady growth |
+
+The 1.9 ring looks close, but that signal and window were chosen after seeing the numbers, and the finer grid does not agree. It does not count as a match.
+
+**Losses.** Total energy fell 1% in the big ring, 5 to 6% in the middle one and 7 to 12% in the small one. Trapped flux fell 3 to 25%. Friction is the suspect and is tested next.
+
+**Next, round 5.** A shove six times harder, one case at twice the old shove to check the rate does not depend on it, longer runs, a quarter of the friction, an emptier outside, and the whole once-round pattern saved instead of one number.
+
 ## 30 December 2026: look-only trials, the plasma ring in 3D, round 3, and a published answer to aim at
 **Not a result, never marked.** GitHub run 52639538785. Every case shoved both ways from the same start; half the difference is the tipping. Numbers in `runs/20261229-ring-looks/round3.json`.
 

@@ -122,18 +122,20 @@ def measure(d, s):
             mid = Bz[:, :, nz // 2 - 1:nz // 2 + 1].mean(2); rs = np.sort(r[ins]); o = np.argsort(r[ins]); cum = np.cumsum(mid[ins][o]) * (x[1] - x[0]) ** 2 / 2 / math.pi
             q = r < s["skin"]; zz = (np.arange(nz) - (nz - 1) / 2) * s["L"] / nz; zc = np.abs(zz) < s["half"] * .7; tip = np.where(zz > 0, 1, -1)[zc]; c = slice(nx // 2 - 1, nx // 2 + 1)
             waves = [[float(abs((Bz[:, :, zc] * w * np.exp(-1j * k * a)[:, :, None])[q].mean()) / s["wall"]) for w in (1, tip)] for k in (1, 2, 3)]; one = [[float(q1.real), float(q1.imag)] for w in (1, tip) for q1 in [(Bz[:, :, zc] * w * np.exp(-1j * a)[:, :, None])[q].mean() / s["wall"]]]; lean = [float(F[c, c][:, :, zc].mean() / s["wall"]) for F in (Bx, By)]
-            out.append(dict(t=float(t), flux=float(cum.min()), skin=float(rs[np.where(cum < 0)[0].max()] / s["skin"]) if (cum < 0).any() else 0, middle=float(Bz[nx // 2 - 1:nx // 2 + 1, nx // 2 - 1:nx // 2 + 1, nz // 2].mean() / s["wall"]), peak=float(np.quantile(n[ins], .995)), waves=waves, lean=lean, one=one))
+            box = np.clip((r / s["skin"] * 8).astype(int), 0, 8)[:, :, None] * 16 + np.clip(((zz / s["half"] + 1) * 8).astype(int), 0, 15)[None, None, :]; good = np.broadcast_to((r < s["skin"])[:, :, None] & (np.abs(zz) < s["half"])[None, None, :], box.shape); many = np.maximum(np.bincount(box[good], minlength=128)[:128], 1); turn = np.exp(-1j * a)[:, :, None]
+            once = [[np.round(np.bincount(box[good], (F * turn).real[good] if h == 0 else (F * turn).imag[good], minlength=128)[:128] / many, 6).tolist() for h in (0, 1)] for F in (Bz / s["wall"], n)]   # once-round-the-ring part of the field and the density, in 8 rings by 16 slices
+            out.append(dict(t=float(t), flux=float(cum.min()), skin=float(rs[np.where(cum < 0)[0].max()] / s["skin"]) if (cum < 0).any() else 0, middle=float(Bz[nx // 2 - 1:nx // 2 + 1, nx // 2 - 1:nx // 2 + 1, nz // 2].mean() / s["wall"]), peak=float(np.quantile(n[ins], .995)), waves=waves, lean=lean, one=one, once=once))
         f.close()
     base = -out[0]["flux"]; return [dict(o, flux=o["flux"] / -base) for o in out]
 
 
 def trials():
     """Look-only: nothing here is marked. Times in turns / 2 pi."""
-    # Round 4: the rings in Belova et al. 2000, table 2, runs RH3 to RH5 (s-bar 7.4, 1.9, 0.9), cold electrons as they had. Shoved both ways from the same start. Rounds 1 to 3 are in docs/RESEARCH_LOG.md
-    a = dict(paper=True, te=0.0, thin=.08, floor=.08, eta=2e-4, fine=2e-3, nx=48, nz=112); per = .0808; big, mid, small = (v / per for v in (7.4, 1.9, .9))
-    t = [dict(a, tag="s 7.4", size=big, dt=.2, T=500.0, every=10.0), dict(a, tag="s 7.4 finer", size=big, dt=.2, T=320.0, every=10.0, nx=72, nz=128, per_cell=8), dict(a, tag="s 1.9", size=mid, T=300.0), dict(a, tag="s 1.9 big step", size=mid, dt=.2, T=350.0), dict(a, tag="s 1.9 finer", size=mid, T=200.0, nx=64, nz=144, per_cell=8),
-         dict(a, tag="s 0.9", size=small, T=250.0), dict(a, tag="s 0.9 more ions", size=small, T=220.0, per_cell=30), dict(a, tag="s 0.9 more smoothing", size=small, T=220.0, fine=1e-2)]
-    t = [dict(q, nudge=.05 * way) for q in t for way in (1, -1)]
+    # Round 5: the rings in Belova et al. 2000, table 2, runs RH3 to RH5 (s-bar 7.4, 1.9, 0.9), cold electrons as they had. Shoved harder than round 4, both ways, from the same start. Earlier rounds are in docs/RESEARCH_LOG.md
+    a = dict(paper=True, te=0.0, thin=.08, floor=.08, eta=2e-4, fine=2e-3, nx=48, nz=112, nudge=.3); per = .0808; big, mid, small = (v / per for v in (7.4, 1.9, .9))
+    t = [dict(a, tag="s 7.4", size=big, dt=.2, T=600.0, every=10.0), dict(a, tag="s 7.4 less friction", size=big, dt=.2, T=600.0, every=10.0, eta=5e-5), dict(a, tag="s 1.9", size=mid, T=320.0), dict(a, tag="s 1.9 softer shove", size=mid, T=320.0, nudge=.1),
+         dict(a, tag="s 1.9 finer", size=mid, T=220.0, nx=64, nz=144, per_cell=8), dict(a, tag="s 1.9 emptier outside", size=mid, T=220.0, thin=.04, floor=.04), dict(a, tag="s 0.9", size=small, T=320.0, nx=40, nz=96), dict(a, tag="s 0.9 less friction", size=small, T=320.0, nx=40, nz=96, eta=5e-5)]
+    t = [dict(q, nudge=q["nudge"] * way) for q in t for way in (1, -1)]
     return [dict(BASE, T=150.0, every=5.0, seed=1, i=i) | q for i, q in enumerate(t)]
 
 
