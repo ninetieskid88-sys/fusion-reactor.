@@ -11,9 +11,9 @@ SHORT = {("RH5", 21): 500.0, ("RH8", 20): 900.0}   # full length would not fit t
 
 
 def jobs():
-    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=SHORT.get((n, p), tip.LONG[n]), nz=144 if n < "RH7" else 224, ions=2 ** p, dt=.1) | k
+    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=SHORT.get((n, p), tip.LONG[n]), nz=dict(RH6=192, RH7=272, RH8=272).get(n, 144), ions=2 ** p, dt=.1) | k
     out = [dict(ring=n, tag=f"2^{p}", p=p, kw=case(n, p)) for n, v in IONS.items() for p in v]
-    out += [dict(ring=n, tag="paper's thin gas", p=19, kw=case(n, 19, thin=.001, floor=.1)) for n in ("RH4", "RH5")] + [dict(ring=n, tag="finer", p=20, kw=case(n, 20, nr=64, nz=192)) for n in ("RH4", "RH6")]
+    out += [dict(ring=n, tag="paper's thin gas", p=19, kw=case(n, 19, thin=.001, floor=.1)) for n in ("RH4", "RH5")] + [dict(ring=n, tag="finer", p=20, kw=case(n, 20, nr=64, nz=192 if n == "RH4" else 256)) for n in ("RH4", "RH6")]
     return sorted(out, key=lambda j: -COST[j["ring"]] * 2 ** j["p"] * (2 if j["tag"] == "finer" else 1))
 
 

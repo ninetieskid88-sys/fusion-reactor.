@@ -66,12 +66,16 @@ def princeton(depth=.122, K=.5, d=-.5, nr=96, nz=288, length=9.0):
     f = facts(g, psi, C, slope, depth); f.update(edge=float(2 * C * depth * K / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); return g, psi, p, f   # per_orbit: their s-bar for each ion orbit in the skin radius
 
 
-def racetrack(depth, a, b, length, nr=96, nz=288, tall=4.0):
-    """The longer, squarer rings in the same paper, equation 21, runs RH6 to RH8: pressure goes as tanh(a x + b) + 1 with x = -psi / depth. a and b are theirs. depth and length are ours, picked to match their width and length.
-    The edge pressure is not picked: it has to come out right by itself."""
-    g = Grid(nr, nz, length); slope = lambda x: 1 / np.cosh(a * x + b) ** 2; q = (g.R / .7) ** 2 + (g.Z / (.7 * tall)) ** 2; start = np.where(q < 1, -4 * depth * (g.R / .7) ** 2 * (1 - q), .5 * g.R ** 2)
-    psi, C, err = balance(g, .5 * g.R ** 2, depth, slope, start, rounds=3000, ease=.5, tol=2e-6); assert err < 1e-4, err; press = lambda x: C * depth * (np.tanh(a * x + b) + 1) / a
-    f = facts(g, psi, C, slope, depth); f.update(edge=float(2 * press(0) / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); return g, psi, C, slope, press, f
+def racetrack(a, b, half, length, nr=48, nz=192, width=.7):
+    """The longer, squarer rings in the same paper, equation 21, runs RH6 to RH8: pressure goes as tanh(a x + b) + 1 with x = -psi / depth. a, b and the length are theirs, half is half the length in can radii.
+    These rings are balanced on a knife edge: a hair more depth and they jump from short to very long. So the length is held and the depth finds itself. The can has to be long enough that its ends do not squeeze the ring.
+    Width and edge pressure are not picked: they have to come out right by themselves."""
+    g = Grid(nr, nz, length); slope = lambda x: 1 / np.cosh(a * x + b) ** 2; q = (g.R / width) ** 2 + (g.Z / half) ** 2; psi = np.where(q < 1, -.6 * (g.R / width) ** 2 * (1 - q), .5 * g.R ** 2); none = np.zeros(g.shape); calm = g.solve(none, .5 * g.R ** 2); end = lambda F: np.interp(half, g.z, F[1])
+    for _ in range(1500):
+        own = g.solve(g.R ** 2 * slope(psi / psi.min()), none); C = -end(calm) / end(own); new = calm + C * own; err = np.abs(new - psi).max() / -psi.min(); psi = (psi + new) / 2
+        if err < 2e-6: break
+    assert err < 1e-4, err; depth = float(-psi.min()); press = lambda x: C * depth * (np.tanh(a * x + b) + 1) / a
+    f = facts(g, psi, C, slope, depth); f.update(depth=depth, edge=float(2 * press(0) / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); return g, psi, C, slope, press, f
 
 
 def free(depth, K, d, length, nr=48, nz=192, tall=3.0):
@@ -79,3 +83,14 @@ def free(depth, K, d, length, nr=48, nz=192, tall=3.0):
     g = Grid(nr, nz, length); slope = lambda x: np.where(x > 0, 1 - d * np.maximum(x, 0), np.exp(np.minimum(x, 0) / K)); q = (g.R / .7) ** 2 + (g.Z / (.7 * tall)) ** 2; start = np.where(q < 1, -4 * depth * (g.R / .7) ** 2 * (1 - q), .5 * g.R ** 2)
     psi, C, err = balance(g, .5 * g.R ** 2, depth, slope, start, rounds=1500, ease=.5, tol=3e-6); assert err < 1e-4, "will not settle"; press = lambda x: C * depth * np.where(x > 0, K + x - d / 2 * np.maximum(x, 0) ** 2, K * np.exp(np.minimum(x, 0) / K))
     f = facts(g, psi, C, slope, depth); f.update(edge=float(2 * press(0) / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); assert f["length"] < .85 * length and f["tall"] > .8 and f["skin"] < .93, "bad shape"; return g, psi, C, slope, press, f
+
+
+def wheel(kick, mu, half, length=8.0, nr=48, nz=154):
+    """The spinning rings in the same paper, equation 19, runs RH1 and RH2: ions turn like a wheel and carry all the current. Density goes as exp(kick x + mu r^2): kick from the spin crossing the field, mu from the outward fling.
+    The length is held, as in racetrack(). kick and mu then fix the ring's size in ion orbits, its s-bar and its spin over the magnetic wave speed. Width, edge pressure and spin have to come out like theirs."""
+    g = Grid(nr, nz, length); q = (g.R / .76) ** 2 + (g.Z / half) ** 2; psi = np.where(q < 1, -.6 * (g.R / .76) ** 2 * (1 - q), .5 * g.R ** 2); none = np.zeros(g.shape); calm = g.solve(none, .5 * g.R ** 2); end = lambda F: np.interp(half, g.z, F[1])
+    for _ in range(1500):
+        low = psi.argmin(); rn = g.R.flat[low]; own = g.solve(g.R ** 2 * np.exp(kick * (psi / psi.min() - 1) + mu * (g.R ** 2 - rn ** 2)), none); C = -end(calm) / end(own); new = calm + C * own; err = np.abs(new - psi).max() / -psi.min(); psi = (psi + new) / 2
+        if err < 2e-6: break
+    assert err < 1e-4, err; depth = float(-psi.min()); m = nz // 2; row = psi[:, m]; k = np.where(row[1:] < 0)[0].max() + 1; skin = float(g.r[k] - g.dr * row[k] / (row[k + 1] - row[k])); on = np.where(psi[1] < 0)[0]; w = float(2 * (psi[-1, m] - psi[-2, m]) / (g.r[-1] ** 2 - g.r[-2] ** 2)); a = math.sqrt(2 * mu); R = kick * w / a / depth; spin = -a / R; va = math.sqrt(a * R * w / C)
+    return g, psi, dict(skin=skin, depth=depth, wall=w, null=float(rn), length=2 * half, tall=half / skin, R=float(R), spin=float(spin), va=float(va), sbar=float(kick / a / skin / math.sqrt(2)), mach=float(a * skin / va), edge=float(np.exp(-kick + mu * (skin ** 2 - rn ** 2)) * 2 / va ** 2), err=float(err))

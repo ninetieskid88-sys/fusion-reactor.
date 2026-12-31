@@ -2,6 +2,21 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: the hunt found nothing solid, two causes ruled out, and ions that spin
+**All look-only. Nothing here changes the 4 of 8 miss.**
+
+**The hunt (GitHub run 52932261991).** 938 rings invented at four sizes, 639 of them balanced. Of the 583 with clean books and growth, one tipped slower than 0.1 both ways: an 8-orbit ring at 0.08. The slowest for 11, 16 and 24 orbits were about 0.27, 0.17 and 0.28. **None of these count.** The finer checks of the best rings ran out of time, so not one was checked, and we now know that too few ions makes a ring look steadier than it is.
+
+**Why the tipping test missed, so far (GitHub run 52952187496, still going):**
+- **RH5: the thin gas outside.** Treated the way the paper does it (a floor of 10% used only for the electrons), the speed is 0.341, steady to 0.3%. Paper 0.34. Adding real gas everywhere, as the marked run did, gave 0.30.
+- **RH4: not the grid.** A finer grid with more ions still gives 0.62 against 0.73. The run with the paper's thin gas is not back yet.
+- **RH6: not a lack of ions.** With more ions it settles further away: 1.26, 1.36, 1.39 against 0.97.
+- **RH6 to RH8: a real fault in our rings.** The can was so short that its ends squeezed them and set their length. With a long can and the length held, the widths come out at 0.760 and 0.640 without being asked for. The paper has 0.76 and 0.64, and the old rings had 0.765 and 0.646. In short runs this moved the RH6 speed only a few percent, so it is not the main cause.
+
+**Spinning ions are in the engine (`model/tip.c`).** The ions can now turn like a wheel and carry all the current, as in the paper's runs RH1 and RH2. The energy books balance to 0.1% for RH2 and 0.8% for RH1. First speeds, with 131 thousand ions and still rising with more: RH1 1.66 against 1.4, RH2 1.36 against 0.98. Both too fast.
+
+**A clue, not an answer.** For RH1 and RH2 our spin over the magnetic wave speed comes out about 20% above the paper's (0.109 and 0.09, 0.654 and 0.55), with size and width matched. Speeds are quoted in that same wave speed, so if theirs is 20% higher than ours for these rings, part of the gap is only units. That has to be shown from the paper, not assumed.
+
 ## 31 December 2026: does a plasma ring tip as fast as published? Missed, 4 of 8
 **Verdict: no answer yet.** GitHub run 52929658916, saved as `runs/20261231-1003-github-tip`.
 

@@ -1,6 +1,8 @@
 /* Step 6, second engine: only the tipping, nothing else. A still, balanced, round plasma is given, and this follows small once-round-the-ring changes to it, exp(i phi),
    to first order. Real ion orbits, electrons as a massless fluid, no guesses about small orbits. tag: physics for ions and fields. tag: simplified: electrons, changes stay small.
    Because everything is round, one ion stands for its whole circle. Its weight w says how many extra ions there are where it goes: dw/dt = v.E / T, for ions that start with one temperature and no drift.
+   If the whole ion cloud spins like a wheel at rate Om, u = Om r round the axis, then dw/dt = (v - u).(E + u x b) / T: the ions feel the change as seen from the turning wheel.
+   Weights are then counted with v - u, the exact mirror of that, and the wheel's own share u d is added on the grid.
    Units: ion orbit at the wall field = 1, time in turns / 2 pi there, speed = ion thermal speed, density peak = 1, field at the wall = 1. */
 #include <complex.h>
 #include <math.h>
@@ -12,7 +14,7 @@ typedef double complex C;
 #define AT(i, k) (((i) + G) * s->m + (k) + G)
 
 typedef struct {
-    int nr, nz, m, n, N, sub, par; double dr, dz, L, R, dt, T, va2, Te, eta, hyp, was_in, fed; long step;
+    int nr, nz, m, n, N, sub, par; double dr, dz, L, R, dt, T, va2, Te, eta, hyp, Om, was_in, fed; long step;
     double *b0r, *b0z, *d0, *n0, *e0r, *e0z, *j0, *r;    /* the still plasma */
     double *still;                                  /* b0r b0z e0r e0z per cell, packed for the ions */
     C *b[3], *E[3], *J[3], *j[3], *js[3], *je[3], *d, *de, *t[3], *k[3], *sum[3], *was[3], *q, *sq, *pack, *pack2;
@@ -90,29 +92,31 @@ static void tidy(S *s, C *f, int ax, int wa, int pa) {
     if (s->par) for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz / 2; k++) { C *a = f + AT(i, k), *b = f + AT(i, s->nz - 1 - k), h = (*a + pa * *b) / 2; *a = h; *b = pa * h; }
     ghost(s, f, ax, 1); (void)m;
 }
-static void share(C *K, const int *o, const double *f, C w, const double *P) { C a = w * P[2], b = w * P[3], d = w * P[4]; for (int c = 0; c < 4; c++) { C *g = K + 4 * o[c]; g[0] += f[c] * w; g[1] += f[c] * a; g[2] += f[c] * b; g[3] += f[c] * d; } }
+static void share(C *K, const int *o, const double *f, C w, const double *P, double Om) { C a = w * P[2], b = w * (P[3] - Om * P[0]), d = w * P[4]; for (int c = 0; c < 4; c++) { C *g = K + 4 * o[c]; g[0] += f[c] * w; g[1] += f[c] * a; g[2] += f[c] * b; g[3] += f[c] * d; } }
 static void unpack(S *s, C *K, C *d, C **j) {
     for (int p = 0; p < s->n; p++) { d[p] = K[4 * p]; for (int c = 0; c < 3; c++) j[c][p] = K[4 * p + 1 + c]; }
     tidy(s, d, -1, 1, s->par); tidy(s, j[0], 1, 1, s->par); tidy(s, j[1], 1, -1, s->par); tidy(s, j[2], -1, -1, -s->par);
+    if (s->Om != 0) { for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) j[1][AT(i, k)] += s->Om * s->r[i] * d[AT(i, k)]; ghost(s, j[1], 1, -1); }
 }
 /* Ions: kick at the start of the step, count at the middle (for moving the field), move to the end and count again (for the next kick). */
 static void ions(S *s) {
     int m = s->m, n4 = s->n * 4; double h = s->dt / 2, dt = s->dt; C *K = s->pack, *K2 = s->pack2; double *Q = s->still;
     C *e = malloc(sizeof(C) * s->n * 3); for (int p = 0; p < s->n; p++) for (int c = 0; c < 3; c++) e[3 * p + c] = s->E[c][p];
+    if (s->Om != 0) for (int i = -G; i < s->nr + G; i++) for (int k = -G; k < s->nz + G; k++) { int p = AT(i, k); double u = s->Om * (i + .5) * s->dr; e[3 * p] += u * s->b[2][p]; e[3 * p + 2] -= u * s->b[0][p]; }
     memset(K, 0, n4 * sizeof(C)); memset(K2, 0, n4 * sizeof(C));
     for (int a = 0; a < s->N; a++) { double *P = s->P + 5 * a, f[4]; C W = s->W[a]; int p; where(s, P[0], P[1], &p, f); int q[4] = {p, p + 1, p + m, p + m + 1}; double B0 = 0, B1 = 0, E0 = 0, E1 = 0; C Er = 0, Ep = 0, Ez = 0;
         for (int c = 0; c < 4; c++) { double *u = Q + 4 * q[c]; C *g = e + 3 * q[c]; B0 += f[c] * u[0]; B1 += f[c] * u[1]; E0 += f[c] * u[2]; E1 += f[c] * u[3]; Er += f[c] * g[0]; Ep += f[c] * g[1]; Ez += f[c] * g[2]; }
         double x = P[2] + h * E0, y = P[3], z = P[4] + h * E1, tr = h * B0, tz = h * B1, S2 = 2 / (1 + tr * tr + tz * tz);   /* half push, turn, half push */
         double xx = x + y * tz, yy = y + z * tr - x * tz, zz = z - y * tr; double nx = x + S2 * yy * tz, ny = y + S2 * (zz * tr - xx * tz), nz = z - S2 * yy * tr;
-        W += dt / s->T * ((x + nx) / 2 * Er + (y + ny) / 2 * Ep + (z + nz) / 2 * Ez); P[2] = nx + h * E0; P[3] = ny; P[4] = nz + h * E1;
-        go(s, P, &W, dt / 2); where(s, P[0], P[1], &p, f); int o[4] = {p, p + 1, p + m, p + m + 1}; share(K, o, f, s->c[a] * W, P);
-        go(s, P, &W, dt / 2); where(s, P[0], P[1], &p, f); int o2[4] = {p, p + 1, p + m, p + m + 1}; share(K2, o2, f, s->c[a] * W, P); s->W[a] = W; }
+        W += dt / s->T * ((x + nx) / 2 * Er + ((y + ny) / 2 - s->Om * P[0]) * Ep + (z + nz) / 2 * Ez); P[2] = nx + h * E0; P[3] = ny; P[4] = nz + h * E1;
+        go(s, P, &W, dt / 2); where(s, P[0], P[1], &p, f); int o[4] = {p, p + 1, p + m, p + m + 1}; share(K, o, f, s->c[a] * W, P, s->Om);
+        go(s, P, &W, dt / 2); where(s, P[0], P[1], &p, f); int o2[4] = {p, p + 1, p + m, p + m + 1}; share(K2, o2, f, s->c[a] * W, P, s->Om); s->W[a] = W; }
     free(e); unpack(s, K, s->d, s->j); unpack(s, K2, s->de, s->js);
 }
 /* The energy books. in: power the still ring's own current feeds into the change, less friction. Everything the change gains has to come from there. */
 static double power(S *s) {
     int m = s->m; double a = 0, v = 2 * M_PI * s->dr * s->dz; C **J = s->J; if (s->hyp > 0) { ghost(s, J[0], 1, 1); ghost(s, J[1], 1, -1); ghost(s, J[2], -1, -1); }
-    for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); double b = 0; for (int c = 0; c < 3; c++) { C *g = J[c], d = s->eta * g[p]; if (s->hyp > 0) d -= s->hyp * (g[p + m] + g[p - m] + g[p + 1] + g[p - 1] - 4 * g[p]); b -= creal(conj(g[p] - s->je[c][p]) * s->E[c][p]) + creal(conj(g[p]) * d); } a += b * s->r[i] * v; }
+    for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); double b = 0; for (int c = 0; c < 3; c++) { C *g = J[c], d = s->eta * g[p]; if (s->hyp > 0) d -= s->hyp * (g[p + m] + g[p - m] + g[p + 1] + g[p - 1] - 4 * g[p]); b -= creal(conj(g[p] - s->je[c][p]) * s->E[c][p]) + creal(conj(g[p]) * d); } if (s->Om != 0) { double u = s->Om * s->r[i]; b += creal(conj(s->je[0][p]) * u * s->b[2][p] - conj(s->je[2][p]) * u * s->b[0][p] - conj(s->de[p]) * u * s->E[1][p]); } a += b * s->r[i] * v; }
     return a;
 }
 
@@ -120,14 +124,14 @@ static double power(S *s) {
 static void push(S *s) {
     double h = s->dt / 2; for (int c = 0; c < 3; c++) memcpy(s->je[c], s->js[c], s->n * sizeof(C));
     for (int q = 0; q < 3; q++) { efield(s, s->b, s->de, s->je, s->E, 0); if (q == 2) { double in = power(s); s->fed += (in + s->was_in) / 2 * s->dt; s->was_in = in; } warm(s); if (q == 2) break;
-        for (int p = 0; p < s->n; p++) { C a = (s->je[0][p] + s->js[0][p]) / 2, f = (s->je[1][p] + s->js[1][p]) / 2, z = (s->je[2][p] + s->js[2][p]) / 2; double br = s->b0r[p], bz = s->b0z[p], n = s->n0[p];
-            s->t[0][p] = s->js[0][p] + h * (n * s->E[0][p] + s->de[p] * s->e0r[p] + f * bz); s->t[1][p] = s->js[1][p] + h * (n * s->E[1][p] + z * br - a * bz); s->t[2][p] = s->js[2][p] + h * (n * s->E[2][p] + s->de[p] * s->e0z[p] - f * br); }
+        for (int p = 0; p < s->n; p++) { C a = (s->je[0][p] + s->js[0][p]) / 2, f = (s->je[1][p] + s->js[1][p]) / 2, z = (s->je[2][p] + s->js[2][p]) / 2; double br = s->b0r[p], bz = s->b0z[p], n = s->n0[p], u = s->Om * ((p / s->m - G) + .5) * s->dr;
+            s->t[0][p] = s->js[0][p] + h * (n * (s->E[0][p] + u * s->b[2][p]) + s->de[p] * s->e0r[p] + f * bz); s->t[1][p] = s->js[1][p] + h * (n * s->E[1][p] + z * br - a * bz); s->t[2][p] = s->js[2][p] + h * (n * (s->E[2][p] - u * s->b[0][p]) + s->de[p] * s->e0z[p] - f * br); }
         for (int c = 0; c < 3; c++) memcpy(s->je[c], s->t[c], s->n * sizeof(C)); }
 }
 
-API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T, double va2, double Te, double eta, double hyp, int par, double floor_,
+API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T, double va2, double Te, double eta, double hyp, int par, double floor_, double Om,
                const double *b0r, const double *b0z, const double *d0, const double *e0r, const double *e0z, const double *j0, int N, const double *P, const double *W, const double *c) {
-    S *s = calloc(1, sizeof(S)); s->nr = nr; s->nz = nz; s->m = nz + 2 * G; s->n = (nr + 2 * G) * s->m; s->R = R; s->L = L; s->dr = R / nr; s->dz = L / nz; s->dt = dt; s->sub = sub; s->T = T; s->va2 = va2; s->Te = Te; s->eta = eta; s->hyp = hyp; s->par = par; s->N = N;
+    S *s = calloc(1, sizeof(S)); s->nr = nr; s->nz = nz; s->m = nz + 2 * G; s->n = (nr + 2 * G) * s->m; s->R = R; s->L = L; s->dr = R / nr; s->dz = L / nz; s->dt = dt; s->sub = sub; s->T = T; s->va2 = va2; s->Te = Te; s->eta = eta; s->hyp = hyp; s->Om = Om; s->par = par; s->N = N;
     double **D[6] = {&s->b0r, &s->b0z, &s->d0, &s->e0r, &s->e0z, &s->j0}; const double *F[6] = {b0r, b0z, d0, e0r, e0z, j0}; static const int ax[6] = {-1, 1, 1, -1, 1, -1}, wa[6] = {-1, 1, 1, 1, 1, 1};
     for (int f = 0; f < 6; f++) { *D[f] = dz_(s); for (int i = 0; i < nr; i++) memcpy(*D[f] + AT(i, 0), F[f] + i * nz, nz * sizeof(double)); ghostd(s, *D[f], ax[f], wa[f]); }
     s->n0 = dz_(s); memcpy(s->n0, s->d0, s->n * sizeof(double)); for (int p = 0; p < s->n; p++) if (s->d0[p] < floor_) s->d0[p] = floor_;

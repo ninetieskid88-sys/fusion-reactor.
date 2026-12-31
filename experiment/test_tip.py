@@ -22,6 +22,11 @@ def test_warm_electrons_balance_too():
     for k in ("princeton", "flat"): a = S.do(dict(kind=k, size=23.5, te=1.0, T=60.0, nr=24, nz=72, ions=2 ** 15, dt=.03))["rows"]; q, h = a[-1], a[5]; assert abs(q[5] + q[6] - h[5] - h[6] - q[7] + h[7]) < .03 * (q[5] + q[6]), k
 
 
+def test_a_spinning_ring_tips_and_the_books_balance():
+    """Ions that carry all the current. Take the spin terms out of the weights or the books and this fails."""
+    a = S.do(dict(kind="wheel", size=0.0, c=(1.669, .5087, 1.326), T=130.0, nr=24, nz=80, ions=2 ** 14, dt=.1, floor=.1)); q, h = a["rows"][-1], a["rows"][13]; assert abs(q[5] + q[6] - h[5] - h[6] - q[7] + h[7]) < .01 * (q[5] + q[6]) and .8 < S.rate(a)[0] < 1.7, S.rate(a)
+
+
 def test_shapes_match_the_paper():
     for k, want in dict(RH6=(.76, 4.1, .15), RH78=(.64, 7.2, .33)).items(): f = S.made(k, None, None)[-1]; assert abs(f["skin"] / want[0] - 1) < .02 and abs(f["tall"] / want[1] - 1) < .05 and abs(f["edge"] - want[2]) < .01
 

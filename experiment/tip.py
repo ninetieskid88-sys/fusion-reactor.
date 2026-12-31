@@ -18,15 +18,15 @@ D, I = ctypes.c_double, ctypes.c_int
 def lib():
     if not (ROOT / "model/tip.so").exists() or (ROOT / "model/tip.so").stat().st_mtime < (ROOT / "model/tip.c").stat().st_mtime: subprocess.run([str(ROOT / "model/build.sh")], check=True)
     L = ctypes.CDLL(str(ROOT / "model/tip.so")); L.tip_new.restype = ctypes.c_void_p; L.tip_weight.restype = D; P = ctypes.c_void_p
-    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
+    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
 
 
 class Run:
     """One run of the C engine. still: dict of b0r b0z d0 e0r e0z j0 on the grid. ions: P (r z vr vp vz), W, c."""
-    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9):
+    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9, spin=0.0):
         s.nr, s.nz, s.dt, s.t = nr, nz, dt, 0.0; s.r = (np.arange(nr) + .5) * R / nr; s.z = (np.arange(nz) + .5) * L / nz - L / 2; s.lib = lib(); a = [np.ascontiguousarray(np.broadcast_to(still[k], (nr, nz)), float) for k in ("b0r", "b0z", "d0", "e0r", "e0z", "j0")]
         P, W, c = np.ascontiguousarray(ions[0], float), np.ascontiguousarray(ions[1], complex), np.ascontiguousarray(ions[2], float); p = lambda x: x.ctypes.data
-        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, *map(p, a), len(W), p(P), p(W), p(c))
+        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, spin, *map(p, a), len(W), p(P), p(W), p(c))
 
     def run(s, steps, mode=0): s.lib.tip_run(s.h, steps, mode); s.t += steps * s.dt
     def get(s, what, c=0): o = np.empty((s.nr, s.nz), complex); s.lib.tip_get(s.h, what, c, o.ctypes.data); return o
@@ -37,7 +37,7 @@ class Run:
     def close(s): s.lib.tip_free(s.h); s.h = None
 
 
-RACE = dict(RH6=(.160, 1.7, -1.0, 7.5, 4.0), RH78=(.068, 1.2, -.5, 10.5, 7.0))   # depth, their a and b, can length over can radius, first guess of length over width
+RACE = dict(RH6=(1.7, -1.0, 4.15 * .76, 10.0, .76), RH78=(1.2, -.5, 7.25 * .64, 14.0, .64))   # their a and b, half length and can length over can radius, first guess of the width
 
 
 @functools.lru_cache(None)
@@ -45,7 +45,7 @@ def made(kind, depth, c, nr=96, nz=288):
     if kind == "princeton":
         g, psi, p, f = shape.princeton(nr=nr, nz=nz); C = p.max() / (.122 * 1.75); slope = lambda x: np.where(x > 0, 1 + .5 * np.maximum(x, 0), np.exp(np.minimum(x, 0) / .5)); return g, psi, C, slope, p.max(), lambda x: C * .122 * np.where(x > 0, .5 + x + .25 * np.maximum(x, 0) ** 2, .5 * np.exp(np.minimum(x, 0) / .5)), .122, f
     if kind == "free": K, d, long = c; g, psi, C, slope, press, f = shape.free(depth, K, d, long); return g, psi, C, slope, float(press(np.linspace(0, 1, 999)).max()), press, depth, f
-    if kind in RACE: d, a, b, long, tall = RACE[kind]; g, psi, C, slope, press, f = shape.racetrack(d, a, b, long, 64, 256, tall); return g, psi, C, slope, float(press(1.0)), press, d, f
+    if kind in RACE: a, b, half, long, wide = RACE[kind]; g, psi, C, slope, press, f = shape.racetrack(a, b, half, long, 48, int(24 * long / 2.5) * 2, wide); return g, psi, C, slope, float(press(1.0)), press, f["depth"], f
     g, psi, C, f = shape.ring(depth, c, nr, nz, 6.0); P = lambda x: C * depth * np.where(x > 0, x - c / 2 * np.maximum(x, 0) ** 2, 0); return g, psi, C, shape.hollow(c), float(P(np.linspace(0, 1, 999)).max()), P, depth, f
 
 
@@ -53,6 +53,7 @@ def ring(j):
     """The still plasma, in the units above. size = skin radius in ion orbits. thin = density outside over the peak."""
     if j["kind"] == "flat":   # no ring at all: an even plasma in an even field, same size of can. Nothing in it can tip
         R = j["size"] / .71; L = 9 * R; o = np.ones((1, 1)); return dict(b0r=0 * o, b0z=o, d0=o, j0=0 * o, e0r=0 * o, e0z=0 * o), dict(R=R, L=L, half=.71 * 3.9 * R, skin=j["size"], va=1.3, unit=1.3 / (.71 * 3.9 * R), sbar=0.0, dens=lambda r, z: 1 + 0 * r)
+    if j["kind"] == "wheel": return wheel(j)
     g, psi, C, slope, top, press, depth, f = made(j["kind"], j.get("depth"), j.get("c")); R = j["size"] / f["skin"]; L = (g.z[-1] - g.z[0]) * R; te, thin = j["te"], j["thin"]
     r = (np.arange(j["nr"]) + .5) / j["nr"]; z = (np.arange(j["nz"]) + .5) / j["nz"] * L / R - L / R / 2; spl = RectBivariateSpline(g.r, g.z, psi, s=0); x = -spl(r, z) / depth; w = f["wall"]
     b0z = spl(r, z, dx=1) / r[:, None] / w; b0r = -spl(r, z, dy=1) / r[:, None] / w; d0 = thin + (1 - thin) * press(x) / top
@@ -61,10 +62,21 @@ def ring(j):
     return dict(b0r=b0r, b0z=b0z, d0=d0, j0=j0, e0r=e(b0z), e0z=e(-b0r)), dict(R=R, L=L, half=f["length"] / 2 * R, skin=j["size"], va=math.sqrt(va2), unit=math.sqrt(va2) / (f["length"] / 2 * R), sbar=j["size"] * f.get("per_orbit", depth / f["skin"] ** 2 / w / math.sqrt(2)), dens=lambda r, z: thin + (1 - thin) * press(-spl.ev(r / R, z / R) / depth) / top)
 
 
+
+@functools.lru_cache(None)
+def rotor(kick, mu, half): return shape.wheel(kick, mu, half)
+
+
+def wheel(j):
+    """A ring whose ions spin like a wheel and carry all the current, with no still voltage: runs RH1 and RH2 of the same paper. c = (how steep, spin energy, half length), see shape.wheel. Its size comes out of those."""
+    g, psi, f = rotor(*j["c"]); R, w, k, mu = f["R"], f["wall"], j["c"][0], j["c"][1]; L = (g.z[-1] - g.z[0]) * R; r = (np.arange(j["nr"]) + .5) / j["nr"]; z = (np.arange(j["nz"]) + .5) / j["nz"] * L / R - L / R / 2; spl = RectBivariateSpline(g.r, g.z, psi, s=0); dens = lambda a, b: np.exp(k * (-b / f["depth"] - 1) + mu * (a * a - f["null"] ** 2))
+    return dict(b0r=-spl(r, z, dy=1) / r[:, None] / w, b0z=spl(r, z, dx=1) / r[:, None] / w, d0=dens(r[:, None], spl(r, z)), j0=0.0, e0r=0.0, e0z=0.0), dict(R=R, L=L, half=f["length"] / 2 * R, skin=f["skin"] * R, va=f["va"], unit=f["va"] / (f["length"] / 2 * R), sbar=f["sbar"], spin=f["spin"], dens=lambda r, z: dens(r / R, spl.ev(r / R, z / R)))
+
+
 def load(N, u, seed, T=1.0):
     """Ions spread evenly along the radius, so there are plenty near the centre line, each standing for as many real ones as the density and the circle it is on say.
     Spread evenly over the area instead, the innermost cells hold less than one ion each in big rings, and that one counts for far too much."""
-    q = qmc.Sobol(5, seed=seed).random(N); r = u["R"] * q[:, 0]; z = u["L"] * (q[:, 1] - .5); v = norm.ppf(np.clip(q[:, 2:], 1e-12, 1 - 1e-12)) * math.sqrt(T); return np.column_stack([r, z, v]), u["dens"](r, z) * 2 * math.pi * r * u["R"] * u["L"] / N
+    q = qmc.Sobol(5, seed=seed).random(N); r = u["R"] * q[:, 0]; z = u["L"] * (q[:, 1] - .5); v = norm.ppf(np.clip(q[:, 2:], 1e-12, 1 - 1e-12)) * math.sqrt(T); v[:, 1] += u.get("spin", 0.0) * r; return np.column_stack([r, z, v]), u["dens"](r, z) * 2 * math.pi * r * u["R"] * u["L"] / N
 
 
 MAIN = dict(kind="princeton", size=23.5, te=0.0, thin=.08, floor=.08, eta=2e-4, hyp=2e-3, nr=48, nz=144, ions=2 ** 16, dt=.2, safe=2.5, T=300.0, every=5.0, par=-1, seed=1)
@@ -79,7 +91,7 @@ def do(j):
     """par -1: the tip (one end goes one way, the other end the other way). par 1: both ends lean the same way."""
     j = dict(MAIN, **j); t0 = time.time(); still, u = ring(j); P, c = load(j["ions"], u, j["seed"]); dr, dz = u["R"] / j["nr"], u["L"] / j["nz"]; r, z = P[:, 0], P[:, 1]
     W = 1e-3 * P[:, 4] * r / u["skin"] * np.exp(-(z / u["half"]) ** 2 - (r / u["skin"]) ** 4) * (1 if j["par"] < 1 else z / u["half"]) + 0j; fast = u["va"] ** 2 * 1.9 * (1 / dr ** 2 + 1 / dz ** 2) * float((np.hypot(still["b0r"], still["b0z"]) / np.maximum(still["d0"], j["floor"])).max()); dt = min(j["dt"], j["safe"] / fast); dt = j["every"] / math.ceil(j["every"] / dt); sub = max(2, math.ceil(fast * dt / 2.0))   # a bigger step than this lets the fastest waves grow by themselves
-    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"]); vol = R.r[:, None]
+    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"], u.get("spin", 0.0)); vol = R.r[:, None]
     rows, old = [], None; n = round(j["every"] / dt)
     for _ in range(round(j["T"] / j["every"])):
         R.run(n); b = R.b(); size = math.sqrt((np.abs(b) ** 2 * vol).sum()); turn = 0.0 if old is None else float(np.angle((np.conj(old) * b * vol).sum())) / j["every"]; old = b; rows.append([R.t, size, turn, R.weight(), rough(b, vol), *map(float, R.books())])
@@ -140,8 +152,8 @@ CHANGES = dict(finer=dict(nr=64, nz=192), half_step=dict(safe=1.25, dt=.05), mor
 
 
 def jobs(size="full"):
-    case = lambda n, **k: dict(kind="princeton" if n in ("RH3", "RH4", "RH5") else "RH6" if n == "RH6" else "RH78", size=SIZE[n], T=LONG[n], nz=144 if n in ("RH3", "RH4", "RH5", "RH6") else 224, ions=2 ** (19 if n in ("RH3", "RH7") else 17), dt=.1) | k
-    out = [dict(tag="main", ring=n, kw=case(n)) for n in PAPER] + [dict(tag=t, ring=n, kw=case(n, **k)) for n in ("RH4", "RH5") for t, k in CHANGES.items()] + [dict(tag="finer", ring="RH6", kw=case("RH6", nr=64, nz=192)), dict(tag="other_start", ring="RH7", kw=case("RH7", seed=2)), dict(tag="other_start", ring="RH8", kw=case("RH8", seed=2))]
+    case = lambda n, **k: dict(kind="princeton" if n in ("RH3", "RH4", "RH5") else "RH6" if n == "RH6" else "RH78", size=SIZE[n], T=LONG[n], nz=dict(RH6=192, RH7=272, RH8=272).get(n, 144), ions=2 ** (19 if n in ("RH3", "RH7") else 17), dt=.1) | k
+    out = [dict(tag="main", ring=n, kw=case(n)) for n in PAPER] + [dict(tag=t, ring=n, kw=case(n, **k)) for n in ("RH4", "RH5") for t, k in CHANGES.items()] + [dict(tag="finer", ring="RH6", kw=case("RH6", nr=64, nz=256)), dict(tag="other_start", ring="RH7", kw=case("RH7", seed=2)), dict(tag="other_start", ring="RH8", kw=case("RH8", seed=2))]
     out += [dict(tag="no ring", ring="none", kw=dict(kind="flat", size=SIZE["RH4"], T=400.0, ions=2 ** 17, dt=.1))] + [dict(tag="even", ring=n, kw=case(n, par=1)) for n in BLIND]
     out += [dict(tag="ours", ring=f"{s:g} orbits" + (", even" if p > 0 else ""), kw=dict(kind="hollow", depth=.05, c=.8, te=1.0, thin=.15, floor=.12, size=s, T=T, ions=2 ** 17, dt=.1, par=p)) for s, T in ((33.0, 500.0), (22.0, 400.0), (15.0, 300.0), (11.0, 300.0)) for p in (-1, 1)] + [dict(tag=t, ring="exact", kw={}) for t in ("orbits", "whistler", "together")]
     if size == "quick": out = [dict(j, kw=dict(j["kw"], T=40.0, ions=4096, nr=24, nz=48)) if j["kw"] else j for j in out]
