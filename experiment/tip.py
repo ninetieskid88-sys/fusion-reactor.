@@ -44,7 +44,7 @@ RACE = dict(RH6=(.160, 1.7, -1.0, 7.5, 4.0), RH78=(.068, 1.2, -.5, 10.5, 7.0))  
 def made(kind, depth, c, nr=96, nz=288):
     if kind == "princeton":
         g, psi, p, f = shape.princeton(nr=nr, nz=nz); C = p.max() / (.122 * 1.75); slope = lambda x: np.where(x > 0, 1 + .5 * np.maximum(x, 0), np.exp(np.minimum(x, 0) / .5)); return g, psi, C, slope, p.max(), lambda x: C * .122 * np.where(x > 0, .5 + x + .25 * np.maximum(x, 0) ** 2, .5 * np.exp(np.minimum(x, 0) / .5)), .122, f
-    if kind == "flat": return None
+    if kind == "free": K, d, long = c; g, psi, C, slope, press, f = shape.free(depth, K, d, long); return g, psi, C, slope, float(press(np.linspace(0, 1, 999)).max()), press, depth, f
     if kind in RACE: d, a, b, long, tall = RACE[kind]; g, psi, C, slope, press, f = shape.racetrack(d, a, b, long, 64, 256, tall); return g, psi, C, slope, float(press(1.0)), press, d, f
     g, psi, C, f = shape.ring(depth, c, nr, nz, 6.0); P = lambda x: C * depth * np.where(x > 0, x - c / 2 * np.maximum(x, 0) ** 2, 0); return g, psi, C, shape.hollow(c), float(P(np.linspace(0, 1, 999)).max()), P, depth, f
 
@@ -77,7 +77,7 @@ def rough(b, vol):
 def do(j):
     """par -1: the tip (one end goes one way, the other end the other way). par 1: both ends lean the same way."""
     j = dict(MAIN, **j); t0 = time.time(); still, u = ring(j); P, c = load(j["ions"], u, j["seed"]); dr, dz = u["R"] / j["nr"], u["L"] / j["nz"]; r, z = P[:, 0], P[:, 1]
-    W = 1e-3 * P[:, 4] * r / u["skin"] * np.exp(-(z / u["half"]) ** 2 - (r / u["skin"]) ** 4) * (1 if j["par"] < 1 else z / u["half"]) + 0j; fast = u["va"] ** 2 * 1.9 * (1 / dr ** 2 + 1 / dz ** 2) / j["floor"]; dt = min(j["dt"], j["safe"] / fast); dt = j["every"] / math.ceil(j["every"] / dt); sub = max(2, math.ceil(fast * dt / 2.0))   # a bigger step than this lets the fastest waves grow by themselves
+    W = 1e-3 * P[:, 4] * r / u["skin"] * np.exp(-(z / u["half"]) ** 2 - (r / u["skin"]) ** 4) * (1 if j["par"] < 1 else z / u["half"]) + 0j; fast = u["va"] ** 2 * 1.9 * (1 / dr ** 2 + 1 / dz ** 2) * float((np.hypot(still["b0r"], still["b0z"]) / np.maximum(still["d0"], j["floor"])).max()); dt = min(j["dt"], j["safe"] / fast); dt = j["every"] / math.ceil(j["every"] / dt); sub = max(2, math.ceil(fast * dt / 2.0))   # a bigger step than this lets the fastest waves grow by themselves
     R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"]); vol = R.r[:, None]
     rows, old = [], None; n = round(j["every"] / dt)
     for _ in range(round(j["T"] / j["every"])):

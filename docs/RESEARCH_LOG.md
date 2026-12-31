@@ -2,6 +2,13 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 31 December 2026: a script that looks for a ring that does not tip, and a fault it found
+**Look-only.** `experiment/hunt.py` invents smooth-edged rings, balances each one, times how fast it tips both ways, and breeds from the slowest. One ring size per computer: 8, 11 (about The dream), 16 and 24 orbits. The best few are run again finer, longer and from two starts. A good score is a lead, not a result.
+
+**A fault with warm electrons.** The first trial rings failed the energy books badly, by up to 17 times. The engine's electron pressure was not a true mirror of how the ions squeeze the electrons, worst at the centre line. It is now, and the books settle as the time step shrinks. Cold-electron rings give the same speeds as before, and those are the only ones in the marked test. **The marked run was started before this fix**, so its unmarked rows for our own ring, which has warm electrons, are not to be trusted.
+
+**Our old ring's edge is too sharp for this engine.** Its edge is thinner than one ion orbit and sheds jagged ripples no grid here can follow. From now on our own rings get smooth edges.
+
 ## 31 December 2026: look-only trials, three published rings, round 5: still no clean speed, so a second engine
 **Not a result, never marked.** GitHub run 52739525174, 16 runs, one cut off by the time limit and still measured. Numbers in `runs/20261229-ring-looks/round5.json`.
 

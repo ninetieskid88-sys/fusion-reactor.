@@ -72,3 +72,10 @@ def racetrack(depth, a, b, length, nr=96, nz=288, tall=4.0):
     g = Grid(nr, nz, length); slope = lambda x: 1 / np.cosh(a * x + b) ** 2; q = (g.R / .7) ** 2 + (g.Z / (.7 * tall)) ** 2; start = np.where(q < 1, -4 * depth * (g.R / .7) ** 2 * (1 - q), .5 * g.R ** 2)
     psi, C, err = balance(g, .5 * g.R ** 2, depth, slope, start, rounds=3000, ease=.5, tol=2e-6); assert err < 1e-4, err; press = lambda x: C * depth * (np.tanh(a * x + b) + 1) / a
     f = facts(g, psi, C, slope, depth); f.update(edge=float(2 * press(0) / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); return g, psi, C, slope, press, f
+
+
+def free(depth, K, d, length, nr=48, nz=192, tall=3.0):
+    """Any ring of the family in princeton(), with every number free. Used by the hunt (hunt.py). Refuses shapes that will not settle, touch the ends, or are not one ring."""
+    g = Grid(nr, nz, length); slope = lambda x: np.where(x > 0, 1 - d * np.maximum(x, 0), np.exp(np.minimum(x, 0) / K)); q = (g.R / .7) ** 2 + (g.Z / (.7 * tall)) ** 2; start = np.where(q < 1, -4 * depth * (g.R / .7) ** 2 * (1 - q), .5 * g.R ** 2)
+    psi, C, err = balance(g, .5 * g.R ** 2, depth, slope, start, rounds=1500, ease=.5, tol=3e-6); assert err < 1e-4, "will not settle"; press = lambda x: C * depth * np.where(x > 0, K + x - d / 2 * np.maximum(x, 0) ** 2, K * np.exp(np.minimum(x, 0) / K))
+    f = facts(g, psi, C, slope, depth); f.update(edge=float(2 * press(0) / f["wall"] ** 2), tall=f["length"] / 2 / f["skin"], per_orbit=float(depth / f["skin"] ** 2 / f["wall"] / math.sqrt(2))); assert f["length"] < .85 * length and f["tall"] > .8 and f["skin"] < .93, "bad shape"; return g, psi, C, slope, press, f

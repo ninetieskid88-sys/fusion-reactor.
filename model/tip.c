@@ -15,7 +15,7 @@ typedef struct {
     int nr, nz, m, n, N, sub, par; double dr, dz, L, R, dt, T, va2, Te, eta, hyp, was_in, fed; long step;
     double *b0r, *b0z, *d0, *n0, *e0r, *e0z, *j0, *r;    /* the still plasma */
     double *still;                                  /* b0r b0z e0r e0z per cell, packed for the ions */
-    C *b[3], *E[3], *J[3], *j[3], *js[3], *je[3], *d, *de, *t[3], *k[3], *sum[3], *was[3], *q, *pack, *pack2;
+    C *b[3], *E[3], *J[3], *j[3], *js[3], *je[3], *d, *de, *t[3], *k[3], *sum[3], *was[3], *q, *sq, *pack, *pack2;
     double *P; C *W; double *c;                     /* ions: r z vr vp vz, weight, how many real ions each stands for */
 } S;
 
@@ -42,12 +42,11 @@ static void curl(S *s, C **F, C **o, double a) {
 }
 /* The electric field from the magnetic field b, ion density d and ion current j. drag: with friction or not (ions do not feel it). */
 static void efield(S *s, C **b, C *d, C **j, C **E, int drag) {
-    const int m = s->m; const double hr = 1 / 12. / s->dr, hz = 1 / 12. / s->dz; C **J = s->J;
+    const int m = s->m; C **J = s->J;
     ghost(s, b[0], 1, -1); ghost(s, b[1], 1, 1); ghost(s, b[2], -1, 1); curl(s, b, J, s->va2);
     if (drag && s->hyp > 0) { ghost(s, J[0], 1, 1); ghost(s, J[1], 1, -1); ghost(s, J[2], -1, -1); }
     for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); double u = 1 / s->d0[p], br = s->b0r[p], bz = s->b0z[p], j0 = s->j0[p]; C a = J[0][p] - j[0][p], f = J[1][p] - j[1][p], z = J[2][p] - j[2][p], h = d[p] * u;
-        E[0][p] = (f * bz + j0 * b[2][p]) * u - h * s->e0r[p]; E[1][p] = (z * br - a * bz) * u; E[2][p] = (-f * br - j0 * b[0][p]) * u - h * s->e0z[p];
-        if (s->Te > 0) { E[0][p] -= s->Te * u * DR(d, p); E[1][p] -= s->Te * u * I / s->r[i] * d[p]; E[2][p] -= s->Te * u * DZ(d, p); }
+        E[0][p] = (f * bz + j0 * b[2][p]) * u - h * (1 + s->Te) * s->e0r[p]; E[1][p] = (z * br - a * bz) * u; E[2][p] = (-f * br - j0 * b[0][p]) * u - h * (1 + s->Te) * s->e0z[p];
         if (drag) for (int c = 0; c < 3; c++) { C *g = J[c]; E[c][p] += s->eta * g[p]; if (s->hyp > 0) E[c][p] -= s->hyp * (g[p + m] + g[p - m] + g[p + 1] + g[p - 1] - 4 * g[p]); }
     }
     ghost(s, E[0], 1, 1); ghost(s, E[1], 1, -1); ghost(s, E[2], -1, -1);
@@ -59,6 +58,19 @@ static void fields(S *s) {
         for (int a = 0; a < 4; a++) { for (int c = 0; c < 3; c++) { C *t = s->t[c], *w = s->was[c], *k = s->k[c]; if (a) for (int p = 0; p < s->n; p++) t[p] = w[p] - A[a] * h * k[p]; else memcpy(t, w, z); }
             efield(s, s->t, s->d, s->j, s->E, 1); curl(s, s->E, s->k, 1); for (int c = 0; c < 3; c++) for (int p = 0; p < s->n; p++) s->sum[c][p] -= B[a] * h * s->k[c][p]; }
         for (int c = 0; c < 3; c++) memcpy(s->b[c], s->sum[c], z); }
+}
+/* Warm electrons push back when squeezed. That push is a pure slope, -Te grad(d / d0), so it never changes the magnetic field. For it to balance the energy books the squeeze has to be
+   counted from the ion current on this same grid, not from the ions themselves: squeeze() and warm() are exact mirrors of each other,
+   right down to the centre line, where the usual slope formula is not. */
+static void squeeze(S *s) {
+    if (!(s->Te > 0)) return;
+    const int m = s->m; const double hz = 1 / 12. / s->dz; C **j = s->j; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->sq[p] -= s->dt * (((i + 1) * (j[0][p + m] + j[0][p]) - i * (j[0][p] + j[0][p - m])) / 2 / s->r[i] + I * j[1][p] / s->r[i] + DZ(j[2], p)); }
+}
+static void warm(S *s) {
+    if (!(s->Te > 0)) return;
+    const int m = s->m; const double hz = s->Te / 12. / s->dz; C *q = s->q; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) q[AT(i, k)] = s->sq[AT(i, k)] / s->d0[AT(i, k)];
+    ghost(s, q, -1, -1); for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->E[0][p] -= s->Te * ((i + 1) * (q[p + m] - q[p]) + i * (q[p] - q[p - m])) / 2 / s->r[i]; s->E[1][p] -= I * s->Te / s->r[i] * q[p]; s->E[2][p] -= DZ(q, p); }
+    ghost(s, s->E[0], 1, 1); ghost(s, s->E[1], 1, -1); ghost(s, s->E[2], -1, -1);
 }
 static inline void where(S *s, double r, double z, int *p, double *f) {   /* the four cells round a point, and their shares */
     double a = r / s->dr - .5 + G, b = (z + s->L / 2) / s->dz - .5 + G; int i = (int)a, k = (int)b; a -= i; b -= k; *p = i * s->m + k; f[0] = (1 - a) * (1 - b); f[1] = (1 - a) * b; f[2] = a * (1 - b); f[3] = a * b;
@@ -97,20 +109,20 @@ static void ions(S *s) {
         go(s, P, &W, dt / 2); where(s, P[0], P[1], &p, f); int o2[4] = {p, p + 1, p + m, p + m + 1}; share(K2, o2, f, s->c[a] * W, P); s->W[a] = W; }
     free(e); unpack(s, K, s->d, s->j); unpack(s, K2, s->de, s->js);
 }
-/* The field that kicks the ions next. Their speeds are half a step behind, so the current is brought up to date with the push it is about to feel (Matthews' current advance method, 1994). Guessing ahead from the last two steps instead made growth from nothing. */
-static void push(S *s) {
-    double h = s->dt / 2; for (int c = 0; c < 3; c++) memcpy(s->je[c], s->js[c], s->n * sizeof(C));
-    for (int q = 0; q < 3; q++) { efield(s, s->b, s->de, s->je, s->E, 0); if (q == 2) break;
-        for (int p = 0; p < s->n; p++) { C a = (s->je[0][p] + s->js[0][p]) / 2, f = (s->je[1][p] + s->js[1][p]) / 2, z = (s->je[2][p] + s->js[2][p]) / 2; double br = s->b0r[p], bz = s->b0z[p], n = s->n0[p];
-            s->t[0][p] = s->js[0][p] + h * (n * s->E[0][p] + s->de[p] * s->e0r[p] + f * bz); s->t[1][p] = s->js[1][p] + h * (n * s->E[1][p] + z * br - a * bz); s->t[2][p] = s->js[2][p] + h * (n * s->E[2][p] + s->de[p] * s->e0z[p] - f * br); }
-        for (int c = 0; c < 3; c++) memcpy(s->je[c], s->t[c], s->n * sizeof(C)); }
-}
-
 /* The energy books. in: power the still ring's own current feeds into the change, less friction. Everything the change gains has to come from there. */
 static double power(S *s) {
     int m = s->m; double a = 0, v = 2 * M_PI * s->dr * s->dz; C **J = s->J; if (s->hyp > 0) { ghost(s, J[0], 1, 1); ghost(s, J[1], 1, -1); ghost(s, J[2], -1, -1); }
     for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); double b = 0; for (int c = 0; c < 3; c++) { C *g = J[c], d = s->eta * g[p]; if (s->hyp > 0) d -= s->hyp * (g[p + m] + g[p - m] + g[p + 1] + g[p - 1] - 4 * g[p]); b -= creal(conj(g[p] - s->je[c][p]) * s->E[c][p]) + creal(conj(g[p]) * d); } a += b * s->r[i] * v; }
     return a;
+}
+
+/* The field that kicks the ions next. Their speeds are half a step behind, so the current is brought up to date with the push it is about to feel (Matthews' current advance method, 1994). Guessing ahead from the last two steps instead made growth from nothing. */
+static void push(S *s) {
+    double h = s->dt / 2; for (int c = 0; c < 3; c++) memcpy(s->je[c], s->js[c], s->n * sizeof(C));
+    for (int q = 0; q < 3; q++) { efield(s, s->b, s->de, s->je, s->E, 0); if (q == 2) { double in = power(s); s->fed += (in + s->was_in) / 2 * s->dt; s->was_in = in; } warm(s); if (q == 2) break;
+        for (int p = 0; p < s->n; p++) { C a = (s->je[0][p] + s->js[0][p]) / 2, f = (s->je[1][p] + s->js[1][p]) / 2, z = (s->je[2][p] + s->js[2][p]) / 2; double br = s->b0r[p], bz = s->b0z[p], n = s->n0[p];
+            s->t[0][p] = s->js[0][p] + h * (n * s->E[0][p] + s->de[p] * s->e0r[p] + f * bz); s->t[1][p] = s->js[1][p] + h * (n * s->E[1][p] + z * br - a * bz); s->t[2][p] = s->js[2][p] + h * (n * s->E[2][p] + s->de[p] * s->e0z[p] - f * br); }
+        for (int c = 0; c < 3; c++) memcpy(s->je[c], s->t[c], s->n * sizeof(C)); }
 }
 
 API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T, double va2, double Te, double eta, double hyp, int par, double floor_,
@@ -122,26 +134,27 @@ API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T,
     s->r = malloc(nr * sizeof(double)); for (int i = 0; i < nr; i++) s->r[i] = (i + .5) * s->dr;
     s->still = calloc(s->n, 4 * sizeof(double)); for (int p = 0; p < s->n; p++) s->still[4 * p] = s->b0r[p], s->still[4 * p + 1] = s->b0z[p], s->still[4 * p + 2] = s->e0r[p], s->still[4 * p + 3] = s->e0z[p];
     C **V[] = {s->b, s->E, s->J, s->j, s->js, s->je, s->t, s->k, s->sum, s->was}; for (int v = 0; v < 10; v++) for (int c_ = 0; c_ < 3; c_++) V[v][c_] = cz(s);
-    s->d = cz(s); s->de = cz(s); s->q = cz(s); s->pack = calloc(s->n, 4 * sizeof(C)); s->pack2 = calloc(s->n, 4 * sizeof(C)); s->P = malloc(5 * sizeof(double) * (N + 1)); memcpy(s->P, P, 5 * sizeof(double) * N); s->W = malloc(sizeof(C) * (N + 1)); memcpy(s->W, W, sizeof(C) * N); s->c = malloc(sizeof(double) * (N + 1)); memcpy(s->c, c, sizeof(double) * N); return s;
+    s->d = cz(s); s->de = cz(s); s->q = cz(s); s->sq = cz(s); s->pack = calloc(s->n, 4 * sizeof(C)); s->pack2 = calloc(s->n, 4 * sizeof(C)); s->P = malloc(5 * sizeof(double) * (N + 1)); memcpy(s->P, P, 5 * sizeof(double) * N); s->W = malloc(sizeof(C) * (N + 1)); memcpy(s->W, W, sizeof(C) * N); s->c = malloc(sizeof(double) * (N + 1)); memcpy(s->c, c, sizeof(double) * N); return s;
 }
 API void tip_free(S *s) {
     free(s->b0r); free(s->b0z); free(s->d0); free(s->e0r); free(s->e0z); free(s->j0); free(s->r); free(s->still); C **V[] = {s->b, s->E, s->J, s->j, s->js, s->je, s->t, s->k, s->sum, s->was}; for (int v = 0; v < 10; v++) for (int c = 0; c < 3; c++) free(V[v][c]);
-    free(s->d); free(s->n0); free(s->pack2); free(s->de); free(s->q); free(s->pack); free(s->P); free(s->W); free(s->c); free(s);
+    free(s->d); free(s->n0); free(s->pack2); free(s->de); free(s->q); free(s->sq); free(s->pack); free(s->P); free(s->W); free(s->c); free(s);
 }
 /* mode 0: the real thing. 1: ions do not answer (only the field moves). 2: E is held as given (for checking the ions). */
 API void tip_run(S *s, int steps, int mode) {
     for (int q = 0; q < steps; q++) {
         if (mode != 1) ions(s);
         s->step++; if (mode == 2) continue;
-        fields(s); if (mode != 1) { push(s); double in = power(s); s->fed += (in + s->was_in) / 2 * s->dt; s->was_in = in; }
+        fields(s); if (mode != 1) { squeeze(s); push(s); }
     }
 }
 /* Copy a field out or in. what: 0 b, 1 E, 2 ion current, 3 density. */
 API void tip_get(S *s, int what, int c, C *o) { C *f = what == 0 ? s->b[c] : what == 1 ? s->E[c] : what == 2 ? s->j[c] : s->d; for (int i = 0; i < s->nr; i++) memcpy(o + i * s->nz, f + AT(i, 0), s->nz * sizeof(C)); }
 API void tip_set(S *s, int what, int c, const C *o) { C *f = what == 0 ? s->b[c] : s->E[c]; for (int i = 0; i < s->nr; i++) memcpy(f + AT(i, 0), o + i * s->nz, s->nz * sizeof(C)); if (what == 1) ghost(s, f, c == 2 ? -1 : 1, c == 0 ? 1 : -1); }
-/* out: energy in the field, energy in the ions, energy fed in so far */
+/* out: energy in the field, energy in the ions (with what squeezed warm electrons store), energy fed in so far */
 API void tip_books(S *s, double *o) {
     double a = 0, b = 0, v = 2 * M_PI * s->dr * s->dz; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) for (int c = 0; c < 3; c++) { C q = s->b[c][AT(i, k)]; a += (creal(q) * creal(q) + cimag(q) * cimag(q)) * s->r[i] * v; }
+    if (s->Te > 0) for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); b += s->Te / s->T * (creal(s->sq[p]) * creal(s->sq[p]) + cimag(s->sq[p]) * cimag(s->sq[p])) / s->d0[p] * s->r[i] * v; }
     for (int i = 0; i < s->N; i++) b += s->c[i] * (creal(s->W[i]) * creal(s->W[i]) + cimag(s->W[i]) * cimag(s->W[i])); o[0] = a * s->va2 / 2; o[1] = b * s->T / 2; o[2] = s->fed;
 }
 API double tip_weight(S *s) { double a = 0; for (int i = 0; i < s->N; i++) a += s->c[i] * (creal(s->W[i]) * creal(s->W[i]) + cimag(s->W[i]) * cimag(s->W[i])); return a; }

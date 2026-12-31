@@ -18,6 +18,10 @@ def test_starts_balanced():
         s, u = S.ring(dict(S.MAIN, kind=k, nz=192)); dr, dz = u["R"] / 48, u["L"] / 192; c = u["va"] ** 2 * ((np.roll(s["b0r"], -1, 1) - np.roll(s["b0r"], 1, 1))[1:-1] / 2 / dz - (s["b0z"][2:] - s["b0z"][:-2]) / 2 / dr); assert np.abs(c - s["j0"][1:-1])[:, 3:-3].max() < .06 * np.abs(s["j0"]).max()   # the field's own current is the one the pressure needs
 
 
+def test_warm_electrons_balance_too():
+    for k in ("princeton", "flat"): a = S.do(dict(kind=k, size=23.5, te=1.0, T=60.0, nr=24, nz=72, ions=2 ** 15, dt=.03))["rows"]; q, h = a[-1], a[5]; assert abs(q[5] + q[6] - h[5] - h[6] - q[7] + h[7]) < .03 * (q[5] + q[6]), k
+
+
 def test_shapes_match_the_paper():
     for k, want in dict(RH6=(.76, 4.1, .15), RH78=(.64, 7.2, .33)).items(): f = S.made(k, None, None)[-1]; assert abs(f["skin"] / want[0] - 1) < .02 and abs(f["tall"] / want[1] - 1) < .05 and abs(f["edge"] - want[2]) < .01
 
