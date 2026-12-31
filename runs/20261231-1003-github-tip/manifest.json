@@ -1,0 +1,573 @@
+{
+ "id": "20261231-1003-github-tip",
+ "date": "2026-12-31T10:03:54+00:00",
+ "where": "github",
+ "question": "A4",
+ "stage": 6,
+ "note": "Step 6: does a ring tip as fast as published?",
+ "title": "Does a plasma ring tip over as fast as published?",
+ "evidence_level": 0,
+ "passed": false,
+ "suite": "tip",
+ "size": "full",
+ "seed": 2032,
+ "git_commit": "a19d1ab4d57c4f2319f9148fd4898f2225bda599",
+ "uncommitted": false,
+ "minutes": 306.2,
+ "ions": 6684672,
+ "parameters": {
+  "paper": {
+   "RH3": 1.6,
+   "RH4": 0.73,
+   "RH5": 0.34,
+   "RH6": 0.97,
+   "RH7": 2.01,
+   "RH8": 0.34
+  },
+  "sizes": {
+   "RH3": 91.35802469135803,
+   "RH4": 23.456790123456788,
+   "RH5": 11.11111111111111,
+   "RH6": 17.58793969849246,
+   "RH7": 93.65558912386707,
+   "RH8": 12.084592145015108
+  },
+  "changes": {
+   "finer": {
+    "nr": 64,
+    "nz": 192
+   },
+   "half_step": {
+    "safe": 1.25,
+    "dt": 0.05
+   },
+   "more_ions": {
+    "ions": 524288
+   },
+   "other_start": {
+    "seed": 2
+   },
+   "less_friction": {
+    "eta": 5e-05
+   },
+   "emptier_outside": {
+    "thin": 0.04,
+    "floor": 0.04
+   }
+  }
+ },
+ "units": "speed / half length of the ring",
+ "assumptions": [
+  "Changes stay small and go once round the ring",
+  "Electrons are a massless fluid at one temperature",
+  "Ions start still, at one temperature",
+  "A thin even gas outside, in a metal can"
+ ],
+ "not_modelled": [
+  "electrons as particles",
+  "a ring that spins",
+  "what happens after it has tipped a long way",
+  "collisions",
+  "fusion"
+ ],
+ "tests": [
+  {
+   "id": "R1",
+   "name": "Exact answers come out right",
+   "ok": true,
+   "result": "orbits off by 0.39%, field wave 0.0002%, ions and field together 0.17%"
+  },
+  {
+   "id": "R2",
+   "name": "Control: with no ring, nothing tips",
+   "ok": true,
+   "result": "rate -0.167"
+  },
+  {
+   "id": "R3",
+   "name": "Three published rings, answers already seen",
+   "ok": false,
+   "result": "RH3 1.47 against 1.6 (-8.1%), RH4 0.61 against 0.73 (-16.9%), RH5 0.30 against 0.34 (-11.5%)"
+  },
+  {
+   "id": "R4",
+   "name": "Three published rings, blind",
+   "ok": false,
+   "result": "RH6 1.24 against 0.97 (+27.5%), RH7 1.64 against 2.01 (-18.2%), RH8 0.52 against 0.34 (+54.0%)"
+  },
+  {
+   "id": "R5",
+   "name": "Our own settings do not matter",
+   "ok": false,
+   "result": "moved by -7.4% at most"
+  },
+  {
+   "id": "R6",
+   "name": "The thin gas we put outside does not matter",
+   "ok": true,
+   "result": "half as much moves it +3.4% at most"
+  },
+  {
+   "id": "R7",
+   "name": "The growth is clean",
+   "ok": false,
+   "result": "steady within 15.1%, grew 20 times at least"
+  },
+  {
+   "id": "R8",
+   "name": "No energy from nothing",
+   "ok": true,
+   "result": "at worst -1.8% of the energy unaccounted for"
+  }
+ ],
+ "numbers": {
+  "verdict": "no answer yet",
+  "rates": {
+   "main, RH3": [
+    1.471178006389065,
+    1.4635623072015016,
+    1.4893634843391976
+   ],
+   "main, RH4": [
+    0.6063136198300773,
+    0.6093066162620723,
+    0.6042284595387976
+   ],
+   "main, RH5": [
+    0.30092015713266773,
+    0.30008704012755055,
+    0.3021049971066778
+   ],
+   "main, RH6": [
+    1.2370789401069235,
+    1.2359166368045609,
+    1.2412094075945312
+   ],
+   "main, RH7": [
+    1.6440119777189817,
+    1.5672392260854815,
+    1.6911630457927973
+   ],
+   "main, RH8": [
+    0.5237346641313724,
+    0.45951271919007736,
+    0.5528299174774208
+   ],
+   "finer, RH4": [
+    0.5955126340417631,
+    0.5990199101876257,
+    0.5938654607124884
+   ],
+   "half_step, RH4": [
+    0.6074719816739543,
+    0.6135972183555606,
+    0.6058658771919679
+   ],
+   "more_ions, RH4": [
+    0.6152738158379549,
+    0.616809462018387,
+    0.6144157520313569
+   ],
+   "other_start, RH4": [
+    0.6107409219054172,
+    0.6162681970424012,
+    0.6090184637018914
+   ],
+   "less_friction, RH4": [
+    0.6140943350493236,
+    0.6192844698494738,
+    0.6104314096003788
+   ],
+   "emptier_outside, RH4": [
+    0.6242198586169846,
+    0.6250626088668118,
+    0.6240102351984522
+   ],
+   "finer, RH5": [
+    0.2952325603913593,
+    0.29439748230126667,
+    0.2961514514392728
+   ],
+   "half_step, RH5": [
+    0.3001343933778007,
+    0.2993666094199389,
+    0.300802003725611
+   ],
+   "more_ions, RH5": [
+    0.3167479098342995,
+    0.3162079899002529,
+    0.3164770391850217
+   ],
+   "other_start, RH5": [
+    0.3140523885636814,
+    0.3153164773289892,
+    0.3135775559675363
+   ],
+   "less_friction, RH5": [
+    0.3095308978704153,
+    0.3086086663760094,
+    0.31060275670979925
+   ],
+   "emptier_outside, RH5": [
+    0.3111652090886034,
+    0.30888194013552983,
+    0.31381390326772535
+   ],
+   "finer, RH6": [
+    1.145333650491538,
+    1.1437907515290682,
+    1.1453463730378295
+   ],
+   "other_start, RH7": [
+    1.6450995607380068,
+    1.6281778784540284,
+    1.6461417176505848
+   ],
+   "other_start, RH8": [
+    0.5287970518353767,
+    0.44894511240905155,
+    0.5660387889540409
+   ],
+   "no ring, none": [
+    -0.16677049812028866,
+    -0.19001751517789733,
+    -0.15745440509105155
+   ],
+   "even, RH6": [
+    1.2323571273021754,
+    1.2375283000359358,
+    1.2330952508858521
+   ],
+   "even, RH7": [
+    1.4328534344315558,
+    1.3892045029633109,
+    1.4383924823568954
+   ],
+   "even, RH8": [
+    0.4605447971021994,
+    0.342838318889431,
+    0.5430905879053939
+   ],
+   "ours, 33 orbits": [
+    22.831321370706185,
+    1.388894888940938,
+    65.66082510955275
+   ],
+   "ours, 33 orbits, even": [
+    23.28896582716835,
+    1.0209500960227935,
+    66.77615488543691
+   ],
+   "ours, 22 orbits": [
+    11.618396713387778,
+    12.37505950720076,
+    11.097688255449789
+   ],
+   "ours, 22 orbits, even": [
+    10.87219283313094,
+    11.74588017387748,
+    12.935066838169975
+   ],
+   "ours, 15 orbits": [
+    1.869628051777595,
+    1.1980447601426167,
+    2.637840156772937
+   ],
+   "ours, 15 orbits, even": [
+    2.2882119147572855,
+    0.7371803135378979,
+    4.408345346042371
+   ],
+   "ours, 11 orbits": [
+    1.4887508758236998,
+    1.5333761231927197,
+    1.4570087372009535
+   ],
+   "ours, 11 orbits, even": [
+    1.4850204755959129,
+    1.4767970871121754,
+    1.4913399380931314
+   ]
+  },
+  "paper": {
+   "RH3": 1.6,
+   "RH4": 0.73,
+   "RH5": 0.34,
+   "RH6": 0.97,
+   "RH7": 2.01,
+   "RH8": 0.34
+  },
+  "moved": {
+   "finer, RH4": -0.017814189612532783,
+   "half_step, RH4": 0.0019104994609913106,
+   "more_ions, RH4": 0.014778153936882976,
+   "other_start, RH4": 0.007302000038496015,
+   "less_friction, RH4": 0.01283282275833919,
+   "emptier_outside, RH4": 0.02953296479126699,
+   "finer, RH5": -0.0189006838076351,
+   "half_step, RH5": -0.002611203457934641,
+   "more_ions, RH5": 0.052597848055269125,
+   "other_start, RH5": 0.043640251806807306,
+   "less_friction, RH5": 0.028614702384165414,
+   "emptier_outside, RH5": 0.03404574839238461,
+   "finer, RH6": -0.07416284170794785,
+   "other_start, RH7": 0.0006615420287472418,
+   "other_start, RH8": 0.0096659397414538
+  },
+  "wander": 0.15100677878057533,
+  "books": -0.018230692140709912,
+  "exact": {
+   "orbits": 0.003928434383019525,
+   "whistler": 1.989644657714224e-06,
+   "together": 0.0016875875692001314
+  },
+  "ours": {
+   "33 orbits": [
+    22.831321370706185,
+    1.388894888940938,
+    65.66082510955275
+   ],
+   "33 orbits, even": [
+    23.28896582716835,
+    1.0209500960227935,
+    66.77615488543691
+   ],
+   "22 orbits": [
+    11.618396713387778,
+    12.37505950720076,
+    11.097688255449789
+   ],
+   "22 orbits, even": [
+    10.87219283313094,
+    11.74588017387748,
+    12.935066838169975
+   ],
+   "15 orbits": [
+    1.869628051777595,
+    1.1980447601426167,
+    2.637840156772937
+   ],
+   "15 orbits, even": [
+    2.2882119147572855,
+    0.7371803135378979,
+    4.408345346042371
+   ],
+   "11 orbits": [
+    1.4887508758236998,
+    1.5333761231927197,
+    1.4570087372009535
+   ],
+   "11 orbits, even": [
+    1.4850204755959129,
+    1.4767970871121754,
+    1.4913399380931314
+   ]
+  },
+  "finding": "Does our simulation get the tipping of a plasma ring right? The verdict is: no answer yet. Published and ours, in speed over half length: RH3 1.6 and 1.47, RH4 0.73 and 0.61, RH5 0.34 and 0.30, RH6 0.97 and 1.24, RH7 2.01 and 1.64, RH8 0.34 and 0.52. Every ring tried tips over by itself. This follows only the start of the tipping, in a ring that is not spinning. It says nothing about net power."
+ },
+ "finding": "Does our simulation get the tipping of a plasma ring right? The verdict is: no answer yet. Published and ours, in speed over half length: RH3 1.6 and 1.47, RH4 0.73 and 0.61, RH5 0.34 and 0.30, RH6 0.97 and 1.24, RH7 2.01 and 1.64, RH8 0.34 and 0.52. Every ring tried tips over by itself. This follows only the start of the tipping, in a ring that is not spinning. It says nothing about net power.",
+ "series": {
+  "file": "series.bin",
+  "type": "float32 little-endian",
+  "channels": [
+   {
+    "name": "size of the tipping, main, RH3",
+    "unit": "any",
+    "offset": 0,
+    "count": 280
+   },
+   {
+    "name": "size of the tipping, main, RH4",
+    "unit": "any",
+    "offset": 280,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, main, RH5",
+    "unit": "any",
+    "offset": 440,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, main, RH6",
+    "unit": "any",
+    "offset": 600,
+    "count": 100
+   },
+   {
+    "name": "size of the tipping, main, RH7",
+    "unit": "any",
+    "offset": 700,
+    "count": 360
+   },
+   {
+    "name": "size of the tipping, main, RH8",
+    "unit": "any",
+    "offset": 1060,
+    "count": 320
+   },
+   {
+    "name": "size of the tipping, finer, RH4",
+    "unit": "any",
+    "offset": 1380,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, half_step, RH4",
+    "unit": "any",
+    "offset": 1540,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, more_ions, RH4",
+    "unit": "any",
+    "offset": 1700,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, other_start, RH4",
+    "unit": "any",
+    "offset": 1860,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, less_friction, RH4",
+    "unit": "any",
+    "offset": 2020,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, emptier_outside, RH4",
+    "unit": "any",
+    "offset": 2180,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, finer, RH5",
+    "unit": "any",
+    "offset": 2340,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, half_step, RH5",
+    "unit": "any",
+    "offset": 2500,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, more_ions, RH5",
+    "unit": "any",
+    "offset": 2660,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, other_start, RH5",
+    "unit": "any",
+    "offset": 2820,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, less_friction, RH5",
+    "unit": "any",
+    "offset": 2980,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, emptier_outside, RH5",
+    "unit": "any",
+    "offset": 3140,
+    "count": 160
+   },
+   {
+    "name": "size of the tipping, finer, RH6",
+    "unit": "any",
+    "offset": 3300,
+    "count": 100
+   },
+   {
+    "name": "size of the tipping, other_start, RH7",
+    "unit": "any",
+    "offset": 3400,
+    "count": 360
+   },
+   {
+    "name": "size of the tipping, other_start, RH8",
+    "unit": "any",
+    "offset": 3760,
+    "count": 320
+   },
+   {
+    "name": "size of the tipping, no ring, none",
+    "unit": "any",
+    "offset": 4080,
+    "count": 80
+   },
+   {
+    "name": "size of the tipping, even, RH6",
+    "unit": "any",
+    "offset": 4160,
+    "count": 100
+   },
+   {
+    "name": "size of the tipping, even, RH7",
+    "unit": "any",
+    "offset": 4260,
+    "count": 360
+   },
+   {
+    "name": "size of the tipping, even, RH8",
+    "unit": "any",
+    "offset": 4620,
+    "count": 320
+   },
+   {
+    "name": "size of the tipping, ours, 33 orbits",
+    "unit": "any",
+    "offset": 4940,
+    "count": 55
+   },
+   {
+    "name": "size of the tipping, ours, 33 orbits, even",
+    "unit": "any",
+    "offset": 4995,
+    "count": 55
+   },
+   {
+    "name": "size of the tipping, ours, 22 orbits",
+    "unit": "any",
+    "offset": 5050,
+    "count": 45
+   },
+   {
+    "name": "size of the tipping, ours, 22 orbits, even",
+    "unit": "any",
+    "offset": 5095,
+    "count": 46
+   },
+   {
+    "name": "size of the tipping, ours, 15 orbits",
+    "unit": "any",
+    "offset": 5141,
+    "count": 60
+   },
+   {
+    "name": "size of the tipping, ours, 15 orbits, even",
+    "unit": "any",
+    "offset": 5201,
+    "count": 60
+   },
+   {
+    "name": "size of the tipping, ours, 11 orbits",
+    "unit": "any",
+    "offset": 5261,
+    "count": 60
+   },
+   {
+    "name": "size of the tipping, ours, 11 orbits, even",
+    "unit": "any",
+    "offset": 5321,
+    "count": 60
+   }
+  ]
+ }
+}

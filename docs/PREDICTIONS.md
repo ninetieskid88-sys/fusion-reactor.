@@ -319,3 +319,5 @@ R1 was seen too: 0.4%, 0.0002% and 0.17%, after correcting a half-step slip in t
 *Reported, not marked:* both ends leaning the same way, and our own ring at 33, 22, 15 and 11 orbits (11 is about The dream).
 
 **What this cannot show.** What happens once the ring has tipped a long way, what a spinning ring does, or anything about net power.
+
+**31 December 2026, the step 6 tipping test missed, 4 of 8 (R1, R2, R6 and R8 passed): no answer yet.** Details in RESEARCH_LOG. These marks stay as they are. There will be no second try until the reason is known, and any second try gets its own marks here first.

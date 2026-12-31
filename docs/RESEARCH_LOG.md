@@ -2,6 +2,35 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 31 December 2026: does a plasma ring tip as fast as published? Missed, 4 of 8
+**Verdict: no answer yet.** GitHub run 52929658916, saved as `runs/20261231-1003-github-tip`.
+
+| Test | Result |
+|---|---|
+| R1 Exact answers | Pass: 0.39%, 0.0002%, 0.17% |
+| R2 No ring, no tipping | Pass: rate -0.17 |
+| R3 Rings already seen, within 10% | **Missed:** RH3 1.47 against 1.6 (-8%), RH4 0.61 against 0.73 (-17%), RH5 0.30 against 0.34 (-12%) |
+| R4 Blind rings, within 15% | **Missed:** RH6 1.24 against 0.97 (+28%), RH7 1.64 against 2.01 (-18%), RH8 0.52 against 0.34 (+54%) |
+| R5 Our settings, within 5% | **Missed:** finer grid moved RH6 by -7.4%, and four times the ions moved RH5 by +5.3% |
+| R6 Thin gas outside | Pass: +3.4% at most |
+| R7 Clean growth, within 5% | **Missed:** RH8 wandered by 15% |
+| R8 No energy from nothing | Pass: 1.8% at worst |
+
+**Why the earlier numbers looked better.** The 1.59, 0.70 and 0.34 quoted before came from shorter runs. The growth is quicker early on and settles lower. In the marked runs the same early part again gives 0.71 for RH4 and 0.41 falling to 0.36 for RH5. The marks said to read the last half of a long run, so the settled numbers are the ones that count.
+
+**What it does show.** Every ring tips, and the smaller the ring is in orbits, the slower it tips, as published. The speeds are within a factor of 1.6 of the paper on all six rings. That is not good enough for this project.
+
+The rows for our own ring in that run are not to be used, for the reasons in the entry below.
+
+**Looking for the reason (look-only).** Short runs, one setting changed at a time:
+- **Too few ions, for big rings.** A ring twice the size of RH3 should tip at close to the fluid speed, 1.8 in the paper. We got 0.53, 1.13 and 1.54 with 16 thousand, 65 thousand and 262 thousand ions. Friction and a halved time step hardly mattered. So too few ions makes a big ring look steadier than it is.
+- **A fault at the centre line.** Ions were spread evenly over the area, which left less than one per cell at the centre of big rings, and the change blew up there. They are now spread evenly along the radius. RH4 over the same early stretch still reads 0.70.
+- **Not explained yet: RH4 (17% low) and RH6 (28% high).** Four times the ions moved RH4 by only 1.5%. The paper's own way of treating the thin gas outside lifted RH4 by about 8% early on, and made RH6 blow up. Drawing the RH6 ring more finely moved it by about 3%.
+
+`experiment/settle.py` now runs every ring with 4 and 16 times the ions, to see where the speeds settle. It is not marked and cannot turn the miss into a pass.
+
+**This also puts the ring hunt in doubt.** A ring that looks slow to tip may just have too few ions. No find from the hunt counts until it holds with many more ions.
+
 ## 31 December 2026: a script that looks for a ring that does not tip, and a fault it found
 **Look-only.** `experiment/hunt.py` invents smooth-edged rings, balances each one, times how fast it tips both ways, and breeds from the slowest. One ring size per computer: 8, 11 (about The dream), 16 and 24 orbits. The best few are run again finer, longer and from two starts. A good score is a lead, not a result.
 

@@ -62,8 +62,9 @@ def ring(j):
 
 
 def load(N, u, seed, T=1.0):
-    """Ions spread evenly over the can, each standing for as many real ones as the density says, with an even spread of speeds."""
-    q = qmc.Sobol(5, seed=seed).random(N); r = u["R"] * np.sqrt(q[:, 0]); z = u["L"] * (q[:, 1] - .5); v = norm.ppf(np.clip(q[:, 2:], 1e-12, 1 - 1e-12)) * math.sqrt(T); return np.column_stack([r, z, v]), u["dens"](r, z) * math.pi * u["R"] ** 2 * u["L"] / N
+    """Ions spread evenly along the radius, so there are plenty near the centre line, each standing for as many real ones as the density and the circle it is on say.
+    Spread evenly over the area instead, the innermost cells hold less than one ion each in big rings, and that one counts for far too much."""
+    q = qmc.Sobol(5, seed=seed).random(N); r = u["R"] * q[:, 0]; z = u["L"] * (q[:, 1] - .5); v = norm.ppf(np.clip(q[:, 2:], 1e-12, 1 - 1e-12)) * math.sqrt(T); return np.column_stack([r, z, v]), u["dens"](r, z) * 2 * math.pi * r * u["R"] * u["L"] / N
 
 
 MAIN = dict(kind="princeton", size=23.5, te=0.0, thin=.08, floor=.08, eta=2e-4, hyp=2e-3, nr=48, nz=144, ions=2 ** 16, dt=.2, safe=2.5, T=300.0, every=5.0, par=-1, seed=1)
