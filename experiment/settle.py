@@ -4,20 +4,30 @@ import json, os, pathlib, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from . import tip
 
-IONS = dict(RH3=(18, 20, 22), RH4=(17, 19, 21), RH5=(17, 19, 21), RH6=(17, 19, 21), RH7=(18, 20, 22), RH8=(17, 19, 20))
-COST = dict(RH3=1.0, RH4=1.7, RH5=1.7, RH6=1.9, RH7=1.3, RH8=5.0)   # rough steps needed, compared with RH3
-
-SHORT = {("RH5", 21): 500.0, ("RH8", 20): 900.0}   # full length would not fit the time limit. Compare these with the others over the same stretch of time
+SPUN = dict(RH1=(1.6241617765555085, 0.013473365014369985, 1.52), RH2=(1.668946003239469, 0.5086545798655476, 1.326))   # shape.wheel numbers that give their s-bar, length and width
+NZ = dict(RH6=192, RH7=272, RH8=272)
 
 
 def jobs():
-    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=SHORT.get((n, p), tip.LONG[n]), nz=dict(RH6=192, RH7=272, RH8=272).get(n, 144), ions=2 ** p, dt=.1) | k
-    out = [dict(ring=n, tag=f"2^{p}", p=p, kw=case(n, p)) for n, v in IONS.items() for p in v]
-    out += [dict(ring=n, tag="paper's thin gas", p=19, kw=case(n, 19, thin=.001, floor=.1)) for n in ("RH4", "RH5")] + [dict(ring=n, tag="finer", p=20, kw=case(n, 20, nr=64, nz=192 if n == "RH4" else 256)) for n in ("RH4", "RH6")]
-    return sorted(out, key=lambda j: -COST[j["ring"]] * 2 ** j["p"] * (2 if j["tag"] == "finer" else 1))
+    """Second look. The first (GitHub run 52952187496, commit b34f7b4) is written up in RESEARCH_LOG. mins: rough time, so the long ones start first."""
+    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=tip.LONG[n], nz=NZ.get(n, 144), ions=2 ** p, dt=.1) | k; gas = dict(thin=.001, floor=.1); out = []
+    def add(n, tag, mins, kw): out.append(dict(ring=n, tag=tag, mins=mins, kw=kw))
+    for n, c in SPUN.items():   # the spinning rings, with more and more ions
+        half = tip.wheel(dict(c=c, nr=8, nz=8))[1]
+        for p, m in ((17, 3), (19, 10), (21, 40)): add(n, f"2^{p}", m, dict(kind="wheel", size=0.0, c=c, nr=48, nz=154, ions=2 ** p, dt=.1, floor=.1, T=8 / half["unit"], every=8 / half["unit"] / 80))
+    add("RH3", "paper's thin gas", 40, case("RH3", 20, **gas)); add("RH4", "paper's thin gas", 130, case("RH4", 21, **gas))
+    for p, m in ((19, 70), (21, 190)): add("RH6", f"long can 2^{p}", m, case("RH6", p))
+    add("RH6", "long can, paper's thin gas, small steps", 140, case("RH6", 19, safe=1.0, **gas)); add("RH8", "long can 2^19", 200, case("RH8", 19, T=900.0))
+    for tag, k in (("as before", {}), ("half steps", dict(dt=.05)), ("friction x5", dict(eta=1e-3, hyp=1e-2)), ("finer", dict(nr=80, nz=448)), ("paper's thin gas", gas)): add("RH7", "long can 2^20, " + tag, 60 * (2 if tag in ("half steps", "finer") else 1), case("RH7", 20, **k))
+    for i, (size, q, was) in enumerate(json.loads(pathlib.Path(__file__).with_name("leads.json").read_text())):   # the slowest rings the hunt found, two of each size, never checked there
+        for par in (-1, 1): add(f"lead {i}, {size:g} orbits", f"par {par}, was {was}", 60 if size < 10 else 45, dict(kind="free", depth=q["depth"], c=(q["K"], q["d"], q["long"]), te=q["te"], size=size, par=par, nr=32, nz=min(200, round(32 * q["long"] / 2.5 / 8) * 8), ions=2 ** 18, dt=.1, safe=1.5, T=-15.0))
+    return sorted(out, key=lambda j: -j["mins"])
 
 
-def work(j): r = tip.do(j["kw"]); r.pop("shape"); return dict(j, rate=tip.rate(r), **{k: r[k] for k in ("step", "unit", "rows", "seconds")})
+def work(j):
+    k = j["kw"]
+    if k["T"] < 0: unit = tip.ring(dict(tip.MAIN, **k))[1]["unit"]; k.update(T=-k["T"] / unit, every=-k["T"] / unit / 60)   # length given in crossings
+    r = tip.do(k); r.pop("shape"); return dict(j, rate=tip.rate(r), **{k: r[k] for k in ("step", "unit", "rows", "seconds")})
 
 
 if __name__ == "__main__":

@@ -49,3 +49,12 @@ From E. Belova's talk to the American Physical Society, October 2005, https://w3
 From Belova et al., Physics of Plasmas 7, 4996 (2000), https://w3.pppl.gov/~hji/paper/FRC_sim1.pdf : spin with shear slows the tilt, but it takes a speed close to the magnetic wave speed, and no ring was made fully stable that way.
 
 **What we take from it.** The hunt already covers short rings and wall distance. Fast beam ions and spin are the next things to add to `model/tip.c`. Their runs RH1 and RH2 (spinning ions, published rates 1.4 and 0.98) can check that addition.
+
+## Fast beam ions really can stop the tip (read 1 January 2027)
+Groenewald et al., "Fast ion stabilization of tilt in large radius FRCs", Physics of Plasmas 32 (2025), https://www.osti.gov/servlets/purl/2586639 . The authors are from TAE Technologies, which runs the C-2W ring machine, with Belova from Princeton as a co-author. They used **WarpX with massless fluid electrons, the same free code and model as our step 6**.
+- They say it is the first full 3D simulation to show a steady ring above the usual limit. The ring had S*/E = 4.3 (the limit is about 3), was 3 m long and 0.4 m in radius, in 0.09 T, with S* = 16.1. Without beams it tipped and fell apart. With 500 A of 25 keV beams it held for the 250 microseconds they ran.
+- **How the beam ions are put in matters.** Dropped in all at once, they shake the plasma and wreck the ring. Built up bit by bit, they stir themselves into a gentler mix that does not.
+- Rule they quote for long rings: speed of tipping = fluid speed x exp(-3 E / S*).
+- Their real machine has also run steadily with S*/E well above 3.
+- Cost: 64 hours on 8 large graphics cards. We cannot repeat that on free computers. Our tipping-only engine can test the first part, whether the beam holds off the tip, but not the slow build-up.
+- It says nothing about net power. In their run the ring slowly lost ions and shrank.

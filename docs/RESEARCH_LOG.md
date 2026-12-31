@@ -2,6 +2,28 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: all six rings with more ions, and a clue about units that holds up
+**Look-only. The 4 of 8 miss stands.** GitHub run 52952187496, finished.
+
+| Ring | Paper | Marked run | Most ions | Paper's thin gas |
+|---|---|---|---|---|
+| RH3 | 1.6 | 1.47 | 1.55 | not run |
+| RH4 | 0.73 | 0.61 | 0.62 | 0.65 |
+| RH5 | 0.34 | 0.30 | 0.32 | 0.34 |
+| RH6 | 0.97 | 1.24 | 1.39 | blew up in a short test |
+| RH7 | 2.01 | 1.64 | blew up | not run |
+| RH8 | 0.34 | 0.52 | 0.36 | not run |
+
+- **RH3, RH5 and RH8 come close** once there are enough ions. RH8 at its best was steady to 1%. With fewer ions it was ragged and wrong.
+- **RH4 stays about 10% low.** A finer grid and 16 times the ions made no real difference.
+- **RH6 stays 43% high, and we do not know why.**
+- **RH7 has a fault we have not found.** With 1 million ions or more it was climbing (1.75, then 1.96), then something ragged took over at three times the speed. With 262 thousand ions it stays clean at about 1.5.
+- RH6, RH7 and RH8 here still used the can that was too short.
+
+**The units clue.** For RH1 and RH2 the paper's numbers fit if its wave speed is the one where the field's pressure exactly equals the plasma's peak pressure. Nothing was fitted: RH1's spin comes out 0.088 (paper 0.09) and its edge pressure 0.198 (0.19), and RH2's spin 0.556 (0.55). RH2's edge pressure does not fit: 0.219 against 0.17. The paper's own words say "external magnetic field at the midplane", which is not the same thing for short rings, so this is a reading, not a fact. In those units RH1 and RH2 slow by 19% and 15%. **It does not help everywhere:** RH6 to RH8 do not change, and RH3 to RH5 slow by about 4%, which takes them further from the paper.
+
+**Next look:** both spinning rings with up to 2 million ions, the squarer rings in the long can, RH7 with smaller steps, more friction and a finer grid, and the hunt's two slowest rings of each size with 262 thousand ions.
+
 ## 1 January 2027: the hunt found nothing solid, two causes ruled out, and ions that spin
 **All look-only. Nothing here changes the 4 of 8 miss.**
 
