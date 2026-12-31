@@ -2,6 +2,38 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: the second look, the hunt's best rings all tip, and fast beams are in
+**Look-only. The 4 of 8 miss stands, and there are no new marks yet, because RH2 and RH6 are not understood.** GitHub run 53002457350, all 33 runs finished.
+
+| Ring | Paper | Ours, best run | Gap |
+|---|---|---|---|
+| RH1, spinning | 1.4 | 1.84, or 1.49 in the paper's likely units | +6% |
+| RH2, spinning | 0.98 | 1.41, or 1.20 in the paper's likely units | +22% |
+| RH3, paper's thin gas | 1.6 | 1.55 | -3% |
+| RH4, paper's thin gas | 0.73 | 0.66 | -10% |
+| RH6, long can | 0.97 | 1.31 | +35% |
+| RH7, long can, more friction | 2.01 | 1.72 | -14% |
+| RH8, long can, 524 thousand ions | 0.34 | 0.30 | -13% |
+
+"Likely units" is the reading in the entry below, which is not proven. RH3 and RH4 would slow by another 4% in it.
+
+- **The RH7 fault is numerical.** When it strikes, the energy books break by more than the whole energy of the change. A finer grid or five times the friction stops it. Half the time step does not. So 1.72 depends on the friction, and is not a settled answer.
+- **RH6:** the long can brought it down from 1.39 to 1.31. The paper's thin gas, in small steps, no longer blows up but gives 1.45, further away.
+
+**The hunt's eight best rings, checked with 262 thousand ions, all still tip at least one way.** The 8-orbit pair that looked nearly steady (0.08 and 0.13) lean over the other way at about 0.29 and 0.17, in swells that never settled to a clean speed. The hunt found no steady ring.
+
+**Fast beam ions are in the engine.** A ring can now hold a fast beam going round inside it, with everything in balance (`shape.beamed`). Splitting a ring's ordinary ions into a pretend beam and the rest changes nothing, to 15 digits, spinning or not.
+
+**First looks at a beam in a ring the size of RH4** (S*/E 4.5 without a beam, near TAE's 4.3), with only 33 thousand ions, so rough:
+
+| Beam ions, share of the plasma's at the ring's heart | Tip rate | Turning | Energy books |
+|---|---|---|---|
+| none | 0.57 | -0.28 | 0.2% off |
+| 2%, 6 times the ions' heat speed | 0.35, still falling | 0.07 | 0.2% off |
+| 5%, same speed | 1.01 | 2.38 | 1.0% off |
+
+So a little beam slowed the tip, and more beam drove a fast turning wobble instead. That is the pattern in the papers. `experiment/beams.py` now scans 45 beams at two ring sizes. It follows only once-round-the-ring changes, so it cannot rule out the wobbles that go round two or three times, which are the ones the papers worry about.
+
 ## 1 January 2027: all six rings with more ions, and a clue about units that holds up
 **Look-only. The 4 of 8 miss stands.** GitHub run 52952187496, finished.
 

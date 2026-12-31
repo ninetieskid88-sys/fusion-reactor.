@@ -18,15 +18,16 @@ D, I = ctypes.c_double, ctypes.c_int
 def lib():
     if not (ROOT / "model/tip.so").exists() or (ROOT / "model/tip.so").stat().st_mtime < (ROOT / "model/tip.c").stat().st_mtime: subprocess.run([str(ROOT / "model/build.sh")], check=True)
     L = ctypes.CDLL(str(ROOT / "model/tip.so")); L.tip_new.restype = ctypes.c_void_p; L.tip_weight.restype = D; P = ctypes.c_void_p
-    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
+    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D, I, D, D, P] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
 
 
 class Run:
     """One run of the C engine. still: dict of b0r b0z d0 e0r e0z j0 on the grid. ions: P (r z vr vp vz), W, c."""
-    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9, spin=0.0):
+    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9, spin=0.0, beam=None):
         s.nr, s.nz, s.dt, s.t = nr, nz, dt, 0.0; s.r = (np.arange(nr) + .5) * R / nr; s.z = (np.arange(nz) + .5) * L / nz - L / 2; s.lib = lib(); a = [np.ascontiguousarray(np.broadcast_to(still[k], (nr, nz)), float) for k in ("b0r", "b0z", "d0", "e0r", "e0z", "j0")]
         P, W, c = np.ascontiguousarray(ions[0], float), np.ascontiguousarray(ions[1], complex), np.ascontiguousarray(ions[2], float); p = lambda x: x.ctypes.data
-        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, spin, *map(p, a), len(W), p(P), p(W), p(c))
+        nb = np.ascontiguousarray(beam["n"], float) if beam else None   # beam: n on the grid, T, spin, and first, where its ions start in the list
+        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, spin, beam["first"] if beam else len(W), beam["T"] if beam else 1.0, beam["spin"] if beam else 0.0, p(nb) if beam else None, *map(p, a), len(W), p(P), p(W), p(c))
 
     def run(s, steps, mode=0): s.lib.tip_run(s.h, steps, mode); s.t += steps * s.dt
     def get(s, what, c=0): o = np.empty((s.nr, s.nz), complex); s.lib.tip_get(s.h, what, c, o.ctypes.data); return o
@@ -54,6 +55,7 @@ def ring(j):
     if j["kind"] == "flat":   # no ring at all: an even plasma in an even field, same size of can. Nothing in it can tip
         R = j["size"] / .71; L = 9 * R; o = np.ones((1, 1)); return dict(b0r=0 * o, b0z=o, d0=o, j0=0 * o, e0r=0 * o, e0z=0 * o), dict(R=R, L=L, half=.71 * 3.9 * R, skin=j["size"], va=1.3, unit=1.3 / (.71 * 3.9 * R), sbar=0.0, dens=lambda r, z: 1 + 0 * r)
     if j["kind"] == "wheel": return wheel(j)
+    if j["kind"] == "beam": return beamed(j)
     g, psi, C, slope, top, press, depth, f = made(j["kind"], j.get("depth"), j.get("c")); R = j["size"] / f["skin"]; L = (g.z[-1] - g.z[0]) * R; te, thin = j["te"], j["thin"]
     r = (np.arange(j["nr"]) + .5) / j["nr"]; z = (np.arange(j["nz"]) + .5) / j["nz"] * L / R - L / R / 2; spl = RectBivariateSpline(g.r, g.z, psi, s=0); x = -spl(r, z) / depth; w = f["wall"]
     b0z = spl(r, z, dx=1) / r[:, None] / w; b0r = -spl(r, z, dy=1) / r[:, None] / w; d0 = thin + (1 - thin) * press(x) / top
@@ -73,6 +75,24 @@ def wheel(j):
     return dict(b0r=-spl(r, z, dy=1) / r[:, None] / w, b0z=spl(r, z, dx=1) / r[:, None] / w, d0=dens(r[:, None], spl(r, z)), j0=0.0, e0r=0.0, e0z=0.0), dict(R=R, L=L, half=f["length"] / 2 * R, skin=f["skin"] * R, va=f["va"], unit=f["va"] / (f["length"] / 2 * R), sbar=f["sbar"], spin=f["spin"], dens=lambda r, z: dens(r / R, spl.ev(r / R, z / R)))
 
 
+
+@functools.lru_cache(None)
+def beam_ring(q): return shape.beamed(**dict(q))
+
+
+def beamed(j):
+    """A ring with a fast beam going round inside it, see shape.beamed. c = its settings as a tuple of pairs, apart from size."""
+    g, psi, plasma, slope, beam, f = beam_ring((("size", j["size"]), *j["c"])); R, w = f["R"], f["wall"]; L = (g.z[-1] - g.z[0]) * R; r = ((np.arange(j["nr"]) + .5) / j["nr"])[:, None]; z = (np.arange(j["nz"]) + .5) / j["nz"] * L / R - L / R / 2; spl = RectBivariateSpline(g.r, g.z, psi, s=0); X = lambda a, b: -spl.ev(a, b) / f["depth"]
+    x = -spl(r[:, 0], z) / f["depth"]; thin = j["thin"]; n = thin + (1 - thin) * plasma(x); nb = beam(x, r); b0z = spl(r[:, 0], z, dx=1) / r / w; b0r = -spl(r[:, 0], z, dy=1) / r / w; turn = -(1 - thin) * slope(x) / n * r * w / (R * f["depth"])   # electrons' speed round the ring
+    Tb = dict(j["c"]).get("Tb", 10.0); return dict(b0r=b0r, b0z=b0z, d0=n + nb, j0=(n + nb) * turn, e0r=turn * b0z, e0z=-turn * b0r), dict(R=R, L=L, half=f["length"] / 2 * R, skin=j["size"], va=f["va"], unit=f["va"] / (f["length"] / 2 * R), sbar=f["sbar"], dens=lambda r, z: thin + (1 - thin) * plasma(X(r / R, z / R)), beam=dict(n=nb, T=Tb, spin=f["spin"], dens=lambda r, z: beam(X(r / R, z / R), r / R)) if f["ions"] > 0 else None)
+
+
+def load_beam(N, u, seed):
+    """Beam ions, only where there is any beam to speak of (over a thousandth of its peak)."""
+    b = u["beam"]; q = qmc.Sobol(5, seed=seed + 1000).random(8 * N); r, z = u["R"] * q[:, 0], u["L"] * (q[:, 1] - .5); d = b["dens"](r, z); on = np.flatnonzero(d > 1e-3 * d.max()); share = len(on) / len(q); on = on[:N]; v = norm.ppf(np.clip(q[on, 2:], 1e-12, 1 - 1e-12)) * math.sqrt(b["T"]); v[:, 1] += b["spin"] * r[on]
+    return np.column_stack([r[on], z[on], v]), d[on] * 2 * math.pi * r[on] * u["R"] * u["L"] * share / len(on)
+
+
 def load(N, u, seed, T=1.0):
     """Ions spread evenly along the radius, so there are plenty near the centre line, each standing for as many real ones as the density and the circle it is on say.
     Spread evenly over the area instead, the innermost cells hold less than one ion each in big rings, and that one counts for far too much."""
@@ -89,9 +109,11 @@ def rough(b, vol):
 
 def do(j):
     """par -1: the tip (one end goes one way, the other end the other way). par 1: both ends lean the same way."""
-    j = dict(MAIN, **j); t0 = time.time(); still, u = ring(j); P, c = load(j["ions"], u, j["seed"]); dr, dz = u["R"] / j["nr"], u["L"] / j["nz"]; r, z = P[:, 0], P[:, 1]
+    j = dict(MAIN, **j); t0 = time.time(); still, u = ring(j); P, c = load(j["ions"], u, j["seed"]); first = len(P)
+    if u.get("beam"): p2, c2 = load_beam(j["ions"] // 4, u, j["seed"]); P, c = np.concatenate([P, p2]), np.concatenate([c, c2])
+    dr, dz = u["R"] / j["nr"], u["L"] / j["nz"]; r, z = P[:, 0], P[:, 1]
     W = 1e-3 * P[:, 4] * r / u["skin"] * np.exp(-(z / u["half"]) ** 2 - (r / u["skin"]) ** 4) * (1 if j["par"] < 1 else z / u["half"]) + 0j; fast = u["va"] ** 2 * 1.9 * (1 / dr ** 2 + 1 / dz ** 2) * float((np.hypot(still["b0r"], still["b0z"]) / np.maximum(still["d0"], j["floor"])).max()); dt = min(j["dt"], j["safe"] / fast); dt = j["every"] / math.ceil(j["every"] / dt); sub = max(2, math.ceil(fast * dt / 2.0))   # a bigger step than this lets the fastest waves grow by themselves
-    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"], u.get("spin", 0.0)); vol = R.r[:, None]
+    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"], u.get("spin", 0.0), dict(u["beam"], first=first) if u.get("beam") else None); vol = R.r[:, None]
     rows, old = [], None; n = round(j["every"] / dt)
     for _ in range(round(j["T"] / j["every"])):
         R.run(n); b = R.b(); size = math.sqrt((np.abs(b) ** 2 * vol).sum()); turn = 0.0 if old is None else float(np.angle((np.conj(old) * b * vol).sum())) / j["every"]; old = b; rows.append([R.t, size, turn, R.weight(), rough(b, vol), *map(float, R.books())])

@@ -94,3 +94,18 @@ def wheel(kick, mu, half, length=8.0, nr=48, nz=154):
         if err < 2e-6: break
     assert err < 1e-4, err; depth = float(-psi.min()); m = nz // 2; row = psi[:, m]; k = np.where(row[1:] < 0)[0].max() + 1; skin = float(g.r[k] - g.dr * row[k] / (row[k + 1] - row[k])); on = np.where(psi[1] < 0)[0]; w = float(2 * (psi[-1, m] - psi[-2, m]) / (g.r[-1] ** 2 - g.r[-2] ** 2)); a = math.sqrt(2 * mu); R = kick * w / a / depth; spin = -a / R; va = math.sqrt(a * R * w / C)
     return g, psi, dict(skin=skin, depth=depth, wall=w, null=float(rn), length=2 * half, tall=half / skin, R=float(R), spin=float(spin), va=float(va), sbar=float(kick / a / skin / math.sqrt(2)), mach=float(a * skin / va), edge=float(np.exp(-kick + mu * (skin ** 2 - rn ** 2)) * 2 / va ** 2), err=float(err))
+
+
+def beamed(size, K, d, half, length, share=0.0, speed=0.0, Tb=10.0, width=.7, nr=48, nz=None):
+    """A princeton() style ring of plasma with a fast beam of ions going round inside it, all in balance. Units for the inputs: size = skin in ion orbits, speed = how fast the beam goes round at the ring's heart over the plasma ions' thermal speed, Tb = beam temperature over theirs.
+    share: beam ions over plasma ions at the heart. The beam turns like a wheel, and the still voltage that holds the plasma ions pushes on it too: density as exp((energy of the turn) / Tb). Electrons carry the rest of the current. The length is held, as in racetrack()."""
+    nz = nz or int(nr * length / 2.5) // 2 * 2; g = Grid(nr, nz, length); q = (g.R / width) ** 2 + (g.Z / half) ** 2; psi = np.where(q < 1, -.6 * (g.R / width) ** 2 * (1 - q), .5 * g.R ** 2); none = np.zeros(g.shape); calm = g.solve(none, .5 * g.R ** 2); end = lambda F: np.interp(half, g.z, F[1]); m = nz // 2; top = K + 1 - d / 2
+    plasma = lambda x: np.where(x > 0, K + x - d / 2 * np.maximum(x, 0) ** 2, K * np.exp(np.minimum(x, 0) / K)) / top; slope = lambda x: np.where(x > 0, 1 - d * np.maximum(x, 0), np.exp(np.minimum(x, 0) / K)) / top; skin = width
+    for n_ in range(3000):
+        row = psi[:, m]; k = np.where(row[1:] < 0)[0].max() + 1; skin = float(g.r[k] - g.dr * row[k] / (row[k + 1] - row[k])); w = float(2 * (psi[-1, m] - psi[-2, m]) / (g.r[-1] ** 2 - g.r[-2] ** 2)); k = int(row.argmin()); e, h = (row[k - 1] - row[k + 1]) / 2, row[k - 1] - 2 * row[k] + row[k + 1]; rn = float(g.r[k] + g.dr * e / h); depth = float(-row[k] + e * e / 2 / h); R = size / skin; a = speed / rn; go = min(1, n_ / 60);   # the heart's place between grid points, or it jumps about and never settles; the beam is let in gently
+        x = -psi / depth
+        beam = lambda x, r, go=go, a=a, R=R, depth=depth, w=w, rn=rn: go * share * np.exp(np.clip(((a * R * depth / w) * (x - 1) + a * a / 2 * (r * r - rn * rn) + np.log(np.maximum(plasma(x), 1e-300))) / Tb, -700, 5)); n, b = plasma(x), beam(x, g.R); src = (n + b) * slope(x) / np.maximum(n, 1e-300) + b * a * R * depth / w   # electrons drift with the slope of the voltage, the beam with its own turn
+        own = g.solve(g.R ** 2 * src, none); C = -end(calm) / end(own); new = calm + C * own; err = np.abs(new - psi).max() / depth; psi = .8 * psi + .2 * new
+        if err < 2e-6 and n_ > 80: break
+    assert err < 1e-4, err; va = w / math.sqrt(C * depth); on = np.where(psi[1] < 0)[0]
+    J = lambda f: float((f * g.R).sum()); f = dict(skin=skin, depth=depth, wall=w, null=rn, length=2 * half, tall=half / skin, R=R, spin=-a / R, va=va, sbar=depth * size / skin ** 2 / w / math.sqrt(2), sstar=size / va, amps=J(b * a * R * depth / w) / J(src), ions=J(b) / J(n), err=float(err)); return g, psi, plasma, slope, beam, f

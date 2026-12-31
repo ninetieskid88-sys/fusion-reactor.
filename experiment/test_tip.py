@@ -27,6 +27,20 @@ def test_a_spinning_ring_tips_and_the_books_balance():
     a = S.do(dict(kind="wheel", size=0.0, c=(1.669, .5087, 1.326), T=130.0, nr=24, nz=80, ions=2 ** 14, dt=.1, floor=.1)); q, h = a["rows"][-1], a["rows"][13]; assert abs(q[5] + q[6] - h[5] - h[6] - q[7] + h[7]) < .01 * (q[5] + q[6]) and .8 < S.rate(a)[0] < 1.7, S.rate(a)
 
 
+def test_two_groups_of_the_same_ions_are_the_same_as_one():
+    """Call a third of the ions "the beam", spin and all. Nothing may change, down to rounding."""
+    def one(kind, split):
+        j = dict(S.MAIN, kind=kind, size=23.5, c=(1.669, .5087, 1.326), nr=24, nz=80, floor=.1); still, u = S.ring(j); P, c = S.load(2 ** 12, u, 1); W = 1e-3 * P[:, 4] * P[:, 0] + 0j; O = u.get("spin", 0.0); b = None
+        if split: b = dict(n=np.broadcast_to(still["d0"] * split, (24, 80)), T=1.0, spin=O, first=len(W)); P, W, c = np.concatenate([P, P]), np.concatenate([W, W]), np.concatenate([c * (1 - split), c * split])
+        R = S.Run(24, 80, u["R"], u["L"], .02, 4, still, (P, W, c), 1.0, u["va"] ** 2, 0.0, 1e-3, 1e-3, -1, .1, O, b); R.run(200); return R.b(), R.books()
+    for k in ("princeton", "wheel"): (a, x), (b, y) = one(k, 0), one(k, .3); assert np.abs(a - b).max() < 1e-10 * np.abs(a).max() and np.allclose(x, y, rtol=1e-10), k
+
+
+def test_with_a_real_beam_the_books_balance():
+    from . import beams
+    r = beams.work(dict(size=23.5, share=.02, speed=6.0, Tb=10.0, par=-1), p=13, X=4.0); assert abs(r["books"]) < .03 and r["ring"]["ions"] > .005, r["books"]
+
+
 def test_shapes_match_the_paper():
     for k, want in dict(RH6=(.76, 4.1, .15), RH78=(.64, 7.2, .33)).items(): f = S.made(k, None, None)[-1]; assert abs(f["skin"] / want[0] - 1) < .02 and abs(f["tall"] / want[1] - 1) < .05 and abs(f["edge"] - want[2]) < .01
 
