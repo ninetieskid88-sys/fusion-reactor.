@@ -38,3 +38,14 @@ Checked 26 December 2026. "Abstract" means only the published abstract was read.
 ## What this changes
 1. Do not spend big computer time re-proving that large orbits calm ion turbulence in an FRC core. Stage 4 should measure **how fast** the benefit grows, and where it stops.
 2. Bring A2 forward. If electrons alone miss the target, a win on A1 is worth nothing.
+
+## Does a plasma ring have to tip over? (read 31 December 2026)
+From E. Belova's talk to the American Physical Society, October 2005, https://w3.pppl.gov/~ebelova/aps_inv05.pdf :
+- Fluid theory predicts strong tipping, **"but not observed in the prolate FRC experiments"** (long rings). The only whole-ring wobble seen in those was the n=2 one, which can be held off with extra coils.
+- Long rings tip from the inside, so a close metal wall "has little effect". Big ion orbits help most when S*/E is small.
+- **Short, round rings are different.** For length over width about 1.1, a close metal wall plus fast beam ions (3% of the ions, 6 times the magnetic wave speed) stopped both the n=1 tilt and the n=2 mode in their simulations. The n=3 mode was left, and it stopped growing while small. It stayed stable only "as long as it is sustained": when the current was left to fade, it tipped.
+- Beams that are too cold or too tightly bunched make things worse.
+
+From Belova et al., Physics of Plasmas 7, 4996 (2000), https://w3.pppl.gov/~hji/paper/FRC_sim1.pdf : spin with shear slows the tilt, but it takes a speed close to the magnetic wave speed, and no ring was made fully stable that way.
+
+**What we take from it.** The hunt already covers short rings and wall distance. Fast beam ions and spin are the next things to add to `model/tip.c`. Their runs RH1 and RH2 (spinning ions, published rates 1.4 and 0.98) can check that addition.
