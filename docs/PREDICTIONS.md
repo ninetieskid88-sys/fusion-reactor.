@@ -294,3 +294,28 @@ The finer checks run for 600 to 800, not 1000, to fit the free computers' time l
 **29 December 2026, step 6 of the proper simulation is being built.** First piece done: a solver for a plasma ring held in place by its own current (`experiment/shape.py`). It matches the one round ring with an exact answer, and a long ring follows the textbook pressure rule within 3%. Next: put ions in that ring in WarpX, letting it make its own fields, and see if it stays put and holds together. Marks will be written here before any run that counts.
 
 **29 December 2026, look-only trials of the real shape.** The balanced ring is now loaded into WarpX in 3D (`experiment/tilt.py`), with ions that make their own fields. Sixteen runs of 200 / wc, none of them marked, to learn whether it stays put, whether it tips over (the tilt), and what grid, friction and ion count it takes. The published guide for how fast it should tip is Belova's fit from hybrid simulations, speed / (skin radius x elongation) x exp(-3 x elongation x orbit / skin radius): https://w3.pppl.gov/~ebelova/aps_inv05.pdf . For our ring at 11 orbits that is roughly 0.02 wc, though their rings have a different outline. Marks come after these trials and before any run that counts.
+
+**31 December 2026, step 6 of the proper simulation, before the run: does a plasma ring tip over as fast as published?** Question A4, new. The whole-plasma runs in WarpX were too noisy to give a clean speed (rounds 4 and 5 in RESEARCH_LOG). So there is now a second engine that follows only the tipping (`model/tip.c`, `experiment/tip.py`). It uses the same physics: real ion orbits, and electrons as a massless fluid. It keeps only small changes that go once round the ring. That is the method behind the published numbers: Belova et al., Physics of Plasmas 7, 4996 (2000), table 2, https://w3.pppl.gov/~hji/paper/FRC_sim1.pdf . Rates are in speed / half length.
+
+| Test | Pass mark |
+|---|---|
+| **R1** Exact answers | Ion orbits within 1%, a wave in the field alone within 0.01%, a wave of ions and field together within 0.3% |
+| **R2** Control, no ring | Rate below 0.05 |
+| **R3** Rings RH3, RH4, RH5: published 1.6, 0.73, 0.34 | Each within 10% |
+| **R4** Rings RH6, RH7, RH8: published 0.97, 2.01, 0.34. **Blind** | Each within 15% |
+| **R5** Finer grid, half step, four times the ions, another start, a quarter of the friction | Each moves the rate by less than 5% |
+| **R6** Half as much thin gas outside | Moves the rate by less than 10% |
+| **R7** Clean growth | Over the last half of a run, each half of it within 5% of the whole, and it grows more than 10 times |
+| **R8** No energy from nothing | Every bit of growth is paid for by the ring's own current, within 2% |
+
+The rate is always read over the last half of the run. **All eight must pass.** If not, the answer is "no answer yet".
+
+*Seen beforehand:* RH3, RH4 and RH5 were run many times while the engine was being built. They gave about 1.59, 0.70 and 0.34, so R3 to R8 are likely to pass for those three. An early version made growth from nothing with no ring present, because ions put current on the grid one way and read the field another way. That was found by the control and fixed before these marks. RH6, RH7 and RH8 have had **no real run**. Their shapes were built to match the published width, length and edge pressure. A rehearsal of the marking pipeline ran every job for 40 time units with 4,096 ions, far too short and coarse for any growth to show (it printed 5.6, 4.5 and 0.7), and nothing was changed because of it.
+
+R1 was seen too: 0.4%, 0.0002% and 0.17%, after correcting a half-step slip in the clock of the orbit check and holding the checks to the same safe step as the rings.
+
+*Why R4 is looser:* the paper does not give the can's length or the ring's exact outline, so our copies cannot be exact.
+
+*Reported, not marked:* both ends leaning the same way, and our own ring at 33, 22, 15 and 11 orbits (11 is about The dream).
+
+**What this cannot show.** What happens once the ring has tipped a long way, what a spinning ring does, or anything about net power.

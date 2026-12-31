@@ -2,6 +2,17 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 31 December 2026: look-only trials, three published rings, round 5: still no clean speed, so a second engine
+**Not a result, never marked.** GitHub run 52739525174, 16 runs, one cut off by the time limit and still measured. Numbers in `runs/20261229-ring-looks/round5.json`.
+
+**A harder shove did not help.** The tip pattern starts large, then its growth slows all the way through. For s-bar 7.4 the rate over the three thirds of the run is 2.2, 1.1 and 0.7, against 1.6 published. For 1.9 the last half gives 0.1 to 0.5, against 0.73. For 0.9 there is no steady growth. The harder shove also leaked trapped flux: 28% to 45% was left in the main runs, against 73% with the softer shove. A quarter of the friction changed almost nothing, so friction is not the cause.
+
+**The authors met the same problem.** Their own whole-plasma run showed no growth until late "because of the numerical noise" (page 5002). Their published rates come from following only the change.
+
+**So we built that.** `model/tip.c` follows only the tipping, in seconds to minutes instead of hours. While being built it gave 1.59, 0.70 and 0.34 for the three rings, against 1.6, 0.73 and 0.34. Those were seen while tuning, so they are not a blind test. Marks, with three rings never yet run, are in PREDICTIONS.
+
+**A fault found by the control.** The first version made an even plasma with no ring grow by itself, and more ions made it worse. Smoothing the ion current without smoothing the push in the same way made energy from nothing. The two now match exactly, and the engine keeps energy books.
+
 ## 30 December 2026: look-only trials, three published rings, round 4: no match yet
 **Not a result, never marked.** GitHub run 52688079938, 16 runs, 13 finished and 3 cut off by the time limit (all measured). Numbers in `runs/20261229-ring-looks/round4.json`.
 

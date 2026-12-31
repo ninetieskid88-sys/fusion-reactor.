@@ -9,7 +9,7 @@ for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"): os.env
 import argparse, ctypes, datetime, json, math, os, pathlib, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import numpy as np
-from . import across, exact, fields, swirls, waves
+from . import across, exact, fields, swirls, tip, waves
 from .run import machine, save, targets
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -121,10 +121,18 @@ def judge(res):
     return [dict(id=i, name=n, ok=bool(ok), result=t) for i, n, ok, t in T], dict(method1={str(int(x)): v for x, v in base.items()}, half_step=half, double_group=double, method2={"28.3": s1, "40": s2, "long": two}, control=control, exact={str(int(x)): exact.chi(x) for x in X}, one_ion=one["orbit"], kept=next(r for r in res if r["kind"] == "frc")["inside"][-1])
 
 
-def swirl(j, base): return {**j, **swirls.do(j, base)}
+def swirl(j, base):
+    t0 = time.time(); r = tip.work(j) if j["kind"] == "tip" else {**j, **swirls.do(j, base)}
+    if j["kind"] == "tip": r["seconds"] = time.time() - t0; print(j["tag"], j["ring"], f"{r['seconds']:.0f} s", flush=True)
+    return r
 
 
-SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"), push=(swirls.push_jobs, swirls.push_judge, "Can a flow pushed from outside stop the swirls?"), trials=(swirls.trials, None, "Look-only runs, never marked"))
+def heavy(j):
+    if j["kind"] != "tip": return -j["T"] * j["kw"].get("nx", 4) ** 2 / j["kw"].get("dt", .1)
+    k = j["kw"]; return -k["T"] / k["size"] ** 2 * k.get("nr", 48) ** 4 * k.get("ions", 1) / k.get("safe", 2.5) if k else 0
+
+
+SUITES = dict(tight=(jobs, judge, "Does the real model get known heat leakage exactly right?"), group=(group_jobs, group_judge, "Does the size of the ion groups change the answer?"), waves=(waves.jobs, waves.judge, "Do big ion orbits average out turbulence?"), fields=(fields.jobs, fields.judge, "Can we trust the code that lets the plasma make its own fields?"), across=(across.jobs, across.judge, "Do cross-field waves and a growing instability come out right?"), swirls=(swirls.jobs, swirls.judge, "How big are the swirls the plasma makes by itself?"), push=(swirls.push_jobs, swirls.push_judge, "Can a flow pushed from outside stop the swirls?"), tip=(tip.jobs, tip.judge, "Does a plasma ring tip over as fast as published?"), trials=(swirls.trials, None, "Look-only runs, never marked"))
 
 
 def main():
@@ -134,10 +142,10 @@ def main():
     stamp = dict(suite=a.suite, size=a.size, seed=a.seed, git_commit=git("rev-parse", "HEAD"), uncommitted=bool(git("status", "--porcelain", "--", "experiment", "model")))
     if not a.judge:
         lib, t0 = library(), time.time(); mine = [j for j in make(a.size) if j["i"] % a.parts == a.part]
-        solo = [j for j in mine if j["kind"] not in ("walk", "stripe", "waves", "fields", "across", "swirls")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
+        solo = [j for j in mine if j["kind"] not in ("walk", "stripe", "waves", "fields", "across", "swirls", "tip")]; rest = [j for j in mine if j not in solo]  # the orbit tests share one set of arrays
         res = [do(lib, j, a.seed) for j in solo]
-        if a.suite in ("swirls", "trials", "push"):  # all Python, so threads would queue behind each other
-            with ProcessPoolExecutor(a.cores) as ex: res += ex.map(swirl, sorted(rest, key=lambda j: -j["T"] * j["kw"].get("nx", 4) ** 2 / j["kw"].get("dt", .1)), [a.seed] * len(rest))
+        if a.suite in ("swirls", "trials", "push", "tip"):  # all Python, so threads would queue behind each other
+            with ProcessPoolExecutor(a.cores) as ex: res += ex.map(swirl, sorted(rest, key=heavy), [a.seed] * len(rest))
         else:
           with ThreadPoolExecutor(a.cores) as ex: res += ex.map(lambda j: do(lib, j, a.seed), sorted(rest, key=lambda j: j["kind"] != "stripe"))
         out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True); (out / f"part-{a.part}-of-{a.parts}.json").write_text(json.dumps(dict(stamp, minutes=(time.time() - t0) / 60, results=res))); return
@@ -155,13 +163,17 @@ def main():
     if first.get("suite") in ("swirls", "push"):
         man.update(question="A3", stage=6, finding=numbers["finding"], units="orbit size, slope length / thermal speed", parameters=dict(tilts=swirls.TILTS, **swirls.MAIN, **(dict(strong_shear=swirls.SHEAR, weak_shear=swirls.WEAK) if first["suite"] == "push" else {})), not_modelled=["electrons as particles", "curved field lines", "magnetic wobble", "collisions between ions, beyond a little smoothing", "edges", "the reactor's shape", "fusion"],
             assumptions=["Ions averaged round their orbits (gyrokinetic), which needs orbits much smaller than the temperature slope", "Even density, a steady temperature slope, a straight tilted field", "Electrons at one temperature, smoothed along the field, as hot as the ions"]); man.pop("targets")
+    if first.get("suite") == "tip":
+        man.update(question="A4", stage=6, finding=numbers["finding"], units="speed / half length of the ring", parameters=dict(paper=tip.PAPER, sizes=tip.SIZE, changes=tip.CHANGES), not_modelled=["electrons as particles", "a ring that spins", "what happens after it has tipped a long way", "collisions", "fusion"],
+            assumptions=["Changes stay small and go once round the ring", "Electrons are a massless fluid at one temperature", "Ions start still, at one temperature", "A thin even gas outside, in a metal can"]); man.pop("targets")
     if first.get("suite") == "across":
         man.update(question="A3, second step", stage=6, finding=numbers["finding"], units="1 / gyrofrequency, gyroradius", parameters=dict(code="WarpX 26.12, hybrid solver", bump=across.BUMP, seed_twist=across.SEED, hot=across.HOT, beta=across.BETA), not_modelled=["electrons as particles", "turbulence", "collisions", "the reactor's shape", "fusion"],
             assumptions=["Electrons are a massless fluid at one fixed temperature", "Uniform plasma and field", "One wavelength at a time", "No resistance"]); man.pop("targets")
     if first.get("suite") == "fields":
         man.update(question="A3, first step", stage=6, finding=numbers["finding"], units="1 / (wavenumber x thermal speed), start of the bump", parameters=dict(code="WarpX 26.12, hybrid solver", ratios=fields.RATIOS, bump=fields.BUMP), not_modelled=["electrons as particles", "turbulence", "collisions", "the reactor's shape", "fusion"],
             assumptions=["Electrons are a fluid at one fixed temperature", "Uniform plasma and field, waves along the field", "No resistance"]); man.pop("targets")
-    st = next((r for r in res if r["kind"] == "stripe"), None); past = [(f"{what}, {r['tag']}, tilt {r['tilt']:g}, start {r['seed']}", unit, [q[c] for q in r["rows"]]) for r in res if "rows" in r for what, unit, c in (("heat leak", "orbit^2 x thermal speed / slope length", 1), ("wavenumber", "1 / orbit", 2))]
+    st = next((r for r in res if r["kind"] == "stripe"), None); past = [(f"{what}, {r['tag']}, tilt {r['tilt']:g}, start {r['seed']}", unit, [q[c] for q in r["rows"]]) for r in res if "rows" in r and r["kind"] != "tip" for what, unit, c in (("heat leak", "orbit^2 x thermal speed / slope length", 1), ("wavenumber", "1 / orbit", 2))]
+    if first.get("suite") == "tip": past = [(f"size of the tipping, {r['tag']}, {r['ring']}", "any", [q[1] for q in r["rows"]]) for r in res if "rows" in r]
     save(a.out, rid, man, [("time", "1/gyrofrequency", st["t"]), ("stripe height", "of mean temperature", st["height"])] if st else past)
     print(json.dumps(dict(tests=tests, numbers=numbers), indent=1)); sys.exit(0 if ok or quick else 3)
 

@@ -2,6 +2,7 @@ __pycache__/
 .pytest_cache/
 runs/.parts/
 model/ions.so
+model/tip.so
 pc/results/
 pc/saved/
 pc/python/
