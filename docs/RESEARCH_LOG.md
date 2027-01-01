@@ -2,6 +2,25 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: thin real gas helps the two spinning rings, but it is not the whole answer
+**Look-only, half in. The 4 of 8 miss stands.** GitHub run 53112311179, 14 of 27 runs so far. Real gas at 10% of the peak, added everywhere, unless it says otherwise. RH1 to RH5 are in the paper's likely units. The second figure counts the extra gas in the wave speed.
+
+| Ring | Paper | Ours | |
+|---|---|---|---|
+| RH1, 2 million ions | 1.4 | 1.36 or 1.42 | fits |
+| RH2, finer grid, 524 thousand ions | 0.98 | 1.02 or 1.07 | 4 to 9% high. RH1 rose 4% with four times the ions, so this may too |
+| RH3 | 1.6 | 1.46 or 1.53 | 4 to 9% low |
+| RH4 | 0.73 | 0.58 or 0.61 | 17 to 21% low, worse than with the floor |
+| RH6 | 0.97 | 1.26 or 1.33 | still about 30% high |
+| RH7, finest grid, 4 million ions, no gas added everywhere | 2.01 | 1.75 | 13% low, 1.86 on the middle grid |
+
+- **No single rule for the outside fits every ring.** Gas suits RH1 and RH2. The floor suits RH3 to RH5. RH6 is far too fast with either. The paper says it used both, and not where.
+- **RH7 is clean on finer grids without extra friction,** but the grid still moves it by 6%.
+
+**Read again in the paper.** Its own runs used a 60 by 32 by 80 grid and 250 to 500 thousand ions, and it says better resolution made no significant difference.
+
+**Next look: RH6's shape, or its ions?** The paper also gives each shape's speed as a plain fluid: 1.8 for RH3 to RH5, 2.2 for RH6, 2.54 for RH7 and RH8. Very big rings are nearly that. So the same three shapes are now being run big. A rough try with 131 thousand ions had too few to tell.
+
 ## 1 January 2027: no beam holds off every wobble, and a likely reason for RH2
 **Look-only.** GitHub runs 53049387147 (184 runs) and 53077875640 (224 runs), all finished.
 

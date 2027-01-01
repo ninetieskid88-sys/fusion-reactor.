@@ -9,18 +9,13 @@ NZ = dict(RH6=192, RH7=272, RH8=272)
 
 
 def jobs():
-    """Third look. The first two (GitHub runs 52952187496 and 53002457350) are written up in RESEARCH_LOG. mins: rough time, so the long ones start first."""
-    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=tip.LONG[n], nz=NZ.get(n, 144), ions=2 ** p, dt=.1) | k; out = []
-    def add(n, tag, mins, kw): out.append(dict(ring=n, tag=tag, mins=mins, kw=kw))
-    def spun(n, p, **k): u = tip.wheel(dict(c=SPUN[n], nr=8, nz=8))[1]["unit"]; return dict(kind="wheel", size=0.0, c=SPUN[n], nr=48, nz=154, ions=2 ** p, dt=.1, floor=.05, T=8 / u, every=8 / u / 80) | k
-    for n in SPUN:   # the paper's two ways of filling the outside: a floor for the electrons only (done in the second look), or real gas everywhere
-        for g, p, m in ((.1, 19, 15), (.1, 21, 60), (.05, 19, 15), (.15, 19, 15)): add(n, f"real gas {g:g}, 2^{p}", m, spun(n, p, gas=g))
-        add(n, "real gas 0.1, 2^19, finer", 50, spun(n, 19, gas=.1, nr=64, nz=206))
-    for t in (.05, .1, .15): [add(n, f"real gas {t:g}", m, case(n, p, thin=t, floor=t)) for n, p, m in (("RH3", 20, 40), ("RH4", 19, 40), ("RH6", 20, 60))]
-    for t in (.05, .1): add("RH5", f"real gas {t:g}", 120, case("RH5", 19, thin=t, floor=t))
-    add("RH6", "leaning the same way", 60, case("RH6", 20, par=1)); add("RH6", "either way", 60, case("RH6", 20, par=0))
-    add("RH7", "finer, 2^22", 130, case("RH7", 22, nr=80, nz=448)); add("RH7", "finer, 2^21, real gas 0.1", 70, case("RH7", 21, nr=80, nz=448, thin=.1, floor=.1)); add("RH7", "finest, 2^22", 180, case("RH7", 22, nr=112, nz=624))
-    add("RH8", "2^20", 200, case("RH8", 20, T=700.0))
+    """Fourth look: is a ring's shape wrong, or its ion orbits? The first three (GitHub runs 52952187496, 53002457350, 53112311179) are written up in RESEARCH_LOG.
+    Belova et al. 2000, table 2, also gives the speed of each ring when its plasma is a plain fluid: 1.8 for RH3 to RH5, 2.2 for RH6, 2.54 for RH7 and RH8. A very big ring is nearly that.
+    So the same shapes are made big here. If RH6's shape heads for 2.2, the shape is right and the orbits are in question. Big rings need more ions, so each is done with two counts. mins: rough time."""
+    PER = dict(princeton=.081, RH6=.0796, RH78=.0662); out = []   # s-bar over ion orbits in the skin radius
+    for kind, sbar, p, mins, nr, nz in (("RH6", 3, 21, 30, 48, 192), ("RH6", 6, 21, 50, 48, 192), ("RH6", 6, 22, 100, 48, 192), ("RH6", 12, 21, 95, 48, 192), ("RH6", 12, 22, 190, 48, 192), ("RH6", 24, 21, 190, 48, 192), ("RH6", 6, 21, 90, 64, 256),
+                                        ("princeton", 12, 21, 80, 48, 144), ("princeton", 12, 22, 160, 48, 144), ("princeton", 24, 21, 160, 48, 144), ("RH78", 12, 21, 140, 48, 272), ("RH78", 12, 22, 280, 48, 272), ("RH78", 24, 21, 280, 48, 272)):
+        out.append(dict(ring=kind, tag=f"s-bar {sbar}, 2^{p}" + (", finer" if nr > 48 else ""), mins=mins, kw=dict(kind=kind, size=sbar / PER[kind], nr=nr, nz=nz, ions=2 ** p, dt=.1, T=-8.0)))
     return sorted(out, key=lambda j: -j["mins"])
 
 
