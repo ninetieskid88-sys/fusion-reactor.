@@ -2,6 +2,29 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 2 January 2027: RH6's shape is right
+**Look-only. The 4 of 8 miss stands.** GitHub runs 53112311179 (the other 13 runs) and 53138360014 (10 of 13; three ran out of time).
+
+**Big rings against the paper's plain-fluid speeds.**
+
+| Shape | s-bar 3 | 6 | 12 | 24 | Paper, plain fluid |
+|---|---|---|---|---|---|
+| RH6 | 1.70 | 1.95 | 2.05 | not finished | 2.2 |
+| RH3 to RH5 | | 1.55 at 7.4 (earlier run) | 1.62 | 1.59, half the ions | 1.8 |
+| RH7, RH8 | | | fault, not usable | not finished | 2.54 |
+
+- **RH6 heads for the paper's number, so its shape looks right.** It is still rising with more ions (1.99 to 2.05). The gap is at small size, where ion orbits matter.
+- **The RH3 to RH5 shape tops out about 10% low,** which may be why RH4 is 10% low too.
+- The RH7 shape at 12 made energy from nothing, by more than twice the whole. That run is thrown out.
+
+**The rest of the thin gas runs.** More gas means slower, for every ring that had more than one amount. RH5 0.32 to 0.33 (paper 0.34). RH4 0.58 to 0.63 (0.73). RH3 1.50 to 1.53 (1.6). RH2 with 2 million ions 1.04 or 1.09 (0.98). These are in our units for RH3 to RH5, likely units for RH2. RH8 with a million ions and no extra gas: 0.32 (0.34).
+
+**RH6 does not care which way it leans:** 1.28 both ways (0.97). Gas at 5, 10, 15% gives 1.36, 1.26, 1.18.
+
+**A clue: RH6 is slower with few ions.** Short runs with 65 thousand ions gave 1.02 on our grid, 1.12 on the paper's coarser one, against 1.28 to 1.31 with a million. Too few ions makes a ring look slower than it is. The paper used 250 to 500 thousand, and says its answers had settled, so this is only a suspicion.
+
+**Next look:** every ring on the paper's own grid with the paper's ion counts, one rule for all, to see if that gives the paper's table.
+
 ## 1 January 2027: thin real gas helps the two spinning rings, but it is not the whole answer
 **Look-only, half in. The 4 of 8 miss stands.** GitHub run 53112311179, 14 of 27 runs so far. Real gas at 10% of the peak, added everywhere, unless it says otherwise. RH1 to RH5 are in the paper's likely units. The second figure counts the extra gas in the wave speed.
 
