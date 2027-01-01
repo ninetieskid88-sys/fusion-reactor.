@@ -2,6 +2,21 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: no beam holds off every wobble, and a likely reason for RH2
+**Look-only.** GitHub runs 53049387147 (184 runs) and 53077875640 (224 runs), all finished.
+
+**The beam question: none of the 27 beams in the second scan held off every wobble, at either size.**
+- **The plain tip can be stopped outright.** In the 23.5-orbit ring, ten of the 27 beams brought it below zero. In the first scan, 5% beam at 8.5 times the ions' heat speed gave 0.03, against 0.57 without a beam.
+- **But something else then grows, every time.** With a beam that mostly misses the wall, the wobble that goes round twice grows at 1 to 2.4 in the small ring and 1.2 to 3.1 in the big one. The one that goes round three times grows too in most of them.
+- The one beam that came close (8% at 10 times the heat speed, temperature 25) left only a slow three-round wobble at 0.08. But its density at the can wall is 35% of its peak, so in a real machine it would hit the wall. It does not count.
+- This agrees with Groenewald et al.: a beam put in all at once shakes the ring. They got a steady one by building it up slowly in a full 3D run. **This says nothing against beams built up slowly.**
+- Without a beam, the ring also has a slower wobble that goes round twice: 0.25 in the small ring, 0.70 in the big one.
+
+**A likely reason RH2 came out too fast.** The paper describes two ways to keep the outside of the ring from being empty: a 10% floor, or real gas at 10% of the peak added everywhere, used "in some cases". It does not say which rings. We had used the floor for RH1 and RH2. With real gas RH2 drops from 1.14 to 0.99, or 1.04 if the extra gas counts in the wave speed, against 0.98. Changing the floor or the friction does next to nothing. These are short runs with 66 thousand ions, in the paper's likely units, and more ions will raise them a little.
+- **Warning to ourselves:** picking the way that fits, ring by ring, would be cheating. Any new marks have to fix one way for all rings before the runs, or score both.
+
+**Next look:** every ring with real gas at 5%, 10% and 15%, RH6 leaning either way, RH7 on finer grids.
+
 ## 1 January 2027: hot beams slow the tip, but drive a wobble that goes round twice
 **Look-only.** GitHub run 53049387147, first half in: 92 of 184 runs.
 

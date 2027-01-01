@@ -70,9 +70,11 @@ def rotor(kick, mu, half): return shape.wheel(kick, mu, half)
 
 
 def wheel(j):
-    """A ring whose ions spin like a wheel and carry all the current, with no still voltage: runs RH1 and RH2 of the same paper. c = (how steep, spin energy, half length), see shape.wheel. Its size comes out of those."""
+    """A ring whose ions spin like a wheel and carry all the current, with no still voltage: runs RH1 and RH2 of the same paper. c = (how steep, spin energy, half length), see shape.wheel. Its size comes out of those.
+    gas: real gas that does not spin, spread evenly everywhere, over the ring's peak. The paper's second way of keeping the outside from being empty. It carries no current, so the ring stays balanced."""
     g, psi, f = rotor(*j["c"]); R, w, k, mu = f["R"], f["wall"], j["c"][0], j["c"][1]; L = (g.z[-1] - g.z[0]) * R; r = (np.arange(j["nr"]) + .5) / j["nr"]; z = (np.arange(j["nz"]) + .5) / j["nz"] * L / R - L / R / 2; spl = RectBivariateSpline(g.r, g.z, psi, s=0); dens = lambda a, b: np.exp(k * (-b / f["depth"] - 1) + mu * (a * a - f["null"] ** 2))
-    return dict(b0r=-spl(r, z, dy=1) / r[:, None] / w, b0z=spl(r, z, dx=1) / r[:, None] / w, d0=dens(r[:, None], spl(r, z)), j0=0.0, e0r=0.0, e0z=0.0), dict(R=R, L=L, half=f["length"] / 2 * R, skin=f["skin"] * R, va=f["va"], unit=f["va"] / (f["length"] / 2 * R), sbar=f["sbar"], spin=f["spin"], dens=lambda r, z: dens(r / R, spl.ev(r / R, z / R)))
+    gas = j.get("gas", 0.0); more = dict(beam=dict(n=np.full((j["nr"], j["nz"]), gas), T=1.0, spin=0.0, dens=lambda r, z: gas + 0 * r)) if gas else {}
+    return dict(b0r=-spl(r, z, dy=1) / r[:, None] / w, b0z=spl(r, z, dx=1) / r[:, None] / w, d0=dens(r[:, None], spl(r, z)) + gas, j0=0.0, e0r=0.0, e0z=0.0), dict(R=R, L=L, half=f["length"] / 2 * R, skin=f["skin"] * R, va=f["va"], unit=f["va"] / (f["length"] / 2 * R), sbar=f["sbar"], spin=f["spin"], dens=lambda r, z: dens(r / R, spl.ev(r / R, z / R)), **more)
 
 
 

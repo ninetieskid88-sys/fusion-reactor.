@@ -9,18 +9,18 @@ NZ = dict(RH6=192, RH7=272, RH8=272)
 
 
 def jobs():
-    """Second look. The first (GitHub run 52952187496, commit b34f7b4) is written up in RESEARCH_LOG. mins: rough time, so the long ones start first."""
-    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=tip.LONG[n], nz=NZ.get(n, 144), ions=2 ** p, dt=.1) | k; gas = dict(thin=.001, floor=.1); out = []
+    """Third look. The first two (GitHub runs 52952187496 and 53002457350) are written up in RESEARCH_LOG. mins: rough time, so the long ones start first."""
+    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=tip.LONG[n], nz=NZ.get(n, 144), ions=2 ** p, dt=.1) | k; out = []
     def add(n, tag, mins, kw): out.append(dict(ring=n, tag=tag, mins=mins, kw=kw))
-    for n, c in SPUN.items():   # the spinning rings, with more and more ions
-        half = tip.wheel(dict(c=c, nr=8, nz=8))[1]
-        for p, m in ((17, 3), (19, 10), (21, 40)): add(n, f"2^{p}", m, dict(kind="wheel", size=0.0, c=c, nr=48, nz=154, ions=2 ** p, dt=.1, floor=.1, T=8 / half["unit"], every=8 / half["unit"] / 80))
-    add("RH3", "paper's thin gas", 40, case("RH3", 20, **gas)); add("RH4", "paper's thin gas", 130, case("RH4", 21, **gas))
-    for p, m in ((19, 70), (21, 190)): add("RH6", f"long can 2^{p}", m, case("RH6", p))
-    add("RH6", "long can, paper's thin gas, small steps", 140, case("RH6", 19, safe=1.0, **gas)); add("RH8", "long can 2^19", 200, case("RH8", 19, T=900.0))
-    for tag, k in (("as before", {}), ("half steps", dict(dt=.05)), ("friction x5", dict(eta=1e-3, hyp=1e-2)), ("finer", dict(nr=80, nz=448)), ("paper's thin gas", gas)): add("RH7", "long can 2^20, " + tag, 60 * (2 if tag in ("half steps", "finer") else 1), case("RH7", 20, **k))
-    for i, (size, q, was) in enumerate(json.loads(pathlib.Path(__file__).with_name("leads.json").read_text())):   # the slowest rings the hunt found, two of each size, never checked there
-        for par in (-1, 1): add(f"lead {i}, {size:g} orbits", f"par {par}, was {was}", 60 if size < 10 else 45, dict(kind="free", depth=q["depth"], c=(q["K"], q["d"], q["long"]), te=q["te"], size=size, par=par, nr=32, nz=min(200, round(32 * q["long"] / 2.5 / 8) * 8), ions=2 ** 18, dt=.1, safe=1.5, T=-15.0))
+    def spun(n, p, **k): u = tip.wheel(dict(c=SPUN[n], nr=8, nz=8))[1]["unit"]; return dict(kind="wheel", size=0.0, c=SPUN[n], nr=48, nz=154, ions=2 ** p, dt=.1, floor=.05, T=8 / u, every=8 / u / 80) | k
+    for n in SPUN:   # the paper's two ways of filling the outside: a floor for the electrons only (done in the second look), or real gas everywhere
+        for g, p, m in ((.1, 19, 15), (.1, 21, 60), (.05, 19, 15), (.15, 19, 15)): add(n, f"real gas {g:g}, 2^{p}", m, spun(n, p, gas=g))
+        add(n, "real gas 0.1, 2^19, finer", 50, spun(n, 19, gas=.1, nr=64, nz=206))
+    for t in (.05, .1, .15): [add(n, f"real gas {t:g}", m, case(n, p, thin=t, floor=t)) for n, p, m in (("RH3", 20, 40), ("RH4", 19, 40), ("RH6", 20, 60))]
+    for t in (.05, .1): add("RH5", f"real gas {t:g}", 120, case("RH5", 19, thin=t, floor=t))
+    add("RH6", "leaning the same way", 60, case("RH6", 20, par=1)); add("RH6", "either way", 60, case("RH6", 20, par=0))
+    add("RH7", "finer, 2^22", 130, case("RH7", 22, nr=80, nz=448)); add("RH7", "finer, 2^21, real gas 0.1", 70, case("RH7", 21, nr=80, nz=448, thin=.1, floor=.1)); add("RH7", "finest, 2^22", 180, case("RH7", 22, nr=112, nz=624))
+    add("RH8", "2^20", 200, case("RH8", 20, T=700.0))
     return sorted(out, key=lambda j: -j["mins"])
 
 
