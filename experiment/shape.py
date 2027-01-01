@@ -108,4 +108,4 @@ def beamed(size, K, d, half, length, share=0.0, speed=0.0, Tb=10.0, width=.7, nr
         own = g.solve(g.R ** 2 * src, none); C = -end(calm) / end(own); new = calm + C * own; err = np.abs(new - psi).max() / depth; psi = .8 * psi + .2 * new
         if err < 2e-6 and n_ > 80: break
     assert err < 1e-4, err; va = w / math.sqrt(C * depth); on = np.where(psi[1] < 0)[0]
-    J = lambda f: float((f * g.R).sum()); f = dict(skin=skin, depth=depth, wall=w, null=rn, length=2 * half, tall=half / skin, R=R, spin=-a / R, va=va, sbar=depth * size / skin ** 2 / w / math.sqrt(2), sstar=size / va, amps=J(b * a * R * depth / w) / J(src), ions=J(b) / J(n), err=float(err)); return g, psi, plasma, slope, beam, f
+    J = lambda f: float((f * g.R).sum()); f = dict(skin=skin, depth=depth, wall=w, null=rn, length=2 * half, tall=half / skin, R=R, spin=-a / R, va=va, sbar=depth * size / skin ** 2 / w / math.sqrt(2), sstar=size / va, amps=J(b * a * R * depth / w) / J(src), ions=J(b) / J(n), lost=float(b[-1].max() / max(b.max(), 1e-300)), err=float(err)); return g, psi, plasma, slope, beam, f

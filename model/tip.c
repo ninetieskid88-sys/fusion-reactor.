@@ -1,4 +1,4 @@
-/* Step 6, second engine: only the tipping, nothing else. A still, balanced, round plasma is given, and this follows small once-round-the-ring changes to it, exp(i phi),
+/* Step 6, second engine: only the tipping, nothing else. A still, balanced, round plasma is given, and this follows small once-round-the-ring changes to it, exp(i n phi) with n = 1 unless told otherwise,
    to first order. Real ion orbits, electrons as a massless fluid, no guesses about small orbits. tag: physics for ions and fields. tag: simplified: electrons, changes stay small.
    Because everything is round, one ion stands for its whole circle. Its weight w says how many extra ions there are where it goes: dw/dt = v.E / T, for ions that start with one temperature and no drift.
    If the whole ion cloud spins like a wheel at rate Om, u = Om r round the axis, then dw/dt = (v - u).(E + u x b) / T: the ions feel the change as seen from the turning wheel.
@@ -15,7 +15,7 @@ typedef double complex C;
 #define AT(i, k) (((i) + G) * s->m + (k) + G)
 
 typedef struct {
-    int nr, nz, m, n, N, sub, par; double dr, dz, L, R, dt, T, va2, Te, eta, hyp, Om, Tb, Ob, was_in, fed; int Np; long step;
+    int nr, nz, m, n, N, sub, par; double dr, dz, L, R, dt, T, va2, Te, eta, hyp, Om, Tb, Ob, was_in, fed, sg; int Np, n_; C in; long step;
     double *b0r, *b0z, *d0, *n0, *nb, *e0r, *e0z, *j0, *r;    /* the still plasma */
     double *still;                                  /* b0r b0z e0r e0z per cell, packed for the ions */
     C *b[3], *E[3], *J[3], *j[3], *js[3], *je[3], *jb[3], *d, *de, *db, *tmp[3], *t[3], *k[3], *sum[3], *was[3], *q, *sq, *pack, *pack2;
@@ -26,7 +26,8 @@ static C *cz(S *s) { return calloc(s->n, sizeof(C)); }
 static double *dz_(S *s) { return calloc(s->n, sizeof(double)); }
 
 /* Fill the spare cells. ax: sign across the axis. wa: sign across the wall. Ends are joined. */
-static void ghost(S *s, C *f, int ax, int wa) {
+static void ghost(S *s, C *f, int ax_, int wa) {
+    const double ax = ax_ * s->sg;   /* the signs below are written for n = 1. For even n they all swap */
     for (int g = 0; g < G; g++) for (int k = 0; k < s->nz; k++) f[AT(-1 - g, k)] = ax * f[AT(g, k)], f[AT(s->nr + g, k)] = wa * f[AT(s->nr - 1 - g, k)];
     for (int i = -G; i < s->nr + G; i++) for (int g = 0; g < G; g++) f[AT(i, -1 - g)] = f[AT(i, s->nz - 1 - g)], f[AT(i, s->nz + g)] = f[AT(i, g)];
 }
@@ -36,12 +37,12 @@ static void ghostd(S *s, double *f, int ax, int wa) {
 }
 #define DR(f, p) ((8 * (f[(p) + m] - f[(p) - m]) - (f[(p) + 2 * m] - f[(p) - 2 * m])) * hr)
 #define DZ(f, p) ((8 * (f[(p) + 1] - f[(p) - 1]) - (f[(p) + 2] - f[(p) - 2])) * hz)
-/* out = a * curl F, for things that go as exp(i phi). F's spare cells must be filled. Signs across the axis for exp(i phi): r and phi parts +, z parts -. */
+/* out = a * curl F, for things that go as exp(i n phi). F's spare cells must be filled. Signs across the axis for exp(i phi): r and phi parts +, z parts -. */
 static void curl(S *s, C **F, C **o, double a) {
     const int m = s->m; const double hr = a / 12 / s->dr, hz = a / 12 / s->dz; C *q = s->q;
     for (int i = -G; i < s->nr + G; i++) { double r = (i + .5) * s->dr; for (int k = 0; k < s->nz; k++) q[AT(i, k)] = r * F[1][AT(i, k)]; }
     for (int i = 0; i < s->nr; i++) { double u = 1 / s->r[i]; for (int k = 0; k < s->nz; k++) { int p = AT(i, k);
-        o[0][p] = I * (a * u) * F[2][p] - DZ(F[1], p); o[1][p] = DZ(F[0], p) - DR(F[2], p); o[2][p] = u * (DR(q, p) - I * a * F[0][p]); } }
+        o[0][p] = s->in * (a * u) * F[2][p] - DZ(F[1], p); o[1][p] = DZ(F[0], p) - DR(F[2], p); o[2][p] = u * (DR(q, p) - s->in * a * F[0][p]); } }
 }
 /* The electric field from the magnetic field b, ion density d and ion current j. drag: with friction or not (ions do not feel it). */
 static void efield(S *s, C **b, C *d, C **j, C **E, int drag) {
@@ -67,12 +68,12 @@ static void fields(S *s) {
    right down to the centre line, where the usual slope formula is not. */
 static void squeeze(S *s) {
     if (!(s->Te > 0)) return;
-    const int m = s->m; const double hz = 1 / 12. / s->dz; C **j = s->j; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->sq[p] -= s->dt * (((i + 1) * (j[0][p + m] + j[0][p]) - i * (j[0][p] + j[0][p - m])) / 2 / s->r[i] + I * j[1][p] / s->r[i] + DZ(j[2], p)); }
+    const int m = s->m; const double hz = 1 / 12. / s->dz; C **j = s->j; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->sq[p] -= s->dt * (((i + 1) * (j[0][p + m] + j[0][p]) - i * (j[0][p] + j[0][p - m])) / 2 / s->r[i] + s->in * j[1][p] / s->r[i] + DZ(j[2], p)); }
 }
 static void warm(S *s) {
     if (!(s->Te > 0)) return;
     const int m = s->m; const double hz = s->Te / 12. / s->dz; C *q = s->q; for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) q[AT(i, k)] = s->sq[AT(i, k)] / s->d0[AT(i, k)];
-    ghost(s, q, -1, -1); for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->E[0][p] -= s->Te * ((i + 1) * (q[p + m] - q[p]) + i * (q[p] - q[p - m])) / 2 / s->r[i]; s->E[1][p] -= I * s->Te / s->r[i] * q[p]; s->E[2][p] -= DZ(q, p); }
+    ghost(s, q, -1, -1); for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); s->E[0][p] -= s->Te * ((i + 1) * (q[p + m] - q[p]) + i * (q[p] - q[p - m])) / 2 / s->r[i]; s->E[1][p] -= s->in * s->Te / s->r[i] * q[p]; s->E[2][p] -= DZ(q, p); }
     ghost(s, s->E[0], 1, 1); ghost(s, s->E[1], 1, -1); ghost(s, s->E[2], -1, -1);
 }
 static inline void where(S *s, double r, double z, int *p, double *f) {   /* the four cells round a point, and their shares */
@@ -80,7 +81,7 @@ static inline void where(S *s, double r, double z, int *p, double *f) {   /* the
 }
 /* Straight-line move, keeping everything in the ion's own frame: turning round the axis turns the weight back. */
 static inline void go(S *s, double *P, C *W, double h) {
-    double x = P[0] + P[2] * h, y = P[3] * h, r = sqrt(x * x + y * y), c = r > 0 ? x / r : 1, q = r > 0 ? y / r : 0, a = P[2], b = P[3]; P[2] = a * c + b * q; P[3] = b * c - a * q; *W *= c - I * q;
+    double x = P[0] + P[2] * h, y = P[3] * h, r = sqrt(x * x + y * y), c = r > 0 ? x / r : 1, q = r > 0 ? y / r : 0, a = P[2], b = P[3]; P[2] = a * c + b * q; P[3] = b * c - a * q; C e = c - I * q, t = e; for (int n = 1; n < s->n_; n++) t *= e; *W *= t;
     if (r > s->R) { r = 2 * s->R - r; P[2] = -P[2]; } P[0] = r; double z = P[1] + P[4] * h; if (z >= s->L / 2) z -= s->L; if (z < -s->L / 2) z += s->L; P[1] = z;
 }
 /* Fold the spare cells in and divide by volume. This is the exact mirror of how ions read the field: same shares, same signs, same volumes, no smoothing.
@@ -88,7 +89,7 @@ static inline void go(S *s, double *P, C *W, double h) {
 static void tidy(S *s, C *f, int ax, int wa, int pa) {
     int m = s->m; double v = 2 * M_PI * s->dr * s->dz;
     for (int i = -G; i < s->nr + G; i++) for (int g = 0; g < G; g++) f[AT(i, s->nz - 1 - g)] += f[AT(i, -1 - g)], f[AT(i, g)] += f[AT(i, s->nz + g)];
-    for (int k = 0; k < s->nz; k++) f[AT(0, k)] += ax * f[AT(-1, k)], f[AT(s->nr - 1, k)] += wa * f[AT(s->nr, k)];
+    for (int k = 0; k < s->nz; k++) f[AT(0, k)] += ax * s->sg * f[AT(-1, k)], f[AT(s->nr - 1, k)] += wa * f[AT(s->nr, k)];
     for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) f[AT(i, k)] /= s->r[i] * v;
     if (s->par) for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz / 2; k++) { C *a = f + AT(i, k), *b = f + AT(i, s->nz - 1 - k), h = (*a + pa * *b) / 2; *a = h; *b = pa * h; }
     ghost(s, f, ax, 1); (void)m;
@@ -137,9 +138,9 @@ static void push(S *s) {
         for (int c = 0; c < 3; c++) memcpy(s->je[c], s->t[c], s->n * sizeof(C)); }
 }
 
-API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T, double va2, double Te, double eta, double hyp, int par, double floor_, double Om, int Np, double Tb, double Ob, const double *nb,
+API S *tip_new(int nr, int nz, double R, double L, double dt, int sub, double T, double va2, double Te, double eta, double hyp, int par, double floor_, double Om, int Np, double Tb, double Ob, const double *nb, int turns,
                const double *b0r, const double *b0z, const double *d0, const double *e0r, const double *e0z, const double *j0, int N, const double *P, const double *W, const double *c) {
-    S *s = calloc(1, sizeof(S)); s->nr = nr; s->nz = nz; s->m = nz + 2 * G; s->n = (nr + 2 * G) * s->m; s->R = R; s->L = L; s->dr = R / nr; s->dz = L / nz; s->dt = dt; s->sub = sub; s->T = T; s->va2 = va2; s->Te = Te; s->eta = eta; s->hyp = hyp; s->Om = Om; s->Np = Np; s->Tb = Tb; s->Ob = Ob; s->par = par; s->N = N;
+    S *s = calloc(1, sizeof(S)); s->nr = nr; s->nz = nz; s->m = nz + 2 * G; s->n = (nr + 2 * G) * s->m; s->R = R; s->L = L; s->dr = R / nr; s->dz = L / nz; s->dt = dt; s->sub = sub; s->T = T; s->va2 = va2; s->Te = Te; s->eta = eta; s->hyp = hyp; s->Om = Om; s->n_ = turns; s->in = I * turns; s->sg = turns % 2 ? 1 : -1; s->Np = Np; s->Tb = Tb; s->Ob = Ob; s->par = par; s->N = N;
     double **D[6] = {&s->b0r, &s->b0z, &s->d0, &s->e0r, &s->e0z, &s->j0}; const double *F[6] = {b0r, b0z, d0, e0r, e0z, j0}; static const int ax[6] = {-1, 1, 1, -1, 1, -1}, wa[6] = {-1, 1, 1, 1, 1, 1};
     for (int f = 0; f < 6; f++) { *D[f] = dz_(s); for (int i = 0; i < nr; i++) memcpy(*D[f] + AT(i, 0), F[f] + i * nz, nz * sizeof(double)); ghostd(s, *D[f], ax[f], wa[f]); }
     s->nb = dz_(s); if (nb) { for (int i = 0; i < nr; i++) memcpy(s->nb + AT(i, 0), nb + i * nz, nz * sizeof(double)); ghostd(s, s->nb, 1, 1); }

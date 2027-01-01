@@ -2,6 +2,21 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 1 January 2027: hot beams slow the tip, but drive a wobble that goes round twice
+**Look-only.** GitHub run 53049387147, first half in: 92 of 184 runs.
+
+**What sort of beam matters most.** Tip rates for a ring the size of RH4, in wave speed over half length. Without a beam: 0.57.
+- **Hot, spread-out beams (20 times the ions' heat) slow it:** 5% beam at 6 times the ions' heat speed gives 0.18, and 3% at 8.5 times gives 0.17, with no turning.
+- **Cold, tight beams (5 times the heat) make it far worse:** up to 2.8, turning fast.
+- **Part of this is units.** A beam also strengthens the field, and so the wave speed. Counted in real time, those two beams slow the tip by about 40%, not 70%. They also make the ring behave smaller, S*/E 4.5 down to 2.7. By the rule of thumb for long rings, exp(-3 E / S*), that alone would take 0.57 to about 0.37. So the beam seems to do more than that, but the rule is a rough one.
+- **In the bigger ring (40 orbits) almost every beam so far made things worse.** The best was 0.87 against 0.97.
+
+**Wobbles that go round two or three times are in the engine.** The waves and orbits with exact answers come out right for one, two and three times round: 0.003% and 0.4% at worst.
+
+**The catch.** The 5% hot beam that slowed the tip to 0.18 drives a wobble that goes round twice, at a rate of 1.97 and turning at 3.3 (33 thousand ions, so rough). Without a beam that same wobble dies away. This is the trouble Groenewald et al. describe (docs/PRIOR_WORK.md): a beam put in all at once shakes the ring, and one built up slowly does not. Our engine puts it in all at once and cannot show the slow build-up.
+
+**Next look:** 27 beams at two sizes, each tested against all three kinds at once. The engine now also reports how much beam would be touching the wall.
+
 ## 1 January 2027: the second look, the hunt's best rings all tip, and fast beams are in
 **Look-only. The 4 of 8 miss stands, and there are no new marks yet, because RH2 and RH6 are not understood.** GitHub run 53002457350, all 33 runs finished.
 

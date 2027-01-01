@@ -27,6 +27,10 @@ def test_a_spinning_ring_tips_and_the_books_balance():
     a = S.do(dict(kind="wheel", size=0.0, c=(1.669, .5087, 1.326), T=130.0, nr=24, nz=80, ions=2 ** 14, dt=.1, floor=.1)); q, h = a["rows"][-1], a["rows"][13]; assert abs(q[5] + q[6] - h[5] - h[6] - q[7] + h[7]) < .01 * (q[5] + q[6]) and .8 < S.rate(a)[0] < 1.7, S.rate(a)
 
 
+def test_changes_that_go_round_two_or_three_times_have_exact_answers_too():
+    for m, lo, hi in ((2, .35, .5), (3, .5, .65)): assert S.whistler(48, m, lo, hi) < 1e-3 and S.orbits(48, 2 ** 16, m) < .02, m
+
+
 def test_two_groups_of_the_same_ions_are_the_same_as_one():
     """Call a third of the ions "the beam", spin and all. Nothing may change, down to rounding."""
     def one(kind, split):

@@ -18,16 +18,16 @@ D, I = ctypes.c_double, ctypes.c_int
 def lib():
     if not (ROOT / "model/tip.so").exists() or (ROOT / "model/tip.so").stat().st_mtime < (ROOT / "model/tip.c").stat().st_mtime: subprocess.run([str(ROOT / "model/build.sh")], check=True)
     L = ctypes.CDLL(str(ROOT / "model/tip.so")); L.tip_new.restype = ctypes.c_void_p; L.tip_weight.restype = D; P = ctypes.c_void_p
-    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D, I, D, D, P] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
+    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D, I, D, D, P, I] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
 
 
 class Run:
     """One run of the C engine. still: dict of b0r b0z d0 e0r e0z j0 on the grid. ions: P (r z vr vp vz), W, c."""
-    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9, spin=0.0, beam=None):
+    def __init__(s, nr, nz, R, L, dt, sub, still, ions, T=1.0, va2=1.0, Te=0.0, eta=0.0, hyp=0.0, par=0, floor=1e-9, spin=0.0, beam=None, n=1):
         s.nr, s.nz, s.dt, s.t = nr, nz, dt, 0.0; s.r = (np.arange(nr) + .5) * R / nr; s.z = (np.arange(nz) + .5) * L / nz - L / 2; s.lib = lib(); a = [np.ascontiguousarray(np.broadcast_to(still[k], (nr, nz)), float) for k in ("b0r", "b0z", "d0", "e0r", "e0z", "j0")]
         P, W, c = np.ascontiguousarray(ions[0], float), np.ascontiguousarray(ions[1], complex), np.ascontiguousarray(ions[2], float); p = lambda x: x.ctypes.data
         nb = np.ascontiguousarray(beam["n"], float) if beam else None   # beam: n on the grid, T, spin, and first, where its ions start in the list
-        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, spin, beam["first"] if beam else len(W), beam["T"] if beam else 1.0, beam["spin"] if beam else 0.0, p(nb) if beam else None, *map(p, a), len(W), p(P), p(W), p(c))
+        s.h = s.lib.tip_new(nr, nz, R, L, dt, sub, T, va2, Te, eta, hyp, par, floor, spin, beam["first"] if beam else len(W), beam["T"] if beam else 1.0, beam["spin"] if beam else 0.0, p(nb) if beam else None, n, *map(p, a), len(W), p(P), p(W), p(c))
 
     def run(s, steps, mode=0): s.lib.tip_run(s.h, steps, mode); s.t += steps * s.dt
     def get(s, what, c=0): o = np.empty((s.nr, s.nz), complex); s.lib.tip_get(s.h, what, c, o.ctypes.data); return o
@@ -113,7 +113,7 @@ def do(j):
     if u.get("beam"): p2, c2 = load_beam(j["ions"] // 4, u, j["seed"]); P, c = np.concatenate([P, p2]), np.concatenate([c, c2])
     dr, dz = u["R"] / j["nr"], u["L"] / j["nz"]; r, z = P[:, 0], P[:, 1]
     W = 1e-3 * P[:, 4] * r / u["skin"] * np.exp(-(z / u["half"]) ** 2 - (r / u["skin"]) ** 4) * (1 if j["par"] < 1 else z / u["half"]) + 0j; fast = u["va"] ** 2 * 1.9 * (1 / dr ** 2 + 1 / dz ** 2) * float((np.hypot(still["b0r"], still["b0z"]) / np.maximum(still["d0"], j["floor"])).max()); dt = min(j["dt"], j["safe"] / fast); dt = j["every"] / math.ceil(j["every"] / dt); sub = max(2, math.ceil(fast * dt / 2.0))   # a bigger step than this lets the fastest waves grow by themselves
-    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"], u.get("spin", 0.0), dict(u["beam"], first=first) if u.get("beam") else None); vol = R.r[:, None]
+    R = Run(j["nr"], j["nz"], u["R"], u["L"], dt, sub, still, (P, W, c), 1.0, u["va"] ** 2, j["te"], j["eta"] * u["va"] * u["skin"], j["hyp"] * u["va"] * u["skin"] / math.pi ** 2, j["par"], j["floor"], u.get("spin", 0.0), dict(u["beam"], first=first) if u.get("beam") else None, j.get("n", 1)); vol = R.r[:, None]
     rows, old = [], None; n = round(j["every"] / dt)
     for _ in range(round(j["T"] / j["every"])):
         R.run(n); b = R.b(); size = math.sqrt((np.abs(b) ** 2 * vol).sum()); turn = 0.0 if old is None else float(np.angle((np.conj(old) * b * vol).sum())) / j["every"]; old = b; rows.append([R.t, size, turn, R.weight(), rough(b, vol), *map(float, R.books())])
@@ -130,23 +130,23 @@ def rate(out, lo=.5, hi=1.0):
 EVEN = dict(b0r=0.0, b0z=1.0, d0=1.0, e0r=0.0, e0z=0.0, j0=0.0)
 
 
-def orbits(n=96, N=2 ** 18):
+def orbits(n=96, N=2 ** 18, m=1):
     """A fixed ripple in the voltage is switched on. How the ions answer depends on their orbits and their drift along the field, and has an exact formula. Returns the worst miss.
     The first kick covers the half step before time zero too, so ions counted at the middle of step n have felt it for n whole steps."""
     from scipy.special import jv, jvp
-    R, L, dt = 12.0, 20.0, .05; kz, kp = 2 * math.pi / L, 1.0; q = qmc.Sobol(5, seed=1).random(N); P = np.column_stack([R * np.sqrt(q[:, 0]), L * (q[:, 1] - .5), norm.ppf(q[:, 2:])]); X = Run(n, n * 2 // 3, R, L, dt, 1, EVEN, (P, np.zeros(N, complex), np.full(N, math.pi * R * R * L / N)))
-    r, z = X.r[:, None], X.z[None]; ph = np.exp(1j * kz * z); X.set(1, 0, -kp * jvp(1, kp * r) * ph); X.set(1, 1, -1j / r * jv(1, kp * r) * ph); X.set(1, 2, -1j * kz * jv(1, kp * r) * ph); g, m, worst = jv(1, kp * r) * ph, (r < 6) * r, 0.0
+    R, L, dt = 12.0, 20.0, .05; kz, kp = 2 * math.pi / L, 1.0; q = qmc.Sobol(5, seed=1).random(N); P = np.column_stack([R * np.sqrt(q[:, 0]), L * (q[:, 1] - .5), norm.ppf(q[:, 2:])]); X = Run(n, n * 2 // 3, R, L, dt, 1, EVEN, (P, np.zeros(N, complex), np.full(N, math.pi * R * R * L / N)), n=m)
+    r, z = X.r[:, None], X.z[None]; ph = np.exp(1j * kz * z); X.set(1, 0, -kp * jvp(m, kp * r) * ph); X.set(1, 1, -1j * m / r * jv(m, kp * r) * ph); X.set(1, 2, -1j * kz * jv(m, kp * r) * ph); g, near, worst = jv(m, kp * r) * ph, (r < 6) * r, 0.0
     for k in range(8):
-        X.run(20, 2); t = X.t; got = (np.conj(g) * X.get(3) * m).sum() / (np.abs(g) ** 2 * m).sum(); worst = max(worst, abs(got / -(1 - math.exp(-(kz * t) ** 2 / 2 - kp ** 2 * (1 - math.cos(t)))) - 1))
+        X.run(20, 2); t = X.t; got = (np.conj(g) * X.get(3) * near).sum() / (np.abs(g) ** 2 * near).sum(); worst = max(worst, abs(got / -(1 - math.exp(-(kz * t) ** 2 / 2 - kp ** 2 * (1 - math.cos(t)))) - 1))
     X.close(); return float(worst)
 
 
-def whistler(n=96):
+def whistler(n=96, m=1, lo=.25, hi=.5):
     """A twisted wave in a metal can with the ions held still. Returns how far off its pitch is."""
     from scipy.optimize import brentq
     from scipy.special import jv, jvp
-    R, L = 10.0, 20.0; kz = 2 * math.pi / L; g = brentq(lambda g: kz * g * jvp(1, g * R) + math.hypot(g, kz) / R * jv(1, g * R), .25, .5); k = math.hypot(g, kz); w = k * kz; X = Run(n, n, R, L, .05, max(2, n * n // 200), EVEN, (np.zeros((0, 5)), np.zeros(0, complex), np.zeros(0)))
-    r, z = X.r[:, None], X.z[None]; ph = np.exp(1j * kz * z); Z, dZ = jv(1, g * r), g * jvp(1, g * r); b = np.array([1j * (kz * dZ + k / r * Z) * ph / g ** 2, (-kz / r * Z - k * dZ) * ph / g ** 2, Z * ph]); [X.set(0, c, b[c]) for c in range(3)]
+    R, L = 10.0, 20.0; kz = 2 * math.pi / L; g = brentq(lambda g: kz * g * jvp(m, g * R) + m * math.hypot(g, kz) / R * jv(m, g * R), lo, hi); k = math.hypot(g, kz); w = k * kz; X = Run(n, n, R, L, .05, max(2, n * n // 200), EVEN, (np.zeros((0, 5)), np.zeros(0, complex), np.zeros(0)), n=m)
+    r, z = X.r[:, None], X.z[None]; ph = np.exp(1j * kz * z); Z, dZ = jv(m, g * r), g * jvp(m, g * r); b = np.array([1j * (kz * dZ + m * k / r * Z) * ph / g ** 2, (-m * kz / r * Z - k * dZ) * ph / g ** 2, Z * ph]); [X.set(0, c, b[c]) for c in range(3)]
     X.run(400, 1); a = (np.conj(b) * X.b() * r).sum() / (np.abs(b) ** 2 * r).sum(); X.close(); return float(abs(np.angle(a * np.exp(1j * w * 20))) / 20 / w)
 
 
