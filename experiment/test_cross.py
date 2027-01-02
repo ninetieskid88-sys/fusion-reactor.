@@ -23,6 +23,7 @@ def test_the_field_goes_once_round():
     east, north = f(k[0], 0), f(0, k[0]); b = M.b[:, 5, 20]; assert np.allclose(east, b.real) and np.allclose(north, [b[1].imag, -b[0].imag, -b[2].imag]) and np.allclose(f(2 * M.u["R"], 0), 0)
 
 
-def test_speed_reads_the_difference_and_ignores_what_both_share():
-    shape, noise = np.random.default_rng(1).normal(size=(2, 2, 2, 128)); rows = lambda w: [dict(t=t, once=(5 * noise * (1 + t) + w * shape * np.exp(.03 * t)).tolist()) for t in range(0, 100, 5)]; u = dict(half=70.0)
-    v = cross.speed(dict(rows=rows(1), unit=u), dict(rows=rows(-1), unit=u))[0]; assert np.allclose(v, .03 * 70 / np.sqrt(2))
+def test_speed_reads_the_tipping_and_ignores_noise_and_turning():
+    shape, noise = (q[:, 0] + 1j * q[:, 1] for q in np.random.default_rng(1).normal(size=(2, 2, 2, 128))); u = dict(half=70.0); noise2 = noise * 0 + np.random.default_rng(2).normal(size=(2, 128)); noise2 = noise2 - shape * ((shape.conj() * noise2).sum(1) / (abs(shape) ** 2).sum(1))[:, None]   # noise2: unlike the pattern
+    def rows(w): return [dict(t=t, once=np.stack([F.real, F.imag], 1).tolist()) for t in range(0, 100, 5) for F in [5 * noise * (1 + t) + w * (shape * np.exp(.03 * t + .1j * t) + noise2 * t / 50)]]
+    v = cross.speed(dict(rows=rows(1), unit=u), dict(rows=rows(-1), unit=u)); assert np.allclose(v["speed"], .03 * 70 / np.sqrt(2)) and np.allclose(v["like"][0], 1)

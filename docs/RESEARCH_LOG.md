@@ -2,6 +2,13 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 2 January 2027: asking a different code about RH6
+**Look-only, being run.** `experiment/cross.py` puts ring RH6 into WarpX, whole and in 3D. Our engine's tipping pattern is added, very small, once as it is and once upside down, with the same ions. Half the difference is the tipping. WarpX is free to grow it at its own speed.
+
+**A rough local try worked, but is too noisy to count.** Both codes hold the same ring, to six digits. With only half a million ions the pattern grew at 1.0 (field) and 1.3 (density), and by the end noise was larger than the pattern. Growth over the whole try was steady in neither.
+
+**The reading rule, fixed before the real run:** how much of the starting pattern is in the difference, fitted over the whole run, averaged over three lots of ions, with their spread as the error. RH4, where our engine and the paper roughly agree, is the check on the method. If RH4 does not come out near 0.64 to 0.73, or the spread covers both 0.97 and 1.3, this says nothing about RH6.
+
 ## 2 January 2027: the second official try at step 6 missed, 3 of 5
 **Verdict: no answer yet.** GitHub run 53227010765, commit a3f17ce, saved in `runs/20270102-blind-rings`. Four published rings never run here before, marks written first.
 

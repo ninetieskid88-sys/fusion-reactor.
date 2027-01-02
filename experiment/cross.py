@@ -3,7 +3,7 @@ Our own engine (tip.py) first finds the smooth pattern of the tipping. That patt
 Half the difference of the two runs is the tipping: the noise, which is the same in both, drops out. The pattern only saves waiting. WarpX is free to grow it at its own speed, or not at all.
 python -m experiment.cross PART writes parts/cross-PART.json."""
 import json, os, pathlib, sys, time
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 from . import tilt, tip
@@ -11,7 +11,7 @@ from . import tilt, tip
 
 class Mode:
     """The tipping pattern, scaled so its field is 1 (in wall fields) at its strongest. Lengths in ion orbits, speeds in heat speeds."""
-    def __init__(s, kind, size, p=18, crossings=8.0, **more):
+    def __init__(s, kind, size, p=17, crossings=6.0, **more):
         k = tip.MAIN | dict(kind=kind, size=size, ions=2 ** p, dt=.1, keep=True, nz=192 if kind == "RH6" else 144) | more; u = tip.ring(k)[1]; T = crossings / u["unit"]; o = tip.do(k | dict(T=T, every=T / 60)); s.u, s.rate = u, tip.rate(o); s.P, W, s.c = o["ions_now"]; top = np.abs(o["shape"]).max(); s.W, s.b = W / top, o["shape"] / top
         s.r = (np.arange(k["nr"]) + .5) * u["R"] / k["nr"]; s.z = (np.arange(k["nz"]) + .5) / k["nz"] * u["L"] - u["L"] / 2; s.d = u["dens"](s.P[:, 0], s.P[:, 1])
 
@@ -25,10 +25,12 @@ class Mode:
         return [r * co, r * si, z], [vr * co - vp * si, vr * si + vp * co, vz], s.c[i] / q[i] / N * (1 + amount * (s.W[i] * np.exp(1j * a)).real)
 
 
-def speed(a, b, lo=0.0, hi=1.0):
-    """Growth of half the difference of two runs, in the one wave speed (root 2 heat speeds) over half length, from the field pattern and from the density pattern. Then how big each is, and the same for what both runs share (noise)."""
-    n = min(len(a["rows"]), len(b["rows"])); t = np.array([r["t"] for r in a["rows"][:n]]); A, B = (np.array([r["once"] for r in x["rows"][:n]]) for x in (a, b)); size = lambda F: np.sqrt((F ** 2).mean((2, 3))); D, M = size((A - B) / 2), size((A + B) / 2)
-    q = (t >= lo * t[-1]) & (t <= hi * t[-1]); unit = np.sqrt(2) / a["unit"]["half"]; return [float(np.polyfit(t[q], np.log(D[q, k]), 1)[0] / unit) for k in (0, 1)], t.tolist(), D.tolist(), M.tolist()
+def speed(a, b):
+    """Reading rule, fixed before the GitHub run: take half the difference of the two runs, see how much of the starting tipping pattern is in it (however it has turned), and fit its growth over the whole run.
+    In root 2 heat speeds over half length, from the field and from the density. like: how much the difference still looks like the start (1 = the same, 0 = lost in noise)."""
+    n = min(len(a["rows"]), len(b["rows"])); t = np.array([r["t"] for r in a["rows"][:n]]); D = (np.array([r["once"] for r in a["rows"][:n]]) - np.array([r["once"] for r in b["rows"][:n]])) / 2; D = D[:, :, 0] + 1j * D[:, :, 1]
+    got = np.abs((np.conj(D[:1]) * D).sum(2)); full = np.sqrt((np.abs(D) ** 2).sum(2)); unit = np.sqrt(2) / a["unit"]["half"]
+    return dict(speed=[float(np.polyfit(t, np.log(got[:, k]), 1)[0] / unit) for k in (0, 1)], t=t.tolist(), got=(got / got[0]).tolist(), like=(got / full / full[0]).tolist())
 
 
 RH6 = dict(race=tip.RACE["RH6"], size=tip.SIZE["RH6"], nx=48, nz=160)
@@ -37,9 +39,10 @@ BASE = tilt.BASE | dict(te=0.0, thin=.08, floor=.08, eta=2e-4, fine=2e-3, per_ce
 
 
 def pairs():
-    """Two pairs for each of four computers. RH4 is the check on the method: there our engine (.64 to .66) and the paper (.73) roughly agree."""
-    return [("RH6", "main", RH6), ("RH6", "other ions", RH6 | dict(seed=2)), ("RH6", "finer", RH6 | dict(nx=64, nz=208, T=80.0, per_cell=8)), ("RH4", "main", RH4 | dict(T=150.0, every=6.0)),
-            ("RH6", "half the push", RH6 | dict(mode=.005)), ("RH6", "twice the ions", RH6 | dict(per_cell=24, T=80.0)), ("RH6", "less friction", RH6 | dict(eta=5e-5, fine=5e-4)), ("RH4", "other ions", RH4 | dict(seed=2, T=150.0, every=6.0))]
+    """Two pairs for each of four computers. Three lots of ions for RH6 and two for RH4 show how far chance moves the answer. RH4 is the check on the method: there our engine (.64 to .66) and the paper (.73) roughly agree."""
+    six, four = RH6 | dict(per_cell=24, T=80.0), RH4 | dict(per_cell=24, T=120.0)
+    return [("RH6", "main", six), ("RH6", "other ions", six | dict(seed=2)), ("RH6", "third lot of ions", six | dict(seed=3)), ("RH4", "main", four),
+            ("RH6", "finer", RH6 | dict(nx=64, nz=208, T=70.0, per_cell=11)), ("RH6", "less friction", six | dict(eta=5e-5, fine=5e-4)), ("RH6", "twice the push", six | dict(mode=.02)), ("RH4", "other ions", four | dict(seed=2))]
 
 
 def find(kind): return Mode("princeton" if kind == "RH4" else "RH6", tip.SIZE[kind], thin=.08, floor=.08)
@@ -50,9 +53,9 @@ def both(j, mode, minutes, ex): return [ex.submit(tilt.do, j | dict(mode=way * j
 
 if __name__ == "__main__":
     part, end = int(sys.argv[1]), time.time() + 60 * (float(os.environ.get("TRIAL_MINUTES", 325)) - 8); mine = pairs()[part::4]; out = []; pathlib.Path("parts").mkdir(exist_ok=True)
-    with ProcessPoolExecutor(2) as ex: kinds = sorted({k for k, _, _ in mine}); modes = dict(zip(kinds, ex.map(find, kinds)))
+    with ThreadPoolExecutor(2) as ex: kinds = sorted({k for k, _, _ in mine}); modes = dict(zip(kinds, ex.map(find, kinds)))
     with ThreadPoolExecutor(4) as ex:
         go = [(k, t, both(BASE | j | dict(tag=f"{k} {t}"), modes[k], (end - time.time()) / 60, ex)) for k, t, j in mine]
         for k, t, (p, m) in go:
-            p, m = p.result(), m.result(); ok = all(len(r.get("rows", [])) > 3 for r in (p, m)); v = speed(p, m) if ok else None; out.append(dict(ring=k, tag=t, engine=modes[k].rate, speed=v and v[0], t=v and v[1], lean=v and v[2], shared=v and v[3], codes=[p["code"], m["code"]], tails=[p.get("tail"), m.get("tail")], flux=[[r["flux"] for r in x.get("rows", [])] for x in (p, m)], books=p.get("books"), seconds=p["seconds"], ions=p.get("ions")))
-            pathlib.Path(f"parts/cross-{part}.json").write_text(json.dumps(out)); print(k, t, out[-1]["speed"], flush=True)
+            p, m = p.result(), m.result(); ok = all(len(r.get("rows", [])) > 3 for r in (p, m)); v = speed(p, m) if ok else None; out.append(dict(ring=k, tag=t, engine=modes[k].rate, **(v or {}), once=[[r["once"] for r in x.get("rows", [])] for x in (p, m)], half=p.get("unit", {}).get("half"), codes=[p["code"], m["code"]], tails=[p.get("tail"), m.get("tail")], flux=[[r["flux"] for r in x.get("rows", [])] for x in (p, m)], books=p.get("books"), seconds=p["seconds"], ions=p.get("ions")))
+            pathlib.Path(f"parts/cross-{part}.json").write_text(json.dumps(out)); print(k, t, out[-1].get("speed"), out[-1]["codes"], flush=True)
