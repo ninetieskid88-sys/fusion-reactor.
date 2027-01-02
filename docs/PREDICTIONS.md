@@ -321,3 +321,36 @@ R1 was seen too: 0.4%, 0.0002% and 0.17%, after correcting a half-step slip in t
 **What this cannot show.** What happens once the ring has tipped a long way, what a spinning ring does, or anything about net power.
 
 **31 December 2026, the step 6 tipping test missed, 4 of 8 (R1, R2, R6 and R8 passed): no answer yet.** Details in RESEARCH_LOG. These marks stay as they are. There will be no second try until the reason is known, and any second try gets its own marks here first.
+
+**2 January 2027, step 6, second official try, before the run: can the engine give four published speeds we have never run?** Question A4 again, with new marks. The first try (R1 to R8) missed 4 of 8 and stays missed.
+
+**Why not the same rings again.** We have now seen our own answers for all eight published rings many times. Passing on them would prove little. And RH6 still tips at about 1.3 where the paper says 0.97. We have not found out why. The paper's grid, its ion counts, its two ways of filling the outside, the can length, the lean and the ring's size do not explain it.
+
+**So the best this test can say is "partial".** It cannot say step 6 is passed, because RH6 is unexplained.
+
+**The four rings** are the middle points of figure 7 of the same paper (Belova et al. 2000). The published speed is the share read off the figure times the plain-fluid speed in table 2. Reading the figure adds about 1%.
+
+| Ring | Length over width | s-bar | Published speed |
+|---|---|---|---|
+| long 3.1 | 7.2, the shape of RH7 and RH8 | 3.1 | 0.57 x 2.54 = 1.45 |
+| long 1.6 | the same | 1.6 | 0.39 x 2.54 = 0.99 |
+| short 4.7 | about 2, spinning, between RH1 and RH2 | 4.7 | 0.87 x 1.5 = 1.31 |
+| short 3.1 | the same | 3.1 | 0.80 x 1.5 = 1.20 |
+
+| Test | Pass mark |
+|---|---|
+| **B1** Both long rings. **Blind** | Within 15%, with the floor and with real gas |
+| **B2** Both short rings. **Blind** | Within 15%, with the floor and with real gas |
+| **B3** Coarser grid, a quarter of the ions, another start | Each moves the speed by less than 5% |
+| **B4** Clean growth, every run | Over the last half, each half within 5% of the whole, and it grows more than 10 times |
+| **B5** No energy from nothing, every run | Within 2% |
+
+*Then the answer.* All five pass: **partial**. Anything else, or any run missing: **no answer yet**.
+
+**One rule for everything, fixed now.** The paper fills the outside in two ways, a 10% floor or 10% real gas, and does not say which ring had which. Both are run and **both have to pass**. Every speed is in one wave speed, root 2 times the ions' heat speed, which is where the field's pressure equals the plasma's peak pressure. That reading of the paper is likely, not proven. The short rings' width and length are taken on a straight line in 1 / s-bar between RH1 and RH2.
+
+**Settings.** Long rings: a 64 by 360 grid and 1 million ions. Short rings: 64 by 206 and 2 million. Each for 9 crossings (half length over wave speed), read over the last half.
+
+*Seen beforehand:* none of these four has been run, apart from a rehearsal of the pipeline and its timing for 0.06 of a crossing, whose speeds were not looked at. Their neighbours have. RH7 came out 8 to 13% low, RH8 about 6% low, RH1 within 6%, and RH2 was 22% high with the floor and 6% high with gas. So B1 may pass, and B2 is at real risk from the floor. RH7 also has a number fault that makes energy from nothing on some grids. If it strikes here, B5 catches it.
+
+**What this cannot show.** Why RH6 differs, what happens after a ring has tipped a long way, or anything about net power.

@@ -2,6 +2,25 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 2 January 2027: the paper's coarser set-up does not explain RH6
+**Look-only. The 4 of 8 miss stands.** GitHub run 53187886081, 34 of 35 runs (RH6 with 4 million ions ran out of time). Every ring on the paper's 60 by 80 grid with the paper's ion counts. Speeds in our own units.
+
+| Ring | Paper | Gas, 262 and 524 thousand ions | Floor, 262 thousand |
+|---|---|---|---|
+| RH3 | 1.6 | 1.45, 1.50 | 1.50 |
+| RH4 | 0.73 | 0.59, 0.60 | 0.64 |
+| RH5 | 0.34 | 0.32, 0.32 | 0.34 |
+| RH6 | 0.97 | 1.22, 1.25 | 1.43 |
+| RH7 | 2.01 | made energy from nothing | the same |
+| RH8 | 0.34 | 0.43, 0.37, ragged | 0.64, ragged |
+
+- **The suspicion is ruled out.** The paper's grid and ion counts do not bring RH6 down to 0.97. Another start moved it by 0.4%.
+- **RH6's size is not the cause either.** Nearly a third smaller, it still tips at 1.15.
+- **RH7 and RH8 need a finer grid than the paper's in our engine.** On its grid RH7 breaks the energy books every time. That is a weakness of ours.
+- **We do not know why RH6 differs.** It could be our engine, or something about that ring the paper does not say, or the paper's number. The next way to tell is a different code: the same ring in WarpX, run twice with opposite nudges, so that the noise cancels when one is taken from the other.
+
+**A second official try is set up,** on four published rings we have never run. Its marks are in PREDICTIONS.md, written first. The best it can say is "partial", because RH6 is unexplained.
+
 ## 2 January 2027: RH6's shape is right
 **Look-only. The 4 of 8 miss stands.** GitHub runs 53112311179 (the other 13 runs) and 53138360014 (10 of 13; three ran out of time).
 
