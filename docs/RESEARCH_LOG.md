@@ -2,6 +2,27 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 2 January 2027: the second official try at step 6 missed, 3 of 5
+**Verdict: no answer yet.** GitHub run 53227010765, commit a3f17ce, saved in `runs/20270102-blind-rings`. Four published rings never run here before, marks written first.
+
+| Ring | Paper | Ours, real gas outside | Ours, floor outside |
+|---|---|---|---|
+| long 3.1 | 1.45 | 1.39 (-4%) | 1.61 (+11%) |
+| long 1.6 | 0.99 | 0.96 (-4%) | 1.09 (+10%) |
+| short 4.7 | 1.31 | 1.30 (0%) | 1.46 (+12%) |
+| short 3.1 | 1.20 | 1.23 (+2%) | 1.39 (**+16%**) |
+
+| Mark | Result |
+|---|---|
+| B1 Long rings, within 15% both ways | Passed |
+| B2 Short rings, within 15% both ways | **Missed:** +16% in one of the four |
+| B3 Our settings, within 5% | **Missed:** a quarter of the ions slowed the long rings by 17% and 13%. Grid and start moved nothing by more than 3.1% |
+| B4 Clean growth | Passed, worst wander 0.9% |
+| B5 No energy from nothing | Passed, worst 1.1% |
+
+- **With real gas all four blind speeds land within 4%.** That was not the rule, so it does not turn the miss into a pass. The rule was both ways, and it was set because the paper does not say which ring had which. Real gas also leaves RH4 about 20% low and RH6 about 30% high, so it is not the answer for every ring.
+- **B3 says our long rings need more ions than we thought.** The speed climbs with more ions, so the long ring speeds here may still rise, which would spoil the good match with gas.
+
 ## 2 January 2027: the paper's coarser set-up does not explain RH6
 **Look-only. The 4 of 8 miss stands.** GitHub run 53187886081, 34 of 35 runs (RH6 with 4 million ions ran out of time). Every ring on the paper's 60 by 80 grid with the paper's ion counts. Speeds in our own units.
 

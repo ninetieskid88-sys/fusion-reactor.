@@ -16,7 +16,8 @@ TI, N0 = 1000.0, 1e20   # eV and per m^3: only the ratios matter
 def setup(j):
     """The ring in SI. size = skin radius / ion orbit. thin = density outside over peak density."""
     long = 9.0 if j["paper"] else 6.0
-    if j["paper"]: g, psi, p, f = shape.princeton()
+    if j.get("race"): a, b, half, long, wide = j["race"]; g, psi, C, slope, press, f = shape.racetrack(a, b, half, long, 48, int(24 * long / 2.5) * 2, wide); p = press(-psi / f["depth"])
+    elif j["paper"]: g, psi, p, f = shape.princeton()
     else:
         g, psi, C, f = shape.ring(j["depth"], j["c"], 96, 288, long); x = np.linspace(0, 1, 4001); v = shape.hollow(j["c"])(x); I = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * x[1]]); p = C * j["depth"] * np.interp(-psi / j["depth"], x, I, left=0)
     hot = TI * QE * (1 + j["te"]); top = p.max()
@@ -38,12 +39,14 @@ def write(d, s, j, seed):
     out = lambda r, z: np.where(r < s["R"], look(s, q, r, z), s["B"] / 2 + (look(s, q, 0 * r + s["R"], z) - s["B"] / 2) * (s["R"] / np.maximum(r, 1e-9)) ** 2)
     pad = lambda a, h: np.concatenate([[a[0] - h], a, [a[-1] + h]]); X, Y, Z = np.meshgrid(pad(ax, h), pad(ax, h), pad(az, hz), indexing="ij"); A = out(np.sqrt(X ** 2 + Y ** 2), np.clip(Z, az[0], az[-1])); Ax, Ay = -A * Y, A * X
     d0 = lambda F, k, h: (np.roll(F, -1, k) - np.roll(F, 1, k)) / 2 / h; cut = lambda F: F[1:-1, 1:-1, 1:-1].astype(np.float64).copy(); B = dict(x=cut(-d0(Ay, 2, hz)), y=cut(d0(Ax, 2, hz)), z=cut(d0(Ay, 0, h) - d0(Ax, 1, h)))
+    if "mode" in s: B = {k: F + j["mode"] * s["wall"] * M for (k, F), M in zip(B.items(), s["mode"].field(*np.meshgrid(ax / s["rho"], ax / s["rho"], az / s["rho"], indexing="ij")))}
     f = io.Series(str(d / "b.h5"), io.Access.create); M = f.iterations[0].meshes["B"]; M.geometry = io.Geometry.cartesian; M.axis_labels = ["x", "y", "z"]; M.grid_spacing = [h, h, hz]; M.grid_global_offset = [ax[0], ax[0], az[0]]; M.unit_dimension = {io.Unit_Dimension.M: 1, io.Unit_Dimension.T: -2, io.Unit_Dimension.I: -1}
     for k, F in B.items(): c = M[k]; c.position = [0.0, 0.0, 0.0]; c.reset_dataset(io.Dataset(F.dtype, F.shape)); c.store_chunk(F)
     f.flush(); f.close()
     rng = np.random.default_rng(seed); cells = math.pi * j["nx"] ** 2 / 4 * j["nz"] / 1.06 ** 2; N = int(cells * j["per_cell"]); r = s["R"] * .97 * np.sqrt(rng.random(N)); a = 2 * math.pi * rng.random(N); z = s["L"] * (rng.random(N) - .5)
     wt = look(s, s["dens"], r, z) * N0 * math.pi * (.97 * s["R"]) ** 2 * s["L"] / N; P = [r * np.cos(a), r * np.sin(a), z]; V = [rng.normal(size=N) * s["vt"] for _ in range(3)]
     V[2] = V[2] + j["nudge"] * s["vt"] * P[0] / s["skin"] * np.exp(-((z / s["half"]) ** 2)) * (r < s["skin"])   # a small tipping push, up on one side and down on the other
+    if "mode" in s: P, V, wt = s["mode"].ions(rng, N, .97 * s["R"] / s["rho"], j["mode"]); P = [q * s["rho"] for q in P]; V = [q * s["vt"] for q in V]; wt = wt * N0 * s["rho"] ** 3
     f = io.Series(str(d / "ions.h5"), io.Access.create); S = f.iterations[0].particles["ions"]; D = io.Dataset(np.dtype("float64"), [N]); keep = []
     def put(rec, k, F, dim, unit=1.0): c = S[rec][k]; c.reset_dataset(D); c.unit_SI = unit; F = np.ascontiguousarray(F, dtype=np.float64); keep.append(F); c.store_chunk(F); S[rec].unit_dimension = dim
     for k, x, v in zip("xyz", P, V): put("position", k, x, {io.Unit_Dimension.L: 1}); put("momentum", k, v * MP, {io.Unit_Dimension.L: 1, io.Unit_Dimension.M: 1, io.Unit_Dimension.T: -1})
@@ -139,9 +142,9 @@ def trials():
     return [dict(BASE, T=150.0, every=5.0, seed=1, i=i) | q for i, q in enumerate(t)]
 
 
-def do(j, minutes=325.0):
+def do(j, minutes=325.0, mode=None):
     """One run in a throwaway folder. If time runs out, what was finished is still measured."""
-    d = pathlib.Path(tempfile.mkdtemp(prefix="ring-")); s = setup(j); t0 = time.time()
+    d = pathlib.Path(tempfile.mkdtemp(prefix="ring-")); s = setup(j) | ({"mode": mode} if mode else {}); t0 = time.time()
     try:
         with ONE: N = write(d, s, j, j["seed"])
         steps, sub, text = deck(s, j, j["seed"]); (d / "in").write_text(text)

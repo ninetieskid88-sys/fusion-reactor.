@@ -354,3 +354,9 @@ R1 was seen too: 0.4%, 0.0002% and 0.17%, after correcting a half-step slip in t
 *Seen beforehand:* none of these four has been run, apart from a rehearsal of the pipeline and its timing for 0.06 of a crossing, whose speeds were not looked at. Their neighbours have. RH7 came out 8 to 13% low, RH8 about 6% low, RH1 within 6%, and RH2 was 22% high with the floor and 6% high with gas. So B1 may pass, and B2 is at real risk from the floor. RH7 also has a number fault that makes energy from nothing on some grids. If it strikes here, B5 catches it.
 
 **What this cannot show.** Why RH6 differs, what happens after a ring has tipped a long way, or anything about net power.
+
+**2 January 2027, the second official try missed, 3 of 5 (B1, B4 and B5 passed): no answer yet.** GitHub run 53227010765, all 20 runs in, no re-runs.
+- **B2 missed by one point:** the short ring at 3.1 came out 16% high with the floor. The mark was 15%.
+- **B3 missed clearly:** a quarter of the ions slowed the long rings by 17% and 13%. The mark was 5%.
+
+Details in RESEARCH_LOG. These marks stay as they are.

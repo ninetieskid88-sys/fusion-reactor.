@@ -171,4 +171,5 @@ API void tip_books(S *s, double *o) {
     if (s->Te > 0) for (int i = 0; i < s->nr; i++) for (int k = 0; k < s->nz; k++) { int p = AT(i, k); b += s->Te / s->T * (creal(s->sq[p]) * creal(s->sq[p]) + cimag(s->sq[p]) * cimag(s->sq[p])) / s->d0[p] * s->r[i] * v; }
     for (int i = 0; i < s->N; i++) b += (i < s->Np ? 1 : s->Tb / s->T) * s->c[i] * (creal(s->W[i]) * creal(s->W[i]) + cimag(s->W[i]) * cimag(s->W[i])); o[0] = a * s->va2 / 2; o[1] = b * s->T / 2; o[2] = s->fed;
 }
+API void tip_ions(S *s, double *P, double *W) { memcpy(P, s->P, 5 * sizeof(double) * s->N); memcpy(W, s->W, sizeof(C) * s->N); }   /* where the ions are now, and how much each has changed */
 API double tip_weight(S *s) { double a = 0; for (int i = 0; i < s->N; i++) a += s->c[i] * (creal(s->W[i]) * creal(s->W[i]) + cimag(s->W[i]) * cimag(s->W[i])); return a; }

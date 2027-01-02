@@ -18,7 +18,7 @@ D, I = ctypes.c_double, ctypes.c_int
 def lib():
     if not (ROOT / "model/tip.so").exists() or (ROOT / "model/tip.so").stat().st_mtime < (ROOT / "model/tip.c").stat().st_mtime: subprocess.run([str(ROOT / "model/build.sh")], check=True)
     L = ctypes.CDLL(str(ROOT / "model/tip.so")); L.tip_new.restype = ctypes.c_void_p; L.tip_weight.restype = D; P = ctypes.c_void_p
-    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D, I, D, D, P, I] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
+    L.tip_new.argtypes = [I, I, D, D, D, I, D, D, D, D, D, I, D, D, I, D, D, P, I] + [P] * 6 + [I] + [P] * 3; L.tip_run.argtypes = [P, I, I]; L.tip_books.argtypes = [P, P]; L.tip_ions.argtypes = [P, P, P]; L.tip_ions.restype = None; L.tip_get.argtypes = L.tip_set.argtypes = [P, I, I, P]; L.tip_free.argtypes = L.tip_weight.argtypes = [P]; return L
 
 
 class Run:
@@ -35,6 +35,7 @@ class Run:
     def b(s): return np.array([s.get(0, c) for c in range(3)])
     def weight(s): return s.lib.tip_weight(s.h)
     def books(s): o = np.empty(3); s.lib.tip_books(s.h, o.ctypes.data); return o   # field, ions, fed in
+    def ions(s, N): P, W = np.empty((N, 5)), np.empty(N, complex); s.lib.tip_ions(s.h, P.ctypes.data, W.ctypes.data); return P, W
     def close(s): s.lib.tip_free(s.h); s.h = None
 
 
@@ -120,7 +121,9 @@ def do(j):
     for _ in range(round(j["T"] / j["every"])):
         R.run(n); b = R.b(); size = math.sqrt((np.abs(b) ** 2 * vol).sum()); turn = 0.0 if old is None else float(np.angle((np.conj(old) * b * vol).sum())) / j["every"]; old = b; rows.append([R.t, size, turn, R.weight(), rough(b, vol), *map(float, R.books())])
         if not np.isfinite(size) or size > 1e30: break
-    out = dict({k: v for k, v in j.items()}, sub=sub, step=dt, unit={k: u[k] for k in ("half", "va", "unit", "sbar", "R")}, rows=rows, seconds=time.time() - t0); R.shape = b; R.close(); out["shape"] = b; return out
+    out = dict({k: v for k, v in j.items()}, sub=sub, step=dt, unit={k: u[k] for k in ("half", "va", "unit", "sbar", "R")}, rows=rows, seconds=time.time() - t0); out["shape"] = b
+    if j.get("keep"): out["ions_now"] = (*R.ions(len(P)), c)   # for cross.py
+    R.close(); return out
 
 
 def rate(out, lo=.5, hi=1.0):

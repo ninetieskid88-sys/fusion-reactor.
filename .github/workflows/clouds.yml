@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       simulate: { description: "Run the detailed simulation on GitHub (free, takes hours)", type: boolean, default: false }
-      tight: { description: "Run tests of the real model (four computers, about an hour)", type: choice, options: ["no", "tight", "group", "waves", "fields", "across", "swirls", "trials", "push", "ring", "tip", "hunt", "settle", "beams", "blind"], default: "no" }
+      tight: { description: "Run tests of the real model (four computers, about an hour)", type: choice, options: ["no", "tight", "group", "waves", "fields", "across", "swirls", "trials", "push", "ring", "tip", "hunt", "settle", "beams", "blind", "cross"], default: "no" }
       kaggle: { description: "Start Kaggle (big uses your free weekly graphics hours)", type: choice, options: ["no", "test", "big"], default: "no" }
       note: { description: "Why this simulation is being run (shown on the page)", type: string, default: "" }
 permissions:
   contents: read
-concurrency: { group: "${{ (inputs.tight == 'tip' || inputs.tight == 'hunt' || inputs.tight == 'settle' || inputs.tight == 'beams' || inputs.tight == 'blind') && format('clouds-{0}', inputs.tight) || 'clouds' }}", cancel-in-progress: false }   # the tipping engine can run beside the slow whole-plasma runs
+concurrency: { group: "${{ (inputs.tight == 'tip' || inputs.tight == 'hunt' || inputs.tight == 'settle' || inputs.tight == 'beams' || inputs.tight == 'blind' || inputs.tight == 'cross') && format('clouds-{0}', inputs.tight) || 'clouds' }}", cancel-in-progress: false }   # the tipping engine can run beside the slow whole-plasma runs
 jobs:
   experiments:
     name: Quick experiments
@@ -61,18 +61,18 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
       - name: WarpX, the free research code for self-made fields
-        if: inputs.tight == 'fields' || inputs.tight == 'across' || inputs.tight == 'ring'
+        if: inputs.tight == 'fields' || inputs.tight == 'across' || inputs.tight == 'ring' || inputs.tight == 'cross'
         run: |
           mkdir -p "$RUNNER_TEMP/mm" && curl -sSfL https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.0.5-0.tar.bz2 | tar xj -C "$RUNNER_TEMP/mm" bin/micromamba
           MAMBA_ROOT_PREFIX="$RUNNER_TEMP/mm" "$RUNNER_TEMP/mm/bin/micromamba" create -y -q -n w -c conda-forge warpx=26.12
           echo "WARPX=$RUNNER_TEMP/mm/envs/w/bin" >> "$GITHUB_ENV"
       - env: { TRIAL_MINUTES: "325" }
-        run: pip install numpy scipy openpmd-api && if [ '${{ inputs.tight }}' = ring ]; then python -m experiment.tilt ${{ matrix.part }} 4; exit; fi; if [ '${{ inputs.tight }}' = hunt ] || [ '${{ inputs.tight }}' = settle ] || [ '${{ inputs.tight }}' = beams ] || [ '${{ inputs.tight }}' = blind ]; then python -m experiment.${{ inputs.tight }} ${{ matrix.part }}; exit; fi; python -m experiment.real --suite ${{ inputs.tight }} --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
+        run: pip install numpy scipy openpmd-api && if [ '${{ inputs.tight }}' = ring ]; then python -m experiment.tilt ${{ matrix.part }} 4; exit; fi; if [ '${{ inputs.tight }}' = hunt ] || [ '${{ inputs.tight }}' = settle ] || [ '${{ inputs.tight }}' = beams ] || [ '${{ inputs.tight }}' = blind ] || [ '${{ inputs.tight }}' = cross ]; then python -m experiment.${{ inputs.tight }} ${{ matrix.part }}; exit; fi; python -m experiment.real --suite ${{ inputs.tight }} --part ${{ matrix.part }} --parts 4 --seed $((2000 + GITHUB_RUN_NUMBER)) --out parts
       - uses: actions/upload-artifact@v4
         with: { name: "part-${{ matrix.part }}", path: parts, retention-days: 7 }
   mark:
     name: Mark the tight tests
-    if: inputs.tight != 'trials' && inputs.tight != 'ring' && inputs.tight != 'hunt' && inputs.tight != 'settle' && inputs.tight != 'beams' && inputs.tight != 'blind'
+    if: inputs.tight != 'trials' && inputs.tight != 'ring' && inputs.tight != 'hunt' && inputs.tight != 'settle' && inputs.tight != 'beams' && inputs.tight != 'blind' && inputs.tight != 'cross'
     needs: tight
     runs-on: ubuntu-latest
     steps:
