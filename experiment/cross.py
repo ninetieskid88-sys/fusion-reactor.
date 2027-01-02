@@ -39,10 +39,11 @@ BASE = tilt.BASE | dict(te=0.0, thin=.08, floor=.08, eta=2e-4, fine=2e-3, per_ce
 
 
 def pairs():
-    """Two pairs for each of four computers. Three lots of ions for RH6 and two for RH4 show how far chance moves the answer. RH4 is the check on the method: there our engine (.64 to .66) and the paper (.73) roughly agree."""
-    six, four = RH6 | dict(per_cell=24, T=80.0), RH4 | dict(per_cell=24, T=120.0)
-    return [("RH6", "main", six), ("RH6", "other ions", six | dict(seed=2)), ("RH6", "third lot of ions", six | dict(seed=3)), ("RH4", "main", four),
-            ("RH6", "finer", RH6 | dict(nx=64, nz=208, T=70.0, per_cell=11)), ("RH6", "less friction", six | dict(eta=5e-5, fine=5e-4)), ("RH6", "twice the push", six | dict(mode=.02)), ("RH4", "other ions", four | dict(seed=2))]
+    """Second round. In the first (GitHub run 53263593988, written up in RESEARCH_LOG) a finer grid and less friction each raised RH6's speed, and field and density disagreed. So here both at once, same reading rule.
+    Four lots of ions for RH6, two with even less friction, two lots for RH4, the check on the method."""
+    calm = dict(eta=5e-5, fine=5e-4); six, four = RH6 | calm | dict(nx=64, nz=208, T=70.0, per_cell=11), RH4 | calm | dict(nx=64, nz=144, T=110.0, per_cell=11, every=5.0)
+    return [("RH6", "fine and calm", six), ("RH6", "second lot of ions", six | dict(seed=2)), ("RH6", "third lot of ions", six | dict(seed=3)), ("RH6", "fourth lot of ions", six | dict(seed=4)),
+            ("RH4", "fine and calm", four), ("RH4", "second lot of ions", four | dict(seed=2)), ("RH6", "least friction", six | dict(eta=2e-5, fine=2e-4)), ("RH6", "least friction, second lot", six | dict(eta=2e-5, fine=2e-4, seed=2))]
 
 
 def find(kind): return Mode("princeton" if kind == "RH4" else "RH6", tip.SIZE[kind], thin=.08, floor=.08)

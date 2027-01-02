@@ -2,24 +2,19 @@
 If the speed keeps climbing with more ions, the marked run had too few. python -m experiment.settle PART writes parts/settle-PART.json after every ring, so a time limit loses little."""
 import json, os, pathlib, sys, time
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from . import tip
+from . import blind, tip
 
 SPUN = dict(RH1=(1.6241617765555085, 0.013473365014369985, 1.52), RH2=(1.668946003239469, 0.5086545798655476, 1.326))   # shape.wheel numbers that give their s-bar, length and width
 NZ = dict(RH6=192, RH7=272, RH8=272)
 
 
 def jobs():
-    """Fifth look: does the paper's own coarser set-up give the paper's own numbers? The first four (GitHub runs 52952187496, 53002457350, 53112311179, 53138360014) are written up in RESEARCH_LOG.
-    Belova et al. 2000 used a 60 by 80 grid (with 32 round the ring, which we do not need) and 250 to 500 thousand ions. Same rule for every ring here: that grid, three ion counts, both of their ways of filling the outside.
-    Then RH6 alone: how its speed moves with ion count and with its size. mins: rough time."""
-    case = lambda n, p, **k: dict(kind="princeton" if n < "RH6" else "RH6" if n == "RH6" else "RH78", size=tip.SIZE[n], T=tip.LONG[n], nz=NZ.get(n, 144), ions=2 ** p, dt=.1) | k; out = []
-    def add(n, tag, mins, kw): out.append(dict(ring=n, tag=tag, mins=mins, kw=kw))
-    long = dict(RH3=20, RH4=12, RH5=40, RH6=20, RH7=30, RH8=60)   # for 2^18 ions
-    for n in long:
-        for p in (17, 18, 19): add(n, f"their grid, gas, 2^{p}", long[n] * 2 ** (p - 18), case(n, p, nr=60, nz=80, thin=.1, floor=.1))
-        add(n, "their grid, gas, 2^18, other start", long[n], case(n, 18, nr=60, nz=80, thin=.1, floor=.1, seed=2)); add(n, "their grid, floor, 2^18", long[n], case(n, 18, nr=60, nz=80, thin=.001, floor=.1))
-    for p, m in ((17, 10), (18, 20), (22, 250)): add("RH6", f"our grid, 2^{p}", m, case("RH6", p))
-    for s in (1.0, 1.2): add("RH6", f"s-bar {s:g}, 2^20", 90, case("RH6", 20, size=s / .0796, T=600.0))
+    """Sixth look: do the long rings settle with enough ions? In the second official try (GitHub run 53227010765) a quarter of the ions slowed them by 13 and 17%, so a million may not be enough either.
+    One, two and four million, both ways of filling the outside, on the coarser grid of that try (it moved them by 1 to 3%), for 6 crossings. Earlier looks are written up in RESEARCH_LOG. mins: rough time."""
+    out = []
+    for n, mins in (("long 3.1", 43), ("long 1.6", 63)):
+        for way, k in (("gas", dict(thin=.1, floor=.1)), ("floor", dict(thin=.001, floor=.1))):
+            for p in (20, 21, 22): out.append(dict(ring=n, tag=f"{way}, 2^{p}", mins=mins * 2 ** (p - 20), kw=blind.SHAPE[n] | k | dict(nr=48, nz=272, ions=2 ** p, dt=.1, T=-6.0)))
     return sorted(out, key=lambda j: -j["mins"])
 
 

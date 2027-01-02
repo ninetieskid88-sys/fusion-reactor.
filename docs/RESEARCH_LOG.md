@@ -2,6 +2,23 @@
 
 Newest first. Failures stay in. Levels are defined in REACTOR_SPEC.md.
 
+## 3 January 2027: WarpX tips RH6 too, at a speed between ours and the paper's
+**Look-only.** GitHub run 53263593988, 8 pairs, all finished. Saved in `runs/20270103-rh6-in-warpx`. Everything here is in one speed unit, root 2 times the ions' heat speed over half length. In it our engine gives 1.23 to 1.26 for RH6 and 0.59 to 0.61 for RH4.
+
+| Ring and case | From the field | From the density | Middle |
+|---|---|---|---|
+| RH6, three lots of ions | 0.92 (0.87 to 0.96) | 1.16 (1.13 to 1.20) | **1.04** |
+| RH6, finer grid | 1.15 | 1.20 | 1.17 |
+| RH6, a quarter of the friction | 1.09 | 1.23 | 1.16 |
+| RH6, twice the push | 0.89 | 1.13 | 1.01 |
+| RH4, two lots of ions | 0.68 | 0.57 | 0.62 |
+
+- **The method works.** The tipping grew 4 to 5 times out of the noise, smoothly, and twice the push gave the same speed. RH4 comes out at 0.62: 2 to 5% above our engine, 15% below the paper's 0.73, and just under the 0.64 we asked for.
+- **By the rule fixed beforehand, this does not settle RH6.** The middle value, 1.04, is 7% above the paper and about 16% below us. The field and the density disagree by more than that gap.
+- **A hint towards our number.** A finer grid and less friction each lift RH6 to about 1.17, and bring field and density together. Friction is a cost of the 3D run, not part of the physics, so the calmer runs should be nearer the truth. This was seen after the fact, so it needs its own run.
+
+**Next, both running:** RH6 and RH4 again with the finer grid and the lower friction together, four lots of ions, same reading rule. And the long rings of the second official try with up to 4 million ions, to see if their speeds have settled.
+
 ## 2 January 2027: asking a different code about RH6
 **Look-only, being run.** `experiment/cross.py` puts ring RH6 into WarpX, whole and in 3D. Our engine's tipping pattern is added, very small, once as it is and once upside down, with the same ions. Half the difference is the tipping. WarpX is free to grow it at its own speed.
 
